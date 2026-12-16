@@ -1,0 +1,10 @@
+[Unit]
+Description=JezoDrive: back up CryptPad data to MEGA
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/jezodrive-backup
+Nice=10
+IOSchedulingClass=idle

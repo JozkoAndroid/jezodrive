@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# Nightly backup of JezoDrive data to MEGA (rclone remote "jezodrive-mega").
+# CryptPad stores only encrypted documents, so the archive holds ciphertext.
+# Run by jezodrive-backup.timer; run by hand with: sudo jezodrive-backup
+set -euo pipefail
+
+REMOTE="jezodrive-mega"
+DEST="${REMOTE}:jezodrive-backups"
+KEEP_DAYS=14
+RCLONE_CONF=/root/.config/rclone/rclone.conf
+
+if ! rclone --config "$RCLONE_CONF" listremotes 2>/dev/null | grep -qx "${REMOTE}:"; then
+    echo "No rclone remote '${REMOTE}'. Set it up with: sudo bash /opt/jezodrive/deploy/install.sh --reconfigure-backup" >&2
+    exit 1
+fi
+
+stamp=$(date -u +%Y-%m-%dT%H%MZ)
+tmp=$(mktemp -d /var/tmp/jezodrive-backup.XXXXXX)
+trap 'rm -rf "$tmp"' EXIT
+archive="$tmp/jezodrive-${stamp}.tar.gz"
+
+# Hot copy while CryptPad runs. Its files are mostly append-only logs, which
+# restore fine. tar exits 1 when a file changed while it was read: accept that.
+paths=()
+for p in var/lib/jezodrive opt/jezodrive/config/config.js opt/jezodrive/config/infra.js etc/jezodrive/jezodrive.env; do
+    [ -e "/$p" ] && paths+=("$p")
+done
+rc=0
+tar --warning=no-file-changed -czf "$archive" -C / "${paths[@]}" || rc=$?
+if [ "$rc" -gt 1 ]; then
+    echo "tar failed with exit code $rc" >&2
+    exit "$rc"
+fi
+
+echo "Archive: $(du -h "$archive" | cut -f1)"
+rclone --config "$RCLONE_CONF" copy "$archive" "$DEST/" --retries 3
+# Keep the last KEEP_DAYS days of archives.
+rclone --config "$RCLONE_CONF" delete "$DEST/" --min-age "${KEEP_DAYS}d" --include "jezodrive-*.tar.gz"
+echo "Backup uploaded to ${DEST}/jezodrive-${stamp}.tar.gz"

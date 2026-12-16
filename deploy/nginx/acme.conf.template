@@ -1,0 +1,12 @@
+# Temporary HTTP-only config, used once before the first certificate exists.
+server {
+    listen 80;
+    listen [::]:80;
+    server_name ${MAIN_DOMAIN} ${SANDBOX_DOMAIN} ${EMBED_DOMAIN};
+
+    include snippets/letsencrypt-webroot.conf;
+
+    location / {
+        return 404;
+    }
+}

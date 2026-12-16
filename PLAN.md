@@ -18,7 +18,7 @@ A fork of CryptPad (AGPL-3.0) with a new outer design, better MD slides, PDF edi
 
 ### Code
 - GitHub repo `JozkoAndroid/jezodrive`, AGPL-3.0, with its own name and branding (not "CryptPad"). Created private; switch it to Public (Settings > General > Danger Zone) before the server is used by others.
-- Merge upstream CryptPad releases every few months. Our changes go in `customize/`, separate files or small hooks. No rewrites of their core.
+- Merge upstream CryptPad releases every few months through the `upstream` vendor branch (steps in `UPSTREAM.md`). Our changes go in `customize/`, separate files or small hooks. No rewrites of their core.
 - Keep CryptPad's end-to-end encryption. It has no unencrypted mode, and removing it would break upstream sync.
 - Send bug fixes upstream to CryptPad as pull requests.
 
@@ -88,12 +88,13 @@ A fork of CryptPad (AGPL-3.0) with a new outer design, better MD slides, PDF edi
 
 ## Phases (one Claude session each, working from the repo and this file)
 1. Server, domains and unmodified CryptPad, with backups and deploy pipeline
-   1. Import upstream CryptPad into this repo with history: add the `upstream` remote (https://github.com/cryptpad/cryptpad), then merge the latest release tag (2026.10.2 when planned). This keeps later upstream merges possible.
+   1. Import upstream CryptPad as a vendor branch: branch `upstream` holds exact release snapshots without CryptPad's history (GitHub refuses shallow pushes), and `main` merges it. Done: 2026.10.2. Update steps in `UPSTREAM.md`.
    2. Oracle: guide the owner through creating a `VM.Standard.A1.Flex` instance (Always Free-eligible, Ubuntu 24.04 aarch64) with their own SSH key. Size it so normal memory use stays above 20%.
-   3. Point DuckDNS `jezodrive` at the server IP. The token goes on the server only, never in chat or in the repo.
+   3. Point DuckDNS `jezodrive` at the server IP. The token goes on the server only, never in chat or in the repo. Automated by `deploy/install.sh` (5-minute timer).
    4. Install nginx, Let's Encrypt (main, `sandbox.` and `embed.` names), and CryptPad as a systemd service. Configure both CryptPad origins.
-   5. Nightly rclone backup of the data folder to MEGA. The owner types the MEGA login on the server.
-   6. GitHub Actions deploy on push, with the SSH key in the repo secrets.
+      Written in `deploy/` (start: `deploy/bootstrap.sh`, see `deploy/README.md`). Node.js 26 LTS (what upstream's `node:lts` image runs). Code in `/opt/jezodrive`, data in `/var/lib/jezodrive` (outside the checkout; the code is read-only for the running server). nginx from upstream's simple example, ECDHE-only TLS (no dhparam needed); `embed.` answers 404 until phase 3.
+   5. Nightly rclone backup of the data folder to MEGA. The owner types the MEGA login on the server. Written: 03:30 nightly, 14 days kept. The MEGA account must have 2FA off (rclone cannot answer a code at night).
+   6. GitHub Actions deploy on push, with the SSH key in the repo secrets. Written: `.github/workflows/deploy.yml`; the key can only start the deploy (forced command + sudoers). `DEPLOY_HOST` is the name `jezodrive.duckdns.org`, not the IP. The workflow skips until the secrets exist.
    7. Check `/checkup` on the instance and the owner's slide link.
 2. Fix the loading bug (see above) and send it upstream
 3. Slide features
@@ -109,3 +110,5 @@ A fork of CryptPad (AGPL-3.0) with a new outer design, better MD slides, PDF edi
 - [x] GitHub account, connected to Claude; repo `jezodrive` created (private)
 - [x] Separate MEGA account for backups
 - [x] Error stack trace and Incognito test
+- [ ] Make the repo Public before running `deploy/bootstrap.sh` (the server downloads the code without a login)
+- [ ] Oracle VCN security list: allow TCP 80 and 443 (and 22) from 0.0.0.0/0

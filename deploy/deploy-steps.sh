@@ -1,0 +1,155 @@
+#!/usr/bin/env bash
+# Build and (re)start JezoDrive from the code in /opt/jezodrive.
+# Run as root by deploy/install.sh and by /usr/local/bin/jezodrive-deploy
+# (which updates the code first). Safe to run again.
+#
+# Its output ends up in GitHub Actions logs, which are public once the repo
+# is public: never print secrets or the first-admin install link here.
+set -euo pipefail
+cd /
+
+APP=/opt/jezodrive
+ETC=/etc/jezodrive
+APP_USER=cryptpad
+
+if [ "$(id -u)" -ne 0 ]; then
+    echo "Run as root." >&2
+    exit 1
+fi
+
+set -a
+# shellcheck source=/dev/null
+source "$ETC/jezodrive.env"   # MAIN_DOMAIN, SANDBOX_DOMAIN, EMBED_DOMAIN, OFFICE, ...
+set +a
+
+as_app() { sudo -u "$APP_USER" -H -- env -C "$APP" "$@"; }
+step() { printf '\n==> %s\n' "$*"; }
+
+# Copy $1 to $2 with owner root and mode $3; say whether it changed.
+sync_file() {
+    if ! cmp -s "$1" "$2"; then
+        install -o root -g root -m "$3" "$1" "$2"
+        echo "updated $2"
+        return 0
+    fi
+    return 1
+}
+
+step "Server helpers and services"
+for f in jezodrive-deploy jezodrive-duckdns jezodrive-backup; do
+    sync_file "$APP/deploy/bin/$f" "/usr/local/bin/$f" 755 || true
+done
+units_changed=0
+for f in "$APP"/deploy/systemd/*; do
+    if sync_file "$f" "/etc/systemd/system/$(basename "$f")" 644; then
+        units_changed=1
+    fi
+done
+if [ "$units_changed" = 1 ]; then
+    systemctl daemon-reload
+fi
+systemctl enable --quiet cryptpad.service
+
+step "Config"
+install -o root -g "$APP_USER" -m 640 "$APP/deploy/config/config.js" "$APP/config/config.js"
+tmp=$(mktemp)
+# Only our variables: leave every other $ in the template alone.
+# shellcheck disable=SC2016
+envsubst '${MAIN_DOMAIN} ${SANDBOX_DOMAIN}' < "$APP/deploy/config/infra.js.template" > "$tmp"
+install -o root -g "$APP_USER" -m 640 "$tmp" "$APP/config/infra.js"
+rm -f "$tmp"
+node --check "$APP/config/config.js"
+node --check "$APP/config/infra.js"
+echo "config.js and infra.js written (origin https://$MAIN_DOMAIN, sandbox https://$SANDBOX_DOMAIN)"
+
+step "Dependencies"
+# Reinstall only when the lockfile or the Node.js major version changed
+# (native modules such as sodium-native are built for one Node.js version).
+stamp="$APP/node_modules/.jezodrive-installed"
+want="$(sha256sum "$APP/package-lock.json" | cut -d' ' -f1) node$(node -p 'process.versions.node.split(".")[0]')"
+if [ "$(cat "$stamp" 2>/dev/null || true)" != "$want" ]; then
+    as_app npm ci --omit=dev --no-audit --no-fund
+    printf '%s\n' "$want" | as_app tee "$stamp" >/dev/null
+else
+    echo "node_modules up to date"
+fi
+as_app npm run --silent install:components
+
+if [ "${OFFICE:-no}" = "yes" ]; then
+    step "OnlyOffice editors"
+    rdfind_flag=--no-rdfind
+    if command -v rdfind >/dev/null; then
+        rdfind_flag=--rdfind
+    fi
+    # The owner accepted the Euro-Office and ONLYOFFICE licenses in install.sh.
+    as_app ./install-office.sh --accept-license --check </dev/null \
+        || as_app ./install-office.sh --accept-license "$rdfind_flag" </dev/null
+fi
+
+step "Build"
+as_app npm run --silent build
+
+step "Restart"
+systemctl restart cryptpad.service
+
+step "Health"
+failed=0
+row() { printf '  %-22s %s\n' "$1" "$2"; }
+http_code() { curl -s -o /dev/null --max-time 10 -w '%{http_code}' "$@" || true; }
+
+code=000
+for _ in $(seq 1 45); do
+    code=$(http_code -H "Host: $MAIN_DOMAIN" http://127.0.0.1:3000/)
+    [ "$code" = "200" ] && break
+    sleep 2
+done
+
+commit=$(sudo -u "$APP_USER" git -C "$APP" log -1 --format='%h %s')
+row "commit" "$commit"
+row "cryptpad service" "$(systemctl is-active cryptpad.service || true)"
+row "nginx" "$(systemctl is-active nginx.service || true)"
+row "API (port 3000)" "$code"
+[ "$code" = "200" ] || failed=1
+
+if [ -e /etc/letsencrypt/live/jezodrive/fullchain.pem ]; then
+    for host in "$MAIN_DOMAIN" "$SANDBOX_DOMAIN" "$EMBED_DOMAIN"; do
+        c=$(http_code --resolve "$host:443:127.0.0.1" "https://$host/")
+        expect='2xx or 3xx'
+        good=0
+        case "$c" in 2??|3??) good=1 ;; esac
+        if [ "$host" = "$EMBED_DOMAIN" ]; then
+            # Reserved for the planned embed service: nginx answers 404 for now.
+            expect=404
+            good=0
+            [ "$c" = 404 ] && good=1
+        fi
+        if [ "$good" = 1 ]; then
+            row "https $host" "$c ok"
+        else
+            row "https $host" "$c (expected $expect)"
+            failed=1
+        fi
+    done
+    row "certificate until" "$(openssl x509 -enddate -noout -in /etc/letsencrypt/live/jezodrive/fullchain.pem | cut -d= -f2)"
+else
+    row "https" "no certificate yet"
+fi
+
+row "DuckDNS timer" "$(systemctl is-active jezodrive-duckdns.timer || true)"
+row "backup timer" "$(systemctl is-active jezodrive-backup.timer || true)"
+last_backup=$(systemctl show jezodrive-backup.service -p ExecMainExitTimestamp --value)
+backup_result=$(systemctl show jezodrive-backup.service -p Result --value)
+row "last backup" "${last_backup:-never} (${backup_result:-?})"
+row "data size" "$(du -sh /var/lib/jezodrive 2>/dev/null | cut -f1)"
+row "disk free (/)" "$(df -h --output=avail / | tail -n1 | tr -d ' ')"
+row "memory free" "$(free -m | awk '/^Mem:/ {print $7 " MB of " $2 " MB"}')"
+
+if [ "$failed" = 1 ]; then
+    echo
+    echo "Health check FAILED. Last log lines of the server:"
+    # Never show the first-admin install link (it grants admin rights).
+    journalctl -u cryptpad.service -n 40 --no-pager -o cat | grep -v '/install/#' || true
+    exit 1
+fi
+echo
+echo "Deploy OK."

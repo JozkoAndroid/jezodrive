@@ -1,0 +1,74 @@
+# SPDX-FileCopyrightText: 2023 XWiki CryptPad Team <contact@cryptpad.org> and contributors
+#
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+# Adapted from CryptPad's docs/cryptpad.service (2026.10.2) for JezoDrive:
+# code in /opt/jezodrive, data in /var/lib/jezodrive.
+
+[Unit]
+Description=JezoDrive (CryptPad API server)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+ExecStart=/usr/bin/node /opt/jezodrive/server.js
+WorkingDirectory=/opt/jezodrive
+
+Restart=always
+RestartSec=2
+
+# Proper logging to journald
+StandardOutput=journal
+StandardError=journal+console
+
+User=cryptpad
+Group=cryptpad
+Environment='PWD="/opt/jezodrive"'
+
+# cryptpad stores its data with the filesystem: raise the open file limit
+# or risk EMFILE errors.
+LimitNOFILE=1000000
+
+# hardening directives as per https://www.freedesktop.org/software/systemd/man/systemd.exec.html
+# check those with systemd-analyze security cryptpad.service for more information
+# Proc filesystem
+ProcSubset=all
+ProtectProc=invisible
+# Capabilities
+CapabilityBoundingSet=
+# Security
+NoNewPrivileges=true
+# Sandboxing
+ProtectSystem=strict
+PrivateTmp=true
+PrivateDevices=true
+ProtectHostname=true
+ProtectKernelLogs=true
+ProtectKernelModules=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_INET
+RestrictAddressFamilies=AF_INET6
+RestrictAddressFamilies=AF_NETLINK
+RestrictAddressFamilies=AF_UNIX
+RestrictNamespaces=true
+LockPersonality=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+RemoveIPC=true
+PrivateMounts=true
+ProtectClock=true
+# System Call Filtering
+SystemCallArchitectures=native
+SystemCallFilter=~@cpu-emulation @debug @keyring @ipc @mount @obsolete @privileged @setuid
+SystemCallFilter=@chown
+SystemCallFilter=pipe
+SystemCallFilter=pipe2
+# Upstream also allows writes to the code directory. JezoDrive keeps all data
+# in /var/lib/jezodrive, so the code stays read-only for the running server
+# (a compromised server process cannot change what the next deploy runs as
+# root). If the journal shows EROFS or "read-only file system", add the path.
+ReadWritePaths=/var/lib/jezodrive
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Deploy entry point. GitHub Actions reaches it through the 'deploy' user
+# (SSH forced command + sudo); by hand: sudo jezodrive-deploy
+# It only updates the code; the real steps live in the repo
+# (deploy/deploy-steps.sh), so they change with each commit.
+set -euo pipefail
+
+APP=/opt/jezodrive
+# Fetch by URL, not the "origin" remote: the checkout belongs to the app user,
+# so its .git/config is not trusted here.
+REPO_URL="https://github.com/JozkoAndroid/jezodrive.git"
+exec 9>/run/jezodrive-deploy.lock
+if ! flock -n 9; then
+    echo "Another deploy is already running." >&2
+    exit 1
+fi
+
+as_app() { sudo -u cryptpad -H -- "$@"; }
+
+before=$(as_app git -C "$APP" rev-parse --short HEAD)
+as_app git -C "$APP" fetch --quiet "$REPO_URL" main
+as_app git -C "$APP" reset --quiet --hard FETCH_HEAD
+after=$(as_app git -C "$APP" rev-parse --short HEAD)
+echo "Code: ${before} -> ${after}"
+
+exec bash "$APP/deploy/deploy-steps.sh"

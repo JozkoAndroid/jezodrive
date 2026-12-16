@@ -1,0 +1,75 @@
+# JezoDrive nginx config. Adapted from CryptPad's docs/example.nginx.conf
+# (2026.10.2): nginx terminates HTTPS and proxies everything to the Node.js
+# server, which sets the Content-Security-Policy headers for both origins.
+# Generated from deploy/nginx/jezodrive.conf.template; edit the template.
+#
+# Differences from the upstream example:
+# - Ubuntu 24.04 ships nginx 1.24, which needs "listen ... http2" instead of
+#   the "http2 on;" directive (that one needs nginx >= 1.25.1).
+# - No ssl_dhparam: the cipher list below is ECDHE-only, so DH params are
+#   not used.
+# - A third name (embed) for interactive slide embeds. Phase 3 builds it;
+#   until then it answers 404.
+
+server {
+    listen 80;
+    listen [::]:80;
+    server_name ${MAIN_DOMAIN} ${SANDBOX_DOMAIN} ${EMBED_DOMAIN};
+
+    access_log /dev/null;
+    error_log /dev/null emerg;
+
+    include snippets/letsencrypt-webroot.conf;
+
+    # Redirect all HTTP requests to HTTPS with a 301 Moved Permanently response.
+    location / {
+        return 301 https://$host$request_uri;
+    }
+}
+
+# Shared TLS settings (Mozilla "intermediate" profile, ECDHE only).
+ssl_certificate /etc/letsencrypt/live/jezodrive/fullchain.pem;
+ssl_certificate_key /etc/letsencrypt/live/jezodrive/privkey.pem;
+ssl_session_timeout 1d;
+ssl_session_cache shared:MozSSL:10m;
+ssl_session_tickets off;
+ssl_protocols TLSv1.2 TLSv1.3;
+ssl_ciphers ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384:ECDHE-ECDSA-CHACHA20-POLY1305:ECDHE-RSA-CHACHA20-POLY1305;
+ssl_prefer_server_ciphers off;
+
+# CryptPad: main and sandbox origins, both served by the Node.js server.
+server {
+    listen 443 ssl http2;
+    listen [::]:443 ssl http2;
+    server_name ${MAIN_DOMAIN} ${SANDBOX_DOMAIN};
+
+    include snippets/letsencrypt-webroot.conf;
+
+    # HSTS (ngx_http_headers_module is required) (63072000 seconds)
+    add_header Strict-Transport-Security "max-age=63072000; includeSubDomains" always;
+
+    location / {
+        proxy_pass            http://localhost:3000;
+        proxy_set_header      X-Real-IP $remote_addr;
+        proxy_set_header      Host $host;
+        proxy_set_header      X-Forwarded-For $proxy_add_x_forwarded_for;
+        client_max_body_size  150m;
+
+        proxy_http_version    1.1;
+        proxy_set_header      Upgrade $http_upgrade;
+        proxy_set_header      Connection upgrade;
+    }
+}
+
+# Slide embeds (phase 3). Placeholder until then.
+server {
+    listen 443 ssl http2;
+    listen [::]:443 ssl http2;
+    server_name ${EMBED_DOMAIN};
+
+    include snippets/letsencrypt-webroot.conf;
+
+    location / {
+        return 404;
+    }
+}

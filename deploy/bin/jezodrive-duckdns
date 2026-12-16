@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Point the DuckDNS name(s) at this server. DuckDNS takes the public IP from
+# the request itself (empty ip=), so no third-party "what is my IP" service
+# is needed. Run every 5 minutes by jezodrive-duckdns.timer.
+set -euo pipefail
+
+ETC=/etc/jezodrive
+# shellcheck source=/dev/null
+source "$ETC/jezodrive.env"   # provides DUCKDNS_SUBNAMES
+token=$(tr -d '[:space:]' < "$ETC/duckdns.token")
+
+# The URL (with the token) goes to curl on stdin, so the token never shows
+# up in the process list.
+resp=$(curl -fsS --max-time 30 --retry 2 -K - <<< "url = \"https://www.duckdns.org/update?domains=${DUCKDNS_SUBNAMES}&token=${token}&ip=&verbose=true\"")
+
+# Verbose answer: OK, IPv4, IPv6, UPDATED|NOCHANGE (one per line).
+status=$(sed -n 1p <<< "$resp")
+ip=$(sed -n 2p <<< "$resp")
+state=$(sed -n 4p <<< "$resp")
+if [ "$status" != "OK" ] || [ -z "$ip" ]; then
+    echo "DuckDNS update failed (answer: ${status:-empty}). Check the token in $ETC/duckdns.token." >&2
+    exit 1
+fi
+printf '%s\n' "$ip" > "$ETC/public-ip"
+echo "DuckDNS: ${DUCKDNS_SUBNAMES} -> ${ip} (${state:-?})"

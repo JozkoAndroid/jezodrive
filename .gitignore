@@ -276,3 +276,10 @@ $RECYCLE.BIN/
 
 # Windows shortcuts
 *.lnk
+
+# ----> JezoDrive
+# Our theming and settings live in customize/, so track it.
+# (Upstream ignores it because their users keep it local.)
+!/customize/
+# The build (npm run build) writes generated pages into customize/www/.
+/customize/www/

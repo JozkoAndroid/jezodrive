@@ -1,0 +1,8 @@
+[Unit]
+Description=JezoDrive: update DuckDNS with this server's public IP
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/jezodrive-duckdns

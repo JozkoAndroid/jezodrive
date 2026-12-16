@@ -1,0 +1,34 @@
+// SPDX-FileCopyrightText: 2026 XWiki CryptPad Team <contact@cryptpad.org> and contributors
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+// Generated from deploy/config/infra.js.template by deploy/deploy-steps.sh.
+// Do not edit config/infra.js by hand: change the template or
+// /etc/jezodrive/jezodrive.env and redeploy.
+// Based on config/infra.example.js (CryptPad 2026.10.2).
+
+module.exports = {
+    "public": {
+        origin: "https://${MAIN_DOMAIN}",
+        sandboxOrigin: "https://${SANDBOX_DOMAIN}",
+        // nginx terminates HTTPS and proxies to this Node.js server.
+        httpHost: "localhost",
+        httpPort: 3000,
+        httpSafePort: 3001,
+        externalWebsocketURL: undefined,
+        fileHost: undefined,
+        httpServerId: "",
+    },
+    "front": [
+        { host: "localhost", port: 3010 },
+        { host: "localhost", port: 3011 }
+    ],
+    "core": [
+        { host: "localhost", port: 3020 },
+        { host: "localhost", port: 3021 }
+    ],
+    "storage": [
+        { host: "localhost", port: 3030, wsPort: 3040 },
+        { host: "localhost", port: 3031, wsPort: 3041 }
+    ]
+};
