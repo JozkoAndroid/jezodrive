@@ -113,6 +113,24 @@ if [ "$(cat "$stamp" 2>/dev/null || true)" != "$want" ]; then
 else
     echo "connector node_modules up to date"
 fi
+# Slide previews for Claude (check_slides): a headless Chromium matching the
+# connector's playwright-core, once per version. JD_RENDER=off skips it.
+BROWSERS=/opt/jezodrive-browsers
+if [ "${JD_RENDER:-on}" != "off" ]; then
+    pw_cli="$APP/connector/node_modules/playwright-core/cli.js"
+    pw_want="$(node -p "require('$APP/connector/node_modules/playwright-core/package.json').version")"
+    if [ "$(cat "$BROWSERS/.jezodrive-version" 2>/dev/null || true)" != "$pw_want" ]; then
+        mkdir -p "$BROWSERS"
+        if PLAYWRIGHT_BROWSERS_PATH="$BROWSERS" node "$pw_cli" install --with-deps --only-shell --no-progress chromium; then
+            chmod -R a+rX "$BROWSERS"
+            printf '%s\n' "$pw_want" > "$BROWSERS/.jezodrive-version"
+        else
+            echo "WARNING: Chromium for slide previews did not install; check_slides will only do the text checks."
+        fi
+    else
+        echo "slide preview browser up to date"
+    fi
+fi
 
 if [ "${OFFICE:-no}" = "yes" ]; then
     step "OnlyOffice editors"
@@ -158,6 +176,14 @@ for _ in $(seq 1 10); do
 done
 row "connector (port 3100)" "$ccode $(systemctl is-active jezodrive-connector.service || true)"
 [ "$ccode" = "200" ] || failed=1
+# Not a failure: the connector works without previews.
+if [ "${JD_RENDER:-on}" != "off" ] && [ -e /etc/letsencrypt/live/jezodrive/fullchain.pem ]; then
+    preview=$(curl -s --max-time 90 -H "Host: $MAIN_DOMAIN" http://127.0.0.1:3100/claude/health/render || true)
+    case "$preview" in
+        *'"ok":true'*) row "slide previews" "ok" ;;
+        *) row "slide previews" "NOT WORKING: ${preview:-no answer}" ;;
+    esac
+fi
 
 if [ -e /etc/letsencrypt/live/jezodrive/fullchain.pem ]; then
     for host in "$MAIN_DOMAIN" "$SANDBOX_DOMAIN" "$EMBED_DOMAIN"; do

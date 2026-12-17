@@ -143,3 +143,7 @@ quizzes, charts, simulations, anything in HTML, CSS and JavaScript.
    variables, libraries from the CDNs above, no `localStorage`, no cookies, no
    popups.
 5. Give each embed a height that leaves room for the heading (50 to 75).
+6. After writing, run `check_slides`. It renders the deck in the real slide
+   app and says which slides had to shrink and which embeds failed. Fix
+   those, then check again. Ask for `pictures: true` (with `slides` to pick
+   a few) when the look matters: charts, columns, images.

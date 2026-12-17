@@ -15,6 +15,7 @@ const { revocationHandler } = require('@modelcontextprotocol/sdk/server/auth/han
 const { metadataHandler } = require('@modelcontextprotocol/sdk/server/auth/handlers/metadata.js');
 const { requireBearerAuth } = require('@modelcontextprotocol/sdk/server/auth/middleware/bearerAuth.js');
 const { Provider } = require('./lib/auth');
+const Render = require('./lib/render');
 const { Drive } = require('./lib/drive');
 const { createServer } = require('./lib/tools');
 const store = require('./lib/store');
@@ -33,6 +34,12 @@ const settings = (env = process.env) => {
         host: env.JD_CONNECTOR_HOST || '127.0.0.1',
         port: Number(env.JD_CONNECTOR_PORT || 3100),
         redirectHosts: String(env.JD_REDIRECT_HOSTS || '').split(',').map((s) => s.trim()).filter(Boolean),
+        render: {
+            enabled: env.JD_RENDER !== 'off',
+            chromiumPath: env.JD_CHROMIUM || undefined,
+            // On the server, Chromium reaches the site through local nginx.
+            hostsToLocal: env.JD_RENDER_LOCAL === 'on' ? [env.MAIN_DOMAIN, env.SANDBOX_DOMAIN, env.EMBED_DOMAIN].filter(Boolean) : [],
+        },
     };
 };
 
@@ -95,7 +102,7 @@ const createApp = (s, log = console.log) => {
 
     const bearer = requireBearerAuth({ verifier: provider, resourceMetadataUrl: prmUrl });
     app.post('/claude/mcp', bearer, express.json({ limit: '8mb' }), async (req, res) => {
-        const server = createServer(getDrive);
+        const server = createServer(getDrive, s.render);
         const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
         res.on('close', () => { transport.close(); server.close(); });
         try {
@@ -116,6 +123,19 @@ const createApp = (s, log = console.log) => {
         res.set('Cache-Control', 'no-store').json({ ok: true, password: Boolean(c.passwordHash), folder: Boolean(c.folderLink) });
     });
 
+    // Deploy check for slide previews: starts Chromium inside this service's
+    // sandbox and loads the site. Only for direct local calls (not via nginx).
+    app.get('/claude/health/render', async (req, res) => {
+        const local = /^(127\.0\.0\.1|::1|::ffff:127\.0\.0\.1)$/.test(req.socket.remoteAddress || '');
+        if (!local || req.get('x-forwarded-for')) { return res.status(404).type('text').send('Not found'); }
+        if (s.render.enabled === false) { return res.json({ ok: true, render: 'off' }); }
+        try {
+            res.set('Cache-Control', 'no-store').json(Object.assign({ ok: true }, await Render.selfTest(`${s.publicUrl}/`, s.render)));
+        } catch (e) {
+            res.status(500).json({ ok: false, error: String(e.message).split('\n')[0] });
+        }
+    });
+
     app.use((req, res) => res.status(404).type('text').send('Not found'));
     return { app, provider, getDrive };
 };
@@ -129,6 +149,13 @@ if (require.main === module) {
         if (err) { console.error(`Cannot listen on ${s.host}:${s.port}: ${err.message}`); process.exit(1); }
         log(`JezoDrive connector on http://${s.host}:${s.port}, public ${s.publicUrl}/claude/mcp`);
     });
+    // Stop at once on systemctl stop/restart; close Chromium first if it runs.
+    const stop = () => {
+        setTimeout(() => process.exit(0), 3000).unref();
+        Render.close().finally(() => process.exit(0));
+    };
+    process.once('SIGTERM', stop);
+    process.once('SIGINT', stop);
 }
 
 module.exports = { createApp, settings };

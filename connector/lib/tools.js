@@ -9,6 +9,7 @@ const { McpServer } = require('@modelcontextprotocol/sdk/server/mcp.js');
 const { ROOT } = require('./cryptpad');
 const F = require('./formats');
 const { checkDeck } = require('./slidecheck');
+const Render = require('./render');
 
 const VERSION = require('../package.json').version || '1.0.0';
 const GUIDE = path.join(ROOT, 'docs', 'slides-format.md');
@@ -17,29 +18,36 @@ const SEARCH_LIMIT = 40;
 const INSTRUCTIONS = `JezoDrive is the owner's document drive (a CryptPad server). You work in their "Claude" folder and can also open any document link from this server that the owner gives you.
 - Find documents with list_documents. Read one before you change it.
 - For small changes use edit_document (cheaper than rewriting with write_document).
-- Before you write or restyle slides, call slides_guide once in the conversation.
+- Before you write or restyle slides, call slides_guide once in the conversation. After writing slides, run check_slides and fix what it reports.
+- For new documents use slides or markdown. Use richtext or kanban only when the owner asks for them.
+- Uploaded files (PDF, Office, OpenDocument, images) can be read, not changed.
 - Rich text and kanban boards are shown as Markdown. Rich text formatting that Markdown cannot express (colours, alignment) is lost when you rewrite a document.
 - When you create a document, give the owner its edit link. Share the view link only if they ask for one.`;
 
-const LABEL = { slide: 'slides', code: 'markdown/code', pad: 'richtext', kanban: 'kanban', file: 'file' };
+const LABEL = { slide: 'slides', code: 'markdown/code', pad: 'richtext', kanban: 'kanban', file: 'uploaded file' };
 const day = (t) => (t ? new Date(t).toISOString().slice(0, 10) : '');
 
 const ok = (text) => ({ content: [{ type: 'text', text }] });
 const fail = (e) => ({ isError: true, content: [{ type: 'text', text: (e && e.message) || String(e) }] });
 const run = (fn) => async (args) => {
-    try { return ok(await fn(args || {})); } catch (e) { return fail(e); }
+    try {
+        const out = await fn(args || {});
+        return typeof out === 'string' ? ok(out) : out;
+    } catch (e) { return fail(e); }
 };
+const PAGE = 40000; // characters per read_document answer
 
 const docRef = z.string().min(1).describe('Document id from list_documents, or a full document link from this server');
 
 const header = (d) => {
-    const lines = [`${d.title || 'Untitled'} (${d.type}${d.language && d.type === 'code' ? `, ${d.language}` : ''}${d.id ? `, id ${d.id}` : ''}${d.path ? `, folder ${d.path}` : ''})`];
+    const kind = d.type === 'file' ? `uploaded file${d.info ? `, ${d.info}` : ''}` : d.type;
+    const lines = [`${d.title || 'Untitled'} (${kind}${d.language && d.type === 'code' ? `, ${d.language}` : ''}${d.id ? `, id ${d.id}` : ''}${d.path ? `, folder ${d.path}` : ''})`];
     if (d.links.edit) { lines.push(`Edit link: ${d.links.edit}`); }
     if (d.links.view) { lines.push(`View link: ${d.links.view}`); }
     return lines.join('\n');
 };
 
-const createServer = (getDrive) => {
+const createServer = (getDrive, renderOpts = {}) => {
     const server = new McpServer({ name: 'jezodrive', version: VERSION }, { instructions: INSTRUCTIONS });
 
     server.registerTool('list_documents', {
@@ -62,10 +70,11 @@ const createServer = (getDrive) => {
         const byTitle = all.filter((d) => `${d.title} ${d.path}`.toLowerCase().includes(q));
         byTitle.forEach((d) => out.push(line(d)));
         if (searchText) {
-            const rest = all.filter((d) => !byTitle.includes(d) && F.SUPPORTED_APPS.includes(d.app)).slice(0, SEARCH_LIMIT);
+            const rest = all.filter((d) => !byTitle.includes(d) && (F.SUPPORTED_APPS.includes(d.app) || d.app === 'file')).slice(0, SEARCH_LIMIT);
             for (const d of rest) {
                 try {
                     const r = await drive.read(d.id);
+                    if (!r.text) { continue; }
                     const hits = r.text.split('\n').filter((l) => l.toLowerCase().includes(q)).slice(0, 3);
                     if (hits.length) { out.push(line(d, `\n    ${hits.map((h) => h.trim().slice(0, 160)).join('\n    ')}`)); }
                 } catch (e) { /* skip unreadable documents */ }
@@ -76,12 +85,25 @@ const createServer = (getDrive) => {
 
     server.registerTool('read_document', {
         title: 'Read a document',
-        description: 'Read a document as text: slides and Markdown as Markdown, code as code, rich text and kanban boards as Markdown. Also returns its edit and view links.',
-        inputSchema: { document: docRef },
+        description: 'Read a document as text: slides and Markdown as Markdown, code as code, rich text and kanban boards as Markdown. Uploaded files: PDF, Word, PowerPoint, Excel and OpenDocument as text, images as pictures. Long text comes in parts; pass offset to continue.',
+        inputSchema: {
+            document: docRef,
+            offset: z.number().int().min(0).optional().describe('Character offset to continue a long document'),
+        },
         annotations: { readOnlyHint: true, openWorldHint: false },
-    }, run(async ({ document }) => {
+    }, run(async ({ document, offset = 0 }) => {
         const d = await getDrive().read(document);
-        return `${header(d)}\n---\n${d.text}`;
+        if (d.image) {
+            return { content: [{ type: 'text', text: header(d) }, { type: 'image', data: d.image, mimeType: d.mime }] };
+        }
+        const text = d.text || '';
+        if (offset >= text.length && offset > 0) { throw new Error(`offset ${offset} is past the end (${text.length} characters).`); }
+        const part = text.slice(offset, offset + PAGE);
+        const end = offset + part.length;
+        const more = end < text.length
+            ? `\n---\n[Characters ${offset}-${end} of ${text.length}. Call read_document with offset ${end} for more.]`
+            : '';
+        return `${header(d)}\n---\n${part}${more}`;
     }));
 
     server.registerTool('edit_document', {
@@ -128,17 +150,45 @@ const createServer = (getDrive) => {
 
     server.registerTool('check_slides', {
         title: 'Check a slide deck',
-        description: 'Check a slide deck against the slide guide: too many words or bullets, missing headings, unknown themes or layouts, broken code blocks, embed sizes. Run it after writing slides.',
-        inputSchema: { document: docRef },
+        description: 'Check a slide deck: guide rules (length, headings, themes, layouts, embeds), then render it in the real slide app and report how far auto-fit shrank each slide, overflowing slides and embed errors. With pictures: true it also returns pictures of the slides (up to 12; choose with slides). Run it after writing slides.',
+        inputSchema: {
+            document: docRef,
+            pictures: z.boolean().optional().describe('Also return slide pictures (costs tokens)'),
+            slides: z.array(z.number().int().min(1)).max(12).optional().describe('Slide numbers to picture, e.g. [1, 4]; default all (max 12)'),
+        },
         annotations: { readOnlyHint: true, openWorldHint: false },
-    }, run(async ({ document }) => {
+    }, run(async ({ document, pictures, slides }) => {
         const d = await getDrive().read(document);
         if (d.type !== 'slides') { throw new Error(`This is a ${d.type} document, not slides.`); }
         const r = checkDeck(d.text);
         const n = `${r.slides} slide${r.slides === 1 ? '' : 's'}`;
-        return r.problems.length
-            ? `${n}, ${r.problems.length} problem${r.problems.length > 1 ? 's' : ''}:\n${r.problems.join('\n')}`
-            : `${n}, no problems found.`;
+        const lines = [r.problems.length
+            ? `${n}. Guide check, ${r.problems.length} problem${r.problems.length > 1 ? 's' : ''}:\n${r.problems.join('\n')}`
+            : `${n}. Guide check: no problems.`];
+        const content = [];
+        if (renderOpts.enabled === false) {
+            lines.push('Rendering is switched off on this server.');
+        } else {
+            try {
+                const out = await Render.renderDeck(d.links.view, Object.assign({}, renderOpts, { which: slides, images: Boolean(pictures) }));
+                const shrunk = out.slides.filter((s) => s.fit < 100 || s.overflow);
+                const head = `Rendered${out.theme && out.theme !== 'default' ? ` (theme ${out.theme})` : ''}:`;
+                lines.push(shrunk.length ? head : `${head} every slide fits at full size.`);
+                shrunk.forEach((s) => lines.push(s.overflow
+                    ? `Slide ${s.n}: DOES NOT FIT even at half size. Split it.`
+                    : `Slide ${s.n}: text shrunk to ${s.fit}%${s.fit < 75 ? ' (hard to read: shorten or split)' : ''}.`));
+                out.slides.filter((s) => s.embeds && s.embedsDone < s.embeds)
+                    .forEach((s) => lines.push(`Slide ${s.n}: ${s.embeds - s.embedsDone} embed(s) did not finish loading (a library that failed to load, or an error).`));
+                if (out.errors.length) { lines.push(`Script errors: ${out.errors.slice(0, 5).join(' | ')}`); }
+                out.slides.filter((s) => s.image).forEach((s) => {
+                    content.push({ type: 'text', text: `Slide ${s.n}${s.layout && s.layout !== 'default' ? ` (layout ${s.layout})` : ''}:` });
+                    content.push({ type: 'image', data: s.image, mimeType: 'image/jpeg' });
+                });
+            } catch (e) {
+                lines.push(`Rendering failed: ${e.message}`);
+            }
+        }
+        return { content: [{ type: 'text', text: lines.join('\n') }].concat(content) };
     }));
 
     server.registerTool('slides_guide', {

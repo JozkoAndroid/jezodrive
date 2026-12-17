@@ -64,7 +64,18 @@ let turndown;
 const toMarkdown = (html) => {
     if (!turndown) {
         turndown = new TurndownService({ headingStyle: 'atx', codeBlockStyle: 'fenced', bulletListMarker: '-', emDelimiter: '*' });
-        turndown.keep(['table', 'thead', 'tbody', 'tr', 'th', 'td']);
+        // Tables as Markdown pipe tables (far fewer tokens than HTML).
+        const cell = (c) => c.textContent.replace(/\s+/g, ' ').trim().replace(/\|/g, '\\|');
+        turndown.addRule('table', {
+            filter: 'table',
+            replacement(content, node) {
+                const rows = Array.from(node.querySelectorAll('tr')).map((tr) => Array.from(tr.children).map(cell));
+                if (!rows.length) { return ''; }
+                const width = Math.max(...rows.map((r) => r.length));
+                const line = (r) => `| ${Array.from({ length: width }, (_, i) => r[i] || '').join(' | ')} |`;
+                return `\n\n${[line(rows[0]), line(Array(width).fill('---')), ...rows.slice(1).map(line)].join('\n')}\n\n`;
+            },
+        });
         // "- item" instead of turndown's "-   item".
         turndown.addRule('listItem', {
             filter: 'li',
@@ -296,5 +307,6 @@ const newDocument = (type, title, text, opts = {}) => {
 module.exports = {
     APP, TYPES, SUPPORTED_APPS,
     parse, toText, fromText, applyEdits, newDocument, titleOf, typeOf, metadataOf,
+    htmlToMarkdown: toMarkdown,
     _test: { hjsonToHtml, markdownToHjsonChildren, kanbanToText, parseKanbanText, kanbanFromText, replaceInTextNodes },
 };

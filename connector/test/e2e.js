@@ -113,10 +113,37 @@ const form = (o) => new URLSearchParams(o).toString();
         await call('write_document', { document: id, text: `# Rewritten ${stamp}\n\nunique-marker-${stamp}` });
         assert.match(await call('list_documents', { query: `unique-marker-${stamp}`, search_text: true }), /unique-marker/);
         assert.match(await call('slides_guide', {}), /JezoDrive slide format/);
-        assert.match(await call('check_slides', { document: id }), /1 slide, no problems/);
+        assert.match(await call('check_slides', { document: id }), /1 slide\. Guide check: no problems\./);
         await call('write_document', { document: id, text: '<!-- theme: neon -->\n# A\n\n---\n\nno heading here' });
         assert.match(await call('check_slides', { document: id }), /unknown theme "neon"[\s\S]*Slide 2: has no "# " heading/);
     });
+    if (process.env.JD_RENDER !== 'off') {
+        await step('MCP: check_slides renders, measures and pictures slides', async () => {
+            const long = Array.from({ length: 16 }, (_, i) => `- Point ${i + 1} with quite a few words in it`).join('\n');
+            await call('write_document', { document: id, text: `# Short\n\n---\n\n# Long\n\n${long}\n\n---\n\n# Embed\n\n\`\`\`embed 40\n<p id="p">ok</p><script>nope();</script>\n\`\`\`` });
+            const r = await mcp.callTool({ name: 'check_slides', arguments: { document: id, pictures: true, slides: [1, 2] } });
+            const text = r.content.filter((c) => c.type === 'text').map((c) => c.text).join('\n');
+            assert.ok(!r.isError, text);
+            assert.match(text, /Slide 2: (text shrunk to \d+%|DOES NOT FIT)/);
+            assert.doesNotMatch(text, /Slide 1: (text shrunk|DOES NOT FIT)/);
+            assert.match(text, /Script errors: .*nope/);
+            const images = r.content.filter((c) => c.type === 'image');
+            assert.strictEqual(images.length, 2);
+            assert.strictEqual(images[0].mimeType, 'image/jpeg');
+            assert.ok(Buffer.from(images[0].data, 'base64').length > 2000);
+        });
+    }
+    if (process.env.JD_TEST_FILE) {
+        // An uploaded file in the folder (upload one by hand first), e.g. JD_TEST_FILE=notes.docx
+        await step('MCP: read an uploaded file', async () => {
+            const list = await call('list_documents', { query: process.env.JD_TEST_FILE });
+            const m = /^(\d+) \| uploaded file \|/m.exec(list);
+            assert.ok(m, list);
+            const r = await mcp.callTool({ name: 'read_document', arguments: { document: m[1] } });
+            assert.ok(!r.isError, JSON.stringify(r.content).slice(0, 300));
+            assert.ok(r.content.some((c) => (c.type === 'text' && c.text.length > 50) || c.type === 'image'));
+        });
+    }
     await step('refresh token rotates', async () => {
         const r = await fetch(asm.token_endpoint, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' },
             body: form({ grant_type: 'refresh_token', refresh_token: tokens.refresh_token, client_id: client.client_id }) });

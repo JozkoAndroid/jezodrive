@@ -12,8 +12,14 @@ sign-in, running next to CryptPad on the same server.
 - Nothing else: not the rest of your drive, not your account.
 
 Claude can list, read, edit, rewrite and create slides, Markdown, code,
-rich text and kanban boards. It cannot delete anything. Uploaded files (PDF,
-Office) are listed but cannot be read yet.
+rich text and kanban boards. It cannot delete anything.
+
+Claude can also read uploaded files: PDF (text, not scans), Word, PowerPoint
+(with speaker notes), Excel (with formulas), OpenDocument, text and code
+files, and images (it sees the picture). Uploaded files cannot be changed.
+Old `.doc`, `.xls` and `.ppt` files must be saved in the new format first.
+Office documents made inside JezoDrive (the OnlyOffice editors) cannot be
+read yet.
 
 Rich text and kanban boards reach Claude as Markdown. When Claude rewrites a
 rich text document, formatting that Markdown cannot express (colours,
@@ -76,11 +82,11 @@ Claude stays signed in. The sign-in lasts 60 days from the last use.
 | Tool | What it does |
 | --- | --- |
 | `list_documents` | Lists the folder, newest first. Can filter by title and search inside documents. |
-| `read_document` | Returns a document as text, with its edit and view links. |
+| `read_document` | Returns a document or uploaded file as text (or a picture), with its links. Long text comes in parts of 40,000 characters. |
 | `edit_document` | Replaces exact pieces of text. It is cheaper than rewriting. |
 | `write_document` | Replaces the whole text. Title and settings are kept. |
 | `create_document` | Creates slides, Markdown, code, rich text or a kanban board. Can create it in a sub-folder. |
-| `check_slides` | Checks a deck against the slide guide: length, headings, themes, layouts, embeds. |
+| `check_slides` | Checks a deck against the slide guide, then renders it in the real slide app: which slides shrank or do not fit, which embeds failed. With `pictures`, also returns pictures of the slides. |
 | `slides_guide` | Returns [`docs/slides-format.md`](../docs/slides-format.md). |
 
 Writes go through ChainPad with the same JSON merge the browser uses. If you
@@ -97,6 +103,15 @@ type in a document while Claude edits it, both changes are kept.
   code (`src/common`, chainpad, chainpad-netflux, chainpad-listmap), over
   CryptPad's websocket on `127.0.0.1:3000`.
 - `lib/formats.js`: converts each document type to text and back.
+- `lib/files.js`: downloads an uploaded file's encrypted blob, decrypts it
+  and extracts the text (unpdf, mammoth, fflate).
+- `lib/render.js`: slide previews. A headless Chromium (playwright-core)
+  opens the deck's view link and measures and photographs each slide.
+  - `deploy-steps.sh` installs Chromium in `/opt/jezodrive-browsers`.
+  - It needs about 200 MB of memory while it works and closes after 5
+    minutes without use. Set `JD_RENDER=off` in
+    `/etc/jezodrive/jezodrive.env` to switch it off on a small server.
+  - The deploy health check prints a "slide previews" line.
 - `lib/auth.js`: the OAuth provider. Tokens are stored only as SHA-256 hashes.
   - Redirects are only allowed to claude.ai, claude.com and loopback
     addresses.
@@ -120,6 +135,9 @@ days without use.
 npm test                      # unit tests, no server needed
 JD_PUBLIC_URL=http://localhost:8080 JD_TEST_PASSWORD='...' npm run e2e
 ```
+
+Optional for the end-to-end test: `JD_RENDER=off` skips the preview step, and
+`JD_TEST_FILE=name.pdf` also reads an uploaded file with that name.
 
 The end-to-end test needs a running JezoDrive and connector. It follows the
 same steps as Claude: discovery, registration, sign-in, tokens, every tool and

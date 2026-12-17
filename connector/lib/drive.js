@@ -4,6 +4,7 @@
 'use strict';
 const { Hash, UserObject, Netflux, Listmap, ChainPad, Crypto } = require('./cryptpad');
 const Pads = require('./pads');
+const Files = require('./files');
 const F = require('./formats');
 
 const LOAD_TIMEOUT = 30000;
@@ -16,9 +17,12 @@ class Drive {
     // origin: public URL of the site, e.g. https://jezodrive.duckdns.org
     // wsUrl: CryptPad's websocket, e.g. ws://127.0.0.1:3000/cryptpad_websocket
     // folderLink: edit link of the shared folder Claude works in (optional)
-    constructor({ origin, wsUrl, folderLink, log = () => {} }) {
+    // httpUrl: CryptPad's HTTP server for file downloads (default: from wsUrl)
+    constructor({ origin, wsUrl, httpUrl, folderLink, log = () => {} }) {
         this.origin = String(origin).replace(/\/+$/, '');
         this.wsUrl = wsUrl;
+        this.httpUrl = String(httpUrl || String(wsUrl).replace(/^ws/, 'http').replace(/\/cryptpad_websocket$/, '')).replace(/\/+$/, '');
+        this._fileCache = new Map();
         this.folderLink = folderLink;
         this.log = log;
         this._network = null;
@@ -151,8 +155,8 @@ class Drive {
 
     _checkApp(app) {
         if (!F.SUPPORTED_APPS.includes(app)) {
-            const what = app === 'file' ? 'an uploaded file' : `a ${app || 'unknown'} document`;
-            throw new Error(`This is ${what}; Claude can read and write slides, Markdown, code, rich text and kanban documents only.`);
+            if (app === 'file') { throw new Error('Uploaded files can be read but not changed. Create a new document instead.'); }
+            throw new Error(`This is a ${app || 'unknown'} document; Claude can read and write slides, Markdown, code, rich text and kanban documents, and read uploaded files.`);
         }
     }
 
@@ -166,6 +170,7 @@ class Drive {
 
     async read(ref) {
         const doc = await this.resolve(ref);
+        if (doc.app === 'file') { return this._readFile(doc); }
         this._checkApp(doc.app);
         const raw = await Pads.read(await this.network(), doc.hash);
         if (!raw) { throw new Error('This document is empty or does not exist any more.'); }
@@ -178,6 +183,20 @@ class Drive {
             text: F.toText(doc.app, obj),
             links: this.links(doc.href),
         };
+    }
+
+    // Uploaded files: decrypted and converted once, then kept for paging.
+    async _readFile(doc) {
+        let out = this._fileCache.get(doc.hash);
+        if (!out) {
+            const blob = await Files.download(this.httpUrl, doc.hash);
+            const ex = await Files.extract(blob);
+            const name = blob.metadata.name || doc.title || 'file';
+            out = Object.assign({ id: doc.id, path: doc.path, title: name, type: 'file', mime: blob.metadata.type || '', size: blob.content.length }, ex);
+            this._fileCache.set(doc.hash, out);
+            if (this._fileCache.size > 8) { this._fileCache.delete(this._fileCache.keys().next().value); }
+        }
+        return Object.assign({ links: { view: `${this.origin}${doc.href.replace(/^https?:\/\/[^/]+/, '')}` } }, out);
     }
 
     async _change(ref, fn) {
