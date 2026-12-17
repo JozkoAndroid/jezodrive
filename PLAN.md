@@ -2,6 +2,12 @@
 
 A fork of CryptPad (AGPL-3.0) with a new outer design, better MD slides, PDF editing, a Claude connector, and Windows and Android apps.
 
+## Direction change (2026-12-17)
+- The features in this plan are to be integrated into Schoolhelp rather than shipped as a separate JezoDrive app. Keep the feature list general.
+- The CryptPad server stays (owner's decision). It is the separate AGPL service that Schoolhelp can embed through CryptPad's integration API, so Schoolhelp's own code does not have to become AGPL.
+- If Schoolhelp code itself needs a feature, prefer permissive libraries (Yjs for sync, Marp or reveal.js for MD slides, pdf.js and pdf-lib for PDF). Office editing has no good permissive option and stays in the CryptPad service.
+- Schoolhelp's architecture and its notes bugs are not known yet. They are needed before planning the integration.
+
 ## Decisions (agreed 2026-12-16)
 
 ### Instance and hosting
