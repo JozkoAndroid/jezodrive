@@ -6,6 +6,6 @@
 
 @page {
     margin: 0;
-    size: A4 landscape;
+    size: 1280px 720px; /* JezoDrive: 16:9, one slide per page */
 }
 

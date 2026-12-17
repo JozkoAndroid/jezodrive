@@ -120,16 +120,180 @@ define([
 
     var mkPrintButton = function (framework, editor, $content, $print) {
         var $printButton = framework._.sfCommon.createButton('print', true);
+        // JezoDrive: the print copy is fitted like the screen (one 16:9 page
+        // per slide) and its interactive embeds get time to load and draw.
+        var prepared = false;
+        var preparing = false;
+        var copySlides = function () {
+            var $copy = $('<div>').html($content.html());
+            var frames = $copy.find('iframe.cp-jd-embed').removeAttr('loading').toArray();
+            $print.empty().append($copy.contents());
+            $print.addClass('cp-jd-measure');
+            Slide.fitFrames($print.find('.cp-app-slide-frame'));
+            $print.removeClass('cp-jd-measure');
+            return frames;
+        };
+        var waitForEmbeds = function (frames, cb) {
+            if (!frames.length) { return void cb(); }
+            UI.log(Messages.jd_slidePreparingPrint);
+            var start = Date.now();
+            var check = function () {
+                if (frames.every(function (f) { return f._jdDone; })) {
+                    return void setTimeout(cb, 1000); // let charts finish animating
+                }
+                if (Date.now() - start > 8000) { return void cb(); }
+                setTimeout(check, 150);
+            };
+            check();
+        };
         $printButton.click(function () {
+            if (preparing) { return; }
+            preparing = true;
             Slide.update(editor.getValue(), true);
-            $print.html($content.html());
-            window.focus();
-            window.print();
-            framework.feedback('PRINT_SLIDES');
+            waitForEmbeds(copySlides(), function () {
+                preparing = false;
+                prepared = true;
+                window.focus();
+                window.print();
+                framework.feedback('PRINT_SLIDES');
+            });
             UI.clearTooltipsDelay();
+        });
+        // Printing another way (Ctrl+P): copy without waiting for embeds
+        window.addEventListener('beforeprint', function () {
+            if (prepared) { return; }
+            Slide.update(editor.getValue(), true);
+            copySlides();
+        });
+        window.addEventListener('afterprint', function () {
+            prepared = false;
+            $print.find('iframe.cp-jd-embed').remove();
         });
         var $printEntry = UIElements.getEntryFromButton($printButton);
         framework._.toolbar.$drawer.append($printEntry);
+    };
+
+    // JezoDrive "Design" dialog: theme of the presentation and layout of the
+    // slide with the cursor. Both are saved in the Markdown as comments
+    // (see slide.js), so collaborators and Claude see and edit the same thing.
+    var mkDesignButton = function (framework, editor) {
+        var FENCE = /^\s*(```|~~~)/;
+        var SEPARATOR = /^\s*---\s*$/;
+        var directiveRe = function (kind) {
+            return new RegExp('^\\s*<!--\\s*' + kind + '\\s*:\\s*([a-z0-9-]+)\\s*-->\\s*$', 'i');
+        };
+        // The directive line between lines from and to, outside code blocks
+        var findDirective = function (kind, from, to) {
+            var re = directiveRe(kind);
+            var inFence = false;
+            for (var i = 0; i <= to; i++) {
+                var line = editor.getLine(i);
+                if (FENCE.test(line)) { inFence = !inFence; continue; }
+                if (i < from || inFence) { continue; }
+                var m = re.exec(line);
+                if (m) { return { line: i, value: m[1].toLowerCase() }; }
+            }
+        };
+        // Lines of the slide with the cursor (slides are split by "---" lines)
+        var currentSlide = function () {
+            var cur = editor.getCursor().line;
+            var last = editor.lineCount() - 1;
+            var res = { start: 0, end: last, index: 0 };
+            for (var i = 1; i <= last; i++) {
+                if (!SEPARATOR.test(editor.getLine(i))) { continue; }
+                if (i <= cur) {
+                    res.start = i + 1;
+                    res.index++;
+                } else {
+                    res.end = i - 1;
+                    break;
+                }
+            }
+            return res;
+        };
+        var setDirective = function (kind, value, from, to) {
+            var found = findDirective(kind, from, to);
+            var text = value === 'default' ? '' : '<!-- ' + kind + ': ' + value + ' -->';
+            if (found) {
+                var lineEnd = { line: found.line, ch: editor.getLine(found.line).length };
+                if (text) {
+                    return void editor.replaceRange(text, { line: found.line, ch: 0 }, lineEnd);
+                }
+                var next = found.line < editor.lineCount() - 1 ? { line: found.line + 1, ch: 0 } : lineEnd;
+                return void editor.replaceRange('', { line: found.line, ch: 0 }, next);
+            }
+            if (text) { editor.replaceRange(text + '\n', { line: from, ch: 0 }); }
+        };
+
+        var mkGroup = function (names, current, preview, label, onPick) {
+            var buttons = names.map(function (name) {
+                var btn = h('button.cp-jd-design-choice', {
+                    type: 'button',
+                    'aria-pressed': String(name === current)
+                }, [preview(name), h('span', label(name))]);
+                $(btn).click(function () {
+                    $(buttons).attr('aria-pressed', 'false');
+                    $(btn).attr('aria-pressed', 'true');
+                    onPick(name);
+                });
+                return btn;
+            });
+            return h('div.cp-jd-design-group', buttons);
+        };
+        var open = function () {
+            var slide = currentSlide();
+            var last = editor.lineCount() - 1;
+            var theme = (findDirective('theme', 0, last) || {}).value;
+            if (Slide.THEMES.indexOf(theme) === -1) { theme = 'default'; }
+            var layout = Slide.normalizeLayout((findDirective('layout', slide.start, slide.end) || {}).value);
+            var themes = mkGroup(Slide.THEMES, theme, function (name) {
+                return h('span.cp-jd-swatch.cp-jd-swatch-' + name, [h('b', 'Aa'), h('i')]);
+            }, function (name) {
+                return Messages['jd_theme_' + name];
+            }, function (name) {
+                setDirective('theme', name, 0, editor.lineCount() - 1);
+            });
+            var layouts = mkGroup(Slide.LAYOUTS, layout, function (name) {
+                return h('span.cp-jd-schema.cp-jd-schema-' + name, [h('i'), h('i'), h('i')]);
+            }, function (name) {
+                return Messages['jd_layout_' + name.replace('-', '_')];
+            }, function (name) {
+                var s = currentSlide();
+                setDirective('layout', name, s.start, s.end);
+            });
+            var content = h('div.cp-jd-design', [
+                h('h3', Messages.jd_slideTheme),
+                themes,
+                h('p.cp-jd-design-hint', Messages.jd_slideThemeHint),
+                h('h3', Messages._getKey('jd_slideLayout', [slide.index + 1])),
+                layouts,
+                h('p.cp-jd-design-hint', Messages.jd_slideLayoutHint)
+            ]);
+            var modal = UI.dialog.customModal(content, {
+                buttons: [{
+                    className: 'primary',
+                    name: Messages.filePicker_close,
+                    onClick: function () {},
+                    keys: [13, 27]
+                }]
+            });
+            UI.openCustomModal(modal);
+        };
+
+        var $button = framework._.sfCommon.createButton(null, true, {
+            icon: 'grid',
+            title: Messages.jd_slideDesign,
+            hiddenReadOnly: true,
+            text: Messages.jd_slideDesign,
+            name: 'design',
+            callback: open
+        });
+        framework._.toolbar.$theme.prepend(UIElements.getEntryFromButton($button));
+        // Themes bring their own colours: hide the colour pickers meanwhile
+        Slide.onTheme(function (theme) {
+            framework._.toolbar.$theme.find('#' + SLIDE_COLOR_ID + ', #' + SLIDE_BACKCOLOR_ID)
+                .toggleClass('cp-app-hidden', theme !== 'default');
+        });
     };
 
     // Flag to check if a file from the filepicker is a mediatag for the slides or a background image
@@ -483,6 +647,7 @@ define([
         mkPrintButton(framework, editor, $content, $print);
         mkSlideOptionsButton(framework, slideOptions, $toolbarDrawer);
         var colors = mkColorConfiguration(framework, $modal, slideOptions);
+        mkDesignButton(framework, editor);
         mkFilePicker(framework, editor);
         mkSlidePreviewPane(framework, $contentContainer);
 

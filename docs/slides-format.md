@@ -19,6 +19,66 @@ Claude connector (phase 4) gives Claude this guide.
 - Half size is hard to read. Aim for 6 bullets or about 60 words per slide.
   Split the slide rather than relying on auto-fit.
 
+## Themes
+
+One comment anywhere in the deck sets the look of every slide:
+
+```markdown
+<!-- theme: paper -->
+```
+
+| Theme | Look |
+| --- | --- |
+| `default` (or no comment) | The text and background colours from the Theme menu |
+| `paper` | Warm off-white, serif headings, brick-red accents |
+| `midnight` | Dark navy, light text, amber accents |
+| `chalk` | Chalkboard green, chalk-yellow headings |
+| `bold` | White, left-aligned heavy headings, blue bar; title slides in solid blue |
+
+People can also pick one in Theme > Design; it writes the same comment.
+
+## Layouts
+
+A comment inside a slide sets its layout. Put it on its own line, usually first.
+
+| Layout | What it does |
+| --- | --- |
+| `<!-- layout: title -->` | Everything centred, bigger heading. For the first slide and section breaks. The line after the heading is a muted subtitle. |
+| `<!-- layout: columns -->` | Headings at the top stay full width; the rest is split into columns. |
+| `<!-- layout: image-left -->` | The first image (or diagram, or embed) fills the left half; everything else goes on the right, centred vertically. |
+| `<!-- layout: image-right -->` | The same, image on the right. |
+
+- Columns split where a `<!-- column -->` line is. Two markers make three
+  columns. A slide with markers but no layout comment becomes columns too.
+  Without markers, `columns` splits the blocks in half.
+- Leave a blank line before and after each comment line.
+- Unknown names are ignored. Comments inside code blocks do nothing.
+- Theme > Design sets the layout of the slide with the cursor.
+
+````markdown
+<!-- layout: columns -->
+# Light vs dark reactions
+
+**Light reactions**
+
+- In the thylakoids
+- Make ATP and oxygen
+
+<!-- column -->
+
+**Calvin cycle**
+
+- In the stroma
+- Makes glucose
+````
+
+## Print and PDF
+
+File > Print gives one 16:9 page per slide, laid out exactly as on screen
+(theme, layouts, auto-fit). Choose "Save as PDF" in the print dialog. Embeds
+are printed as they look after loading, not in the state someone clicked them
+into. Safari ignores the 16:9 page size and prints on A4 or Letter.
+
 ## Interactive embeds
 
 A ` ```embed ` block is a small web page that runs inside the slide: buttons,
@@ -27,39 +87,42 @@ quizzes, charts, simulations, anything in HTML, CSS and JavaScript.
 ````markdown
 # Quick check
 
-```embed 70
-<!doctype html>
-<html>
+```embed 50
 <style>
-  body { margin: 0; font: 6vh system-ui, sans-serif; text-align: center; }
-  button { font: inherit; padding: 0.2em 1em; margin: 0 0.3em; border-radius: 0.3em; }
+  body { text-align: center; }
+  button { padding: 0.2em 1em; margin: 0 0.3em; border-radius: 0.3em; }
 </style>
-<body>
-  <p>What is 7 × 8?</p>
-  <button onclick="answer(54)">54</button>
-  <button onclick="answer(56)">56</button>
-  <p id="out"></p>
-  <script>
-    function answer(n) {
-      document.getElementById('out').textContent = n === 56 ? 'Correct' : 'Try again';
-    }
-  </script>
-</body>
-</html>
+<p>What is 7 × 8?</p>
+<button onclick="answer(54)">54</button>
+<button onclick="answer(56)">56</button>
+<p id="out"></p>
+<script>
+  function answer(n) {
+    document.getElementById('out').textContent = n === 56 ? 'Correct' : 'Try again';
+  }
+</script>
 ```
 ````
 
-- `70` is the height in percent of the slide (10 to 100, default 60). The
-  width is always the full slide width.
-- Write a complete HTML page. Inline `<script>` and `<style>` are fine.
-- Size text and elements with `vh`/`vw`: inside an embed they are relative to
-  the embed, so it scales from the small editor preview to full screen.
-  Buttons and inputs do not inherit the page font: give them `font: inherit`.
+- `50` is the height in percent of the slide (10 to 100, default 60). The
+  width is the full slide width, or the column or half it sits in.
+- Write HTML as for a page body; a full page with `<html>` works too. Inline
+  `<script>` and `<style>` are fine. It always runs in standards mode.
+- Defaults: the text is as big as the slide's body text and uses the theme's
+  text colour, buttons and inputs use the same font, the background is the
+  slide's. Size things in `em` to stay in proportion. Your own CSS overrides
+  the defaults.
+- Theme colours are CSS variables: `--jd-fg` (text), `--jd-bg` (background),
+  `--jd-accent`, `--jd-muted`. Read them in scripts with
+  `getComputedStyle(document.documentElement).getPropertyValue('--jd-accent')`,
+  for example for chart colours. The embed restarts when the theme changes.
 - Libraries: load them from `cdn.jsdelivr.net`, `unpkg.com` or
   `cdnjs.cloudflare.com` with a normal `<script src>`. Other hosts work only if
   they send `Cross-Origin-Resource-Policy: cross-origin`, or for ES modules
   (`<script type="module">`, `import`) if they send CORS headers (esm.sh does).
   Example: `<script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>`.
+- For charts that fill the embed: `body { margin: 0; height: 100vh }`, the
+  canvas at 100% width and height, and Chart.js `maintainAspectRatio: false`.
 - The embed is sandboxed. It cannot read the rest of the slides, cookies or
   storage: `localStorage` and `document.cookie` throw, so keep state in
   variables. Popups, form submission and navigating the slide page are blocked.
@@ -69,12 +132,14 @@ quizzes, charts, simulations, anything in HTML, CSS and JavaScript.
   embed. Click outside it to move between slides again.
 - Embeds can load anything from the internet, which tells those servers the
   viewer's IP address. Prefer the CDNs above.
-- Not tested yet: how embeds look in print and PDF export.
 
 ## Checklist for Claude
 
 1. One idea per slide, a `#` heading on each, `---` between slides.
 2. At most about 6 bullets or 60 words per slide.
-3. Embeds: complete HTML page, `vh`/`vw` sizes, libraries from the CDNs above,
-   no `localStorage`, no cookies, no popups.
-4. Give each embed a height that leaves room for the heading (60 to 75).
+3. Set a theme once at the top; use `title` for the first slide and
+   `columns`/`image-left`/`image-right` where they help.
+4. Embeds: no fixed pixel font sizes, theme colours from the `--jd-*`
+   variables, libraries from the CDNs above, no `localStorage`, no cookies, no
+   popups.
+5. Give each embed a height that leaves room for the heading (50 to 75).

@@ -254,22 +254,50 @@ define([
     };
     // Send each embed its code when its host page says it is ready, and reload
     // embeds whose code changed in place.
+    // The colours of the slide around an embed (themes set the --jd-* variables)
+    var embedColors = function (frame) {
+        var slide = frame.closest('.cp-app-slide-frame') || frame.parentElement || frame;
+        var cs = window.getComputedStyle(slide);
+        var v = function (k) { return cs.getPropertyValue('--jd-' + k).trim(); };
+        return { fg: cs.color, bg: v('bg') || cs.backgroundColor, accent: v('accent'), muted: v('muted') };
+    };
+    // Text size in the embed's vh that matches the slide's body text: the
+    // text is 5.5% of the slide height, the embed N% of the 80% inside the
+    // padding, so 687.5 / N vh.
+    var embedTextSize = function (frame) {
+        var pct = parseFloat(frame.style.height) || 60;
+        return Math.min(60, 687.5 / pct).toFixed(2) + 'vh';
+    };
+    // cp-jd-embed-done: the code has loaded (frame._jdDone, used by printing).
     window.addEventListener('message', function (ev) {
-        if (typeof(ev.data) !== 'string' || ev.data.indexOf('cp-jd-embed-ready') === -1) { return; }
+        if (typeof(ev.data) !== 'string' || ev.data.indexOf('cp-jd-embed-') === -1) { return; }
         var data;
         try { data = JSON.parse(ev.data); } catch (e) { return; }
-        if (!data || data.type !== 'cp-jd-embed-ready') { return; }
+        if (!data || (data.type !== 'cp-jd-embed-ready' && data.type !== 'cp-jd-embed-done')) { return; }
         Array.prototype.slice.call(document.querySelectorAll('iframe.cp-jd-embed')).some(function (frame) {
             if (frame.contentWindow !== ev.source) { return; }
+            if (data.type === 'cp-jd-embed-done') {
+                frame._jdDone = true;
+                return true;
+            }
+            frame._jdDone = false;
             frame._jdCode = frame.getAttribute('data-jd-code') || '';
-            ev.source.postMessage(JSON.stringify({ type: 'cp-jd-embed-code', code: frame._jdCode }), '*');
+            var colors = embedColors(frame);
+            frame._jdColors = JSON.stringify(colors);
+            ev.source.postMessage(JSON.stringify({
+                type: 'cp-jd-embed-code',
+                code: frame._jdCode,
+                colors: colors,
+                textSize: embedTextSize(frame)
+            }), '*');
             return true;
         });
     });
     var refreshEmbeds = function ($content) {
         $content.find('iframe.cp-jd-embed').each(function (i, frame) {
             if (typeof(frame._jdCode) !== 'string') { return; }
-            if (frame._jdCode === frame.getAttribute('data-jd-code')) { return; }
+            if (frame._jdCode === frame.getAttribute('data-jd-code') &&
+                frame._jdColors === JSON.stringify(embedColors(frame))) { return; }
             delete frame._jdCode;
             frame.setAttribute('src', EMBED_SRC);
         });

@@ -52,7 +52,7 @@ A fork of CryptPad (AGPL-3.0) with a new outer design, better MD slides, PDF edi
   - Built (2026-12-17) differently from the first idea: the host page is `/slide-embed/host.html` on the sandbox origin, served by nginx with `Content-Security-Policy: sandbox allow-scripts` plus a permissive policy, so it always runs in an opaque origin. A separate `embed.` origin would have needed `frame-src` in the CSP that the `cryptpad-server` npm package builds; the `embed.` name stays reserved and unused.
   - Format guide for people and Claude: `docs/slides-format.md`.
 - Auto-fit: built (2026-12-17) in `www/slide/slide.js` (`fitSlides`); editor warning in `inner.js`.
-- Per-slide layouts (two columns, image left/right, title only), 3 to 5 slide themes, and a PDF export that matches the screen.
+- Layouts, themes and print: built (2026-12-17). `<!-- theme: x -->` and `<!-- layout: x -->` comments in the Markdown (`layoutSlide`/`setTheme` in `slide.js`), Theme > Design dialog (`mkDesignButton` in `inner.js`), 16:9 print pages fitted like the screen. Format: `docs/slides-format.md`.
 - Code hooks:
   - Rendering: `www/slide/slide.js` (draw at :103-122, `updateFontSize` at :44-62).
   - Markdown and sanitizer: `www/common/diffMarked.js` (renderer.code at :224-236, plugins at :529 and :914-955).

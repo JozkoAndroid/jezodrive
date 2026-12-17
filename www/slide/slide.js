@@ -89,6 +89,12 @@ define([
         el.style.fontSize = (lo * 100) + '%';
         return true;
     };
+    // Fit slides outside the editor view (the print copy): no reporting.
+    Slide.fitFrames = function ($frames) {
+        $frames.each(function (i, el) {
+            $(el).toggleClass('cp-app-slide-overflow', fitSlide(el) === false);
+        });
+    };
     var fitSlides = Slide.fitSlides = function () {
         if (!$content) { return; }
         var over = [];
@@ -119,6 +125,125 @@ define([
         }
     };
 
+    /*  JezoDrive themes and layouts, written as HTML comments in the Markdown
+        so that people and Claude set them the same way:
+            <!-- theme: paper -->       once, anywhere: the whole presentation
+            <!-- layout: columns -->    in a slide: title, columns, image-left, image-right
+            <!-- column -->            in a slide: the next column starts here
+        Comments inside code blocks are escaped by Markdown, so only real
+        comments in the rendered HTML count. */
+    var THEMES = Slide.THEMES = ['default', 'paper', 'midnight', 'chalk', 'bold'];
+    var LAYOUTS = Slide.LAYOUTS = ['default', 'title', 'columns', 'image-left', 'image-right'];
+    var LAYOUT_ALIASES = {
+        'two-columns': 'columns',
+        'three-columns': 'columns',
+        'section': 'title',
+        'center': 'title'
+    };
+    Slide.normalizeLayout = function (name) {
+        name = String(name || '').toLowerCase();
+        name = LAYOUT_ALIASES[name] || name;
+        return LAYOUTS.indexOf(name) > 0 ? name : 'default';
+    };
+    var DIRECTIVE = /^\s*(theme|layout)\s*:\s*([a-z0-9-]+)\s*$/i;
+    var COLUMN = /^\s*column\s*$/i;
+    var THEME_IN_HTML = /<!--\s*theme\s*:\s*([a-z0-9-]+)\s*-->/i;
+    var MEDIA = 'img, media-tag, iframe, svg, video, pre.mermaid';
+
+    Slide.theme = 'default';
+    var themeHandlers = [];
+    Slide.onTheme = function (f) {
+        if (typeof(f) === 'function') { themeHandlers.push(f); }
+    };
+    var setTheme = function (html) {
+        var m = THEME_IN_HTML.exec(html || '');
+        var theme = m ? m[1].toLowerCase() : 'default';
+        if (THEMES.indexOf(theme) === -1) { theme = 'default'; }
+        if (theme === Slide.theme) { return; }
+        var $viewer = $modal.closest('.cp-app-slide-viewer');
+        $viewer.removeClass('cp-jd-theme-' + Slide.theme).addClass('cp-jd-theme-' + theme);
+        Slide.theme = theme;
+        themeHandlers.forEach(function (f) { f(theme); });
+    };
+
+    var isBlank = function (n) {
+        return n.nodeType === 3 && !n.data.trim();
+    };
+    var isMedia = function (n) {
+        if (n.nodeType !== 1) { return false; }
+        if (n.matches(MEDIA)) { return true; }
+        // a paragraph or link holding only an image
+        return !n.textContent.trim() && !!n.querySelector(MEDIA);
+    };
+    var box = function (doc, cls, nodes) {
+        var div = doc.createElement('div');
+        div.className = 'cp-jd-box ' + cls;
+        nodes.forEach(function (n) { div.appendChild(n); });
+        return div;
+    };
+    // Split the blocks of one slide into its layout. Returns the new HTML and
+    // the layout name ('' for a normal slide).
+    var layoutSlide = function (html) {
+        if (html.indexOf('<!--') === -1) { return { html: html, layout: '' }; }
+        // A template parses without loading images or frames
+        var tpl = document.createElement('template');
+        tpl.innerHTML = html;
+        var root = tpl.content;
+        var doc = root.ownerDocument;
+        var layout = '';
+        var parts = [[]];
+        Array.prototype.slice.call(root.childNodes).forEach(function (n) {
+            if (n.nodeType === 8) {
+                var m = DIRECTIVE.exec(n.data);
+                if (m && m[1].toLowerCase() === 'layout') {
+                    var name = Slide.normalizeLayout(m[2]);
+                    if (name !== 'default') { layout = name; }
+                }
+                if (m || COLUMN.test(n.data)) {
+                    if (!m) { parts.push([]); }
+                    root.removeChild(n);
+                    return;
+                }
+            }
+            parts[parts.length - 1].push(n);
+        });
+        if (!layout && parts.length > 1) { layout = 'columns'; }
+        var all = [].concat.apply([], parts);
+        var blocks = function (list) {
+            return list.filter(function (n) { return !isBlank(n) && n.nodeType !== 8; });
+        };
+
+        if (layout === 'columns') {
+            // Headings at the top of the slide stay above the columns
+            var head = [];
+            var first = parts[0];
+            while (first.length && (isBlank(first[0]) || /^H[1-6]$/.test(first[0].nodeName))) {
+                head.push(first.shift());
+            }
+            if (parts.length === 1) {
+                // No <!-- column --> markers: split the blocks in two halves
+                var b = blocks(first);
+                var half = Math.ceil(b.length / 2);
+                parts = [b.slice(0, half), b.slice(half)];
+            }
+            var cols = parts.map(function (list) { return box(doc, 'cp-jd-col', list); });
+            head.forEach(function (n) { root.appendChild(n); });
+            root.appendChild(box(doc, 'cp-jd-cols', cols));
+        } else if (layout === 'image-left' || layout === 'image-right') {
+            var media = blocks(all).filter(isMedia)[0];
+            if (media) {
+                var text = all.filter(function (n) { return n !== media; });
+                var mediaBox = box(doc, 'cp-jd-media', [media]);
+                var textBox = box(doc, 'cp-jd-text', text);
+                root.appendChild(box(doc, 'cp-jd-split', layout === 'image-left' ?
+                    [mediaBox, textBox] : [textBox, mediaBox]));
+            }
+        } else if (layout === 'title') {
+            root.appendChild(box(doc, 'cp-jd-center', all));
+        }
+        return { html: tpl.innerHTML, layout: layout };
+    };
+
     var goTo = Slide.goTo = function (i) {
         i = i || 0;
         Slide.index = i;
@@ -145,6 +270,7 @@ define([
             });
             $content.html('').append($empty);
             $content.addClass('cp-app-slide-isempty');
+            setTheme('');
             return;
             //c = $('<div>').append($empty).html();
         }
@@ -158,7 +284,14 @@ define([
         if (options.bgColor && !mediatagBg) {
             bgColor = 'style="background-color:'+options.bgColor+';"';
         }
-        var m = '<span class="cp-app-slide-container">' + mediatagBg + '<span class="'+slideClass+'" '+bgColor+'>'+DiffMd.render(c).replace(separatorReg, '</span></span><span class="cp-app-slide-container">' + mediatagBg + '<span class="'+slideClass+'" '+bgColor+'>')+'</span></span>';
+        var rendered = DiffMd.render(c);
+        setTheme(rendered);
+        var m = rendered.split(separatorReg).map(function (slide) {
+            var res = layoutSlide(slide);
+            var cls = slideClass + (res.layout ? ' cp-jd-layout-' + res.layout : '');
+            return '<span class="cp-app-slide-container">' + mediatagBg +
+                '<span class="' + cls + '" ' + bgColor + '>' + res.html + '</span></span>';
+        }).join('');
 
         try { DiffMd.apply(m, $content, Common); } catch (e) { return console.error(e); }
         // Fit in the same task as the redraw so an overflowing slide never
