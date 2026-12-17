@@ -250,9 +250,18 @@ main() {
                     ;;
             esac
         done <<< "$ads"
-        if [ "$minutes" != 0 ] && { [ "$limited" = 1 ] || [ $((SECONDS + WAIT_SECONDS)) -ge "$stop_at" ]; }; then
-            echo "No room yet; the next run tries again."
-            exit 3
+        if [ "$minutes" != 0 ]; then
+            # The next run starts right after this one, so slow down here:
+            # leaving at once on "slow down" only makes the next run hit it too.
+            local pause=$WAIT_SECONDS
+            [ "$limited" = 1 ] && pause=180
+            if [ $((SECONDS + pause)) -ge "$stop_at" ]; then
+                echo "No room yet; the next run tries again."
+                exit 3
+            fi
+            [ "$limited" = 1 ] && echo "    pausing $((pause / 60)) minutes"
+            sleep "$pause"
+            continue
         fi
         if [ "$limited" = 1 ]; then
             echo "    pausing $((backoff / 60)) minutes"
