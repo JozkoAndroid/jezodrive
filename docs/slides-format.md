@@ -30,7 +30,11 @@ quizzes, charts, simulations, anything in HTML, CSS and JavaScript.
 ```embed 70
 <!doctype html>
 <html>
-<body style="margin:0; font: 5vh system-ui, sans-serif; text-align: center">
+<style>
+  body { margin: 0; font: 6vh system-ui, sans-serif; text-align: center; }
+  button { font: inherit; padding: 0.2em 1em; margin: 0 0.3em; border-radius: 0.3em; }
+</style>
+<body>
   <p>What is 7 × 8?</p>
   <button onclick="answer(54)">54</button>
   <button onclick="answer(56)">56</button>
@@ -50,6 +54,7 @@ quizzes, charts, simulations, anything in HTML, CSS and JavaScript.
 - Write a complete HTML page. Inline `<script>` and `<style>` are fine.
 - Size text and elements with `vh`/`vw`: inside an embed they are relative to
   the embed, so it scales from the small editor preview to full screen.
+  Buttons and inputs do not inherit the page font: give them `font: inherit`.
 - Libraries: load them from `cdn.jsdelivr.net`, `unpkg.com` or
   `cdnjs.cloudflare.com` with a normal `<script src>`. Other hosts work only if
   they send `Cross-Origin-Resource-Policy: cross-origin`, or for ES modules
