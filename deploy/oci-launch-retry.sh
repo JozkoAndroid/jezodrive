@@ -6,14 +6,154 @@
 #   curl -fsSL https://raw.githubusercontent.com/JozkoAndroid/jezodrive/main/deploy/oci-launch-retry.sh | bash -s -- 'ssh-ed25519 AAAA... jezodrive'
 #
 # The argument is your PUBLIC SSH key (the .pub line). Stop it with Ctrl+C.
-# Everything it creates is Always Free-eligible: VM.Standard.A1.Flex,
-# 2 OCPU, 4 GB, Ubuntu 24.04, default boot volume.
+# Safe to run again: it reuses what already exists.
+#
+# What it makes (all Always Free / free of charge):
+#   - network jezodrive-net with an internet gateway and a public subnet,
+#     firewall open for SSH (22), HTTP (80) and HTTPS (443)
+#   - server jezodrive: VM.Standard.A1.Flex, 2 OCPU, 4 GB, Ubuntu 24.04,
+#     default boot volume, public IP
+
+NAME=jezodrive
+VCN_NAME=jezodrive-net
+SUBNET_NAME=jezodrive-public
+SHAPE=VM.Standard.A1.Flex
+OCPUS=2
+MEMORY_GB=4
+WAIT_SECONDS=60
+
+# Runs the OCI CLI and always prints JSON: the CLI prints nothing at all when
+# a list is empty. On failure the CLI's own error is shown and the script stops.
+ocij() {
+    local out
+    if ! out=$(oci "$@" </dev/null); then
+        echo "Oracle refused: oci $1 $2 $3 (error above). Send a screenshot." >&2
+        return 1
+    fi
+    [ -n "$out" ] || out='{"data": []}'
+    printf '%s' "$out"
+}
+# json 'python expression using d'  (reads JSON on stdin; empty input = failure
+# already reported by ocij)
+json() { python3 -c "import json,sys
+t=sys.stdin.read()
+if not t.strip(): sys.exit(1)
+d=json.loads(t); $1"; }
+
+ensure_network() {
+    local vcn igw rt sl subnet
+
+    # 1. An existing public subnet anywhere in the account: use it.
+    subnet=$(ocij network subnet list --compartment-id "$TENANCY" --all \
+        | json 'print(next((s["id"] for s in d["data"] if not s.get("prohibit-public-ip-on-vnic") and s["lifecycle-state"] == "AVAILABLE"), ""))')
+    if [ -n "$subnet" ]; then
+        echo "    using the existing public subnet"
+        open_ports "$subnet"
+        SUBNET=$subnet
+        return
+    fi
+
+    # 2. Otherwise build the network.
+    vcn=$(ocij network vcn list --compartment-id "$TENANCY" --all --display-name "$VCN_NAME" \
+        | json 'print(next((v["id"] for v in d["data"] if v["lifecycle-state"] == "AVAILABLE"), ""))')
+    if [ -z "$vcn" ]; then
+        echo "    creating network $VCN_NAME"
+        vcn=$(ocij network vcn create --compartment-id "$TENANCY" --display-name "$VCN_NAME" \
+                --cidr-blocks '["10.0.0.0/16"]' --dns-label jezodrive --wait-for-state AVAILABLE \
+            | json 'print(d["data"]["id"])')
+    fi
+
+    igw=$(ocij network internet-gateway list --compartment-id "$TENANCY" --vcn-id "$vcn" --all \
+        | json 'print(next((g["id"] for g in d["data"] if g["lifecycle-state"] == "AVAILABLE"), ""))')
+    if [ -z "$igw" ]; then
+        echo "    creating the internet gateway"
+        igw=$(ocij network internet-gateway create --compartment-id "$TENANCY" --vcn-id "$vcn" \
+                --is-enabled true --display-name "$VCN_NAME-gateway" --wait-for-state AVAILABLE \
+            | json 'print(d["data"]["id"])')
+    fi
+
+    rt=$(ocij network vcn get --vcn-id "$vcn" | json 'print(d["data"]["default-route-table-id"])')
+    echo "    routing internet traffic through the gateway"
+    oci network route-table update --rt-id "$rt" --force \
+        --route-rules "[{\"destination\": \"0.0.0.0/0\", \"destinationType\": \"CIDR_BLOCK\", \"networkEntityId\": \"$igw\"}]" \
+        </dev/null >/dev/null
+
+    sl=$(ocij network vcn get --vcn-id "$vcn" | json 'print(d["data"]["default-security-list-id"])')
+    echo "    creating subnet $SUBNET_NAME"
+    subnet=$(ocij network subnet create --compartment-id "$TENANCY" --vcn-id "$vcn" \
+            --display-name "$SUBNET_NAME" --cidr-block 10.0.0.0/24 --dns-label public \
+            --prohibit-public-ip-on-vnic false --route-table-id "$rt" \
+            --security-list-ids "[\"$sl\"]" --wait-for-state AVAILABLE \
+        | json 'print(d["data"]["id"])')
+    open_ports "$subnet"
+    SUBNET=$subnet
+}
+
+# Makes sure the subnet's first security list lets in TCP 22, 80 and 443.
+open_ports() {
+    local subnet="$1" sl rules
+    sl=$(ocij network subnet get --subnet-id "$subnet" | json 'print(d["data"]["security-list-ids"][0])')
+    rules=$(ocij network security-list get --security-list-id "$sl" | python3 -c '
+import json, sys
+d = json.load(sys.stdin)["data"]
+
+def camel(o):
+    """The CLI prints kebab-case keys but wants camelCase keys back."""
+    if isinstance(o, dict):
+        out = {}
+        for k, v in o.items():
+            if v is None:
+                continue
+            parts = k.split("-")
+            out[parts[0] + "".join(p.title() for p in parts[1:])] = camel(v)
+        return out
+    if isinstance(o, list):
+        return [camel(x) for x in o]
+    return o
+
+rules = camel(d.get("ingress-security-rules") or [])
+def is_open(port):
+    for r in rules:
+        rng = ((r.get("tcpOptions") or {}).get("destinationPortRange")) or None
+        if r.get("protocol") in ("6", "all") and r.get("source") == "0.0.0.0/0":
+            if rng is None or rng["min"] <= port <= rng["max"]:
+                return True
+    return False
+added = False
+for port in (22, 80, 443):
+    if not is_open(port):
+        rules.append({"source": "0.0.0.0/0", "protocol": "6", "isStateless": False,
+                      "tcpOptions": {"destinationPortRange": {"min": port, "max": port}}})
+        added = True
+print(json.dumps(rules) if added else "")
+')
+    if [ -n "$rules" ]; then
+        echo "    opening ports 22, 80 and 443 in the network firewall"
+        oci network security-list update --security-list-id "$sl" --force \
+            --ingress-security-rules "$rules" </dev/null >/dev/null
+    else
+        echo "    ports 22, 80 and 443 are already open"
+    fi
+}
+
+show_ip() { # show_ip instance-ocid   (waits until RUNNING, then prints the public IP)
+    local id="$1" state="" ip=""
+    echo "==> Waiting for the server to start"
+    for _ in $(seq 1 60); do
+        state=$(oci compute instance get --instance-id "$id" --query 'data."lifecycle-state"' --raw-output </dev/null)
+        [ "$state" = RUNNING ] && break
+        sleep 10
+    done
+    ip=$(oci compute instance list-vnics --instance-id "$id" --query 'data[0]."public-ip"' --raw-output </dev/null 2>/dev/null || true)
+    echo
+    echo "    State:     $state"
+    echo "    Public IP: ${ip:-none yet (add an ephemeral public IP on the VNIC)}"
+    echo
+}
 
 main() {
     set -euo pipefail
-    local name=jezodrive shape=VM.Standard.A1.Flex ocpus=2 memory=4 wait=60
     local pubkey="${1:-}"
-
     case "$pubkey" in
         ssh-ed25519\ *|ssh-rsa\ *|ecdsa-sha2-*) ;;
         *) echo "Give your public SSH key as the argument, in single quotes (see the top of this script)." >&2; exit 1 ;;
@@ -22,77 +162,66 @@ main() {
     printf '%s\n' "$pubkey" > "$keyfile"
 
     # Cloud Shell sets OCI_TENANCY; the root compartment has the tenancy's OCID.
-    local tenancy="${OCI_TENANCY:-}"
-    if [ -z "$tenancy" ]; then
+    TENANCY="${OCI_TENANCY:-}"
+    if [ -z "$TENANCY" ]; then
         echo "OCI_TENANCY is not set. Run this in Oracle Cloud Shell." >&2
         exit 1
     fi
 
-    json() { python3 -c "import json,sys; d=json.load(sys.stdin); $1"; }
-
-    echo "==> Looking for an existing $name server"
+    echo "==> Looking for an existing $NAME server"
     local existing
-    existing=$(oci compute instance list --compartment-id "$tenancy" --all --display-name "$name" 2>/dev/null \
-        | json 'print(next((i["id"] for i in d.get("data", []) if i["lifecycle-state"] not in ("TERMINATED", "TERMINATING")), ""))' || true)
+    existing=$(ocij compute instance list --compartment-id "$TENANCY" --all --display-name "$NAME" \
+        | json 'print(next((i["id"] for i in d["data"] if i["lifecycle-state"] not in ("TERMINATED", "TERMINATING")), ""))')
     if [ -n "$existing" ]; then
-        echo "A server named $name already exists: $existing"
+        echo "A server named $NAME already exists."
         show_ip "$existing"
         return 0
     fi
 
-    echo "==> Finding a public subnet"
-    local subnet
-    subnet=$(oci network subnet list --compartment-id "$tenancy" --all \
-        | json 'print(next((s["id"] for s in d.get("data", []) if not s.get("prohibit-public-ip-on-vnic") and s["lifecycle-state"] == "AVAILABLE"), ""))')
-    if [ -z "$subnet" ]; then
-        echo "No public subnet found. In the console: Networking, Virtual cloud networks," >&2
-        echo "Start VCN Wizard, 'Create VCN with Internet Connectivity', name jezodrive-net. Then run this again." >&2
-        exit 1
-    fi
-    echo "    $subnet"
+    echo "==> Network"
+    ensure_network
 
-    echo "==> Finding the newest Ubuntu 24.04 image for $shape"
+    echo "==> Finding the newest Ubuntu 24.04 image for $SHAPE"
     local image
-    image=$(oci compute image list --compartment-id "$tenancy" --all \
+    image=$(ocij compute image list --compartment-id "$TENANCY" --all \
             --operating-system "Canonical Ubuntu" --operating-system-version "24.04" \
-            --shape "$shape" --sort-by TIMECREATED --sort-order DESC \
-        | json 'print(next((i["id"] for i in d.get("data", []) if "Minimal" not in i["display-name"]), ""))')
+            --shape "$SHAPE" --sort-by TIMECREATED --sort-order DESC \
+        | json 'print(next((i["id"] for i in d["data"] if "Minimal" not in i["display-name"]), ""))')
     if [ -z "$image" ]; then
-        echo "No Ubuntu 24.04 image found for $shape." >&2
+        echo "No Ubuntu 24.04 image found for $SHAPE." >&2
         exit 1
     fi
-    echo "    $image"
+    echo "    found"
 
     local ads
-    ads=$(oci iam availability-domain list --compartment-id "$tenancy" | json 'print("\n".join(a["name"] for a in d["data"]))')
+    ads=$(ocij iam availability-domain list --compartment-id "$TENANCY" | json 'print("\n".join(a["name"] for a in d["data"]))')
     echo "==> Availability domains: $(echo "$ads" | tr '\n' ' ')"
-    echo "==> Trying every ${wait}s until one has room. Keep this tab open; Ctrl+C stops."
+    echo "==> Trying every ${WAIT_SECONDS}s until one has room. Keep this tab open; Ctrl+C stops."
 
     local round=0 ad out id
     while true; do
         round=$((round + 1))
         while read -r ad; do
             [ -n "$ad" ] || continue
-            printf '%s  round %d  %s: ' "$(date +%H:%M:%S)" "$round" "$ad"
+            printf '%s  round %d  %s: ' "$(date +%H:%M:%S)" "$round" "${ad##*:}"
             if out=$(oci compute instance launch \
-                    --compartment-id "$tenancy" \
+                    --compartment-id "$TENANCY" \
                     --availability-domain "$ad" \
-                    --shape "$shape" \
-                    --shape-config "{\"ocpus\": $ocpus, \"memoryInGBs\": $memory}" \
+                    --shape "$SHAPE" \
+                    --shape-config "{\"ocpus\": $OCPUS, \"memoryInGBs\": $MEMORY_GB}" \
                     --image-id "$image" \
-                    --subnet-id "$subnet" \
+                    --subnet-id "$SUBNET" \
                     --assign-public-ip true \
-                    --display-name "$name" \
+                    --display-name "$NAME" \
                     --ssh-authorized-keys-file "$keyfile" </dev/null 2>&1); then
                 id=$(printf '%s' "$out" | json 'print(d["data"]["id"])')
                 echo "CREATED"
-                echo "==> Server created: $id"
                 show_ip "$id"
                 return 0
             fi
             case "$out" in
                 *"ut of host capacity"*|*"ut of capacity"*) echo "full" ;;
-                *TooManyRequests*|*"429"*) echo "too many requests, slowing down"; sleep 120 ;;
+                *TooManyRequests*) echo "too many requests, slowing down"; sleep 120 ;;
                 *)
                     echo "error"
                     printf '%s\n' "$out" | tail -n 15
@@ -101,23 +230,8 @@ main() {
                     ;;
             esac
         done <<< "$ads"
-        sleep "$wait"
+        sleep "$WAIT_SECONDS"
     done
-}
-
-show_ip() { # show_ip instance-ocid   (waits until RUNNING, then prints the public IP)
-    local id="$1" state ip
-    echo "==> Waiting for the server to start"
-    for _ in $(seq 1 60); do
-        state=$(oci compute instance get --instance-id "$id" --query 'data."lifecycle-state"' --raw-output)
-        [ "$state" = RUNNING ] && break
-        sleep 10
-    done
-    ip=$(oci compute instance list-vnics --instance-id "$id" --query 'data[0]."public-ip"' --raw-output 2>/dev/null || true)
-    echo
-    echo "    State:     $state"
-    echo "    Public IP: ${ip:-none yet (add an ephemeral public IP on the VNIC)}"
-    echo
 }
 
 main "$@"
