@@ -20,7 +20,7 @@ SUBNET_NAME=jezodrive-public
 SHAPE=VM.Standard.A1.Flex
 OCPUS=2
 MEMORY_GB=4
-WAIT_SECONDS=60
+WAIT_SECONDS=120      # between rounds; Oracle rate-limits faster loops
 
 # Runs the OCI CLI and always prints JSON: the CLI prints nothing at all when
 # a list is empty. On failure the CLI's own error is shown and the script stops.
@@ -197,14 +197,16 @@ main() {
     ads=$(ocij iam availability-domain list --compartment-id "$TENANCY" | json 'print("\n".join(a["name"] for a in d["data"]))')
     echo "==> Availability domains: $(echo "$ads" | tr '\n' ' ')"
     echo "==> Trying every ${WAIT_SECONDS}s until one has room. Keep this tab open; Ctrl+C stops."
+    echo "    'full' and 'Oracle says slow down' are normal. Only an 'error' needs you."
 
-    local round=0 ad out id
+    local round=0 ad out id backoff=300 limited
     while true; do
         round=$((round + 1))
+        limited=0
         while read -r ad; do
             [ -n "$ad" ] || continue
             printf '%s  round %d  %s: ' "$(date +%H:%M:%S)" "$round" "${ad##*:}"
-            if out=$(oci compute instance launch \
+            if out=$(oci compute instance launch --no-retry \
                     --compartment-id "$TENANCY" \
                     --availability-domain "$ad" \
                     --shape "$SHAPE" \
@@ -221,7 +223,7 @@ main() {
             fi
             case "$out" in
                 *"ut of host capacity"*|*"ut of capacity"*) echo "full" ;;
-                *TooManyRequests*) echo "too many requests, slowing down"; sleep 120 ;;
+                *TooManyRequests*|*"Too many requests"*) echo "Oracle says slow down"; limited=1; break ;;
                 *)
                     echo "error"
                     printf '%s\n' "$out" | tail -n 15
@@ -230,7 +232,14 @@ main() {
                     ;;
             esac
         done <<< "$ads"
-        sleep "$WAIT_SECONDS"
+        if [ "$limited" = 1 ]; then
+            echo "    pausing $((backoff / 60)) minutes"
+            sleep "$backoff"
+            backoff=$((backoff * 2 > 1800 ? 1800 : backoff * 2))
+        else
+            backoff=300
+            sleep "$WAIT_SECONDS"
+        fi
     done
 }
 
