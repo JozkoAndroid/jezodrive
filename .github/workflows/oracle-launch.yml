@@ -1,0 +1,92 @@
+# Keeps trying to create the Oracle Always Free server until Oracle has room,
+# so nobody has to keep Cloud Shell open. Runs every 10 minutes once the
+# secrets OCI_CONFIG and OCI_API_KEY exist (see deploy/README.md). When the
+# server exists it opens an issue with its IP address and switches itself off.
+name: Create Oracle server
+
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+  actions: write
+
+concurrency:
+  group: oracle-launch
+  cancel-in-progress: false
+
+jobs:
+  launch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      OCI_CONFIG: ${{ secrets.OCI_CONFIG }}
+      OCI_API_KEY: ${{ secrets.OCI_API_KEY }}
+      OCI_CLI_SUPPRESS_FILE_PERMISSIONS_WARNING: 'True'
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Check secrets
+        id: secrets
+        run: |
+          if [ -n "$OCI_CONFIG" ] && [ -n "$OCI_API_KEY" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "OCI_CONFIG or OCI_API_KEY is not set; nothing to do."
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.secrets.outputs.ready == 'true'
+
+      - name: Install the OCI CLI
+        if: steps.secrets.outputs.ready == 'true'
+        run: pipx install oci-cli >/dev/null && oci --version
+
+      - name: Write the OCI config
+        if: steps.secrets.outputs.ready == 'true'
+        run: |
+          mkdir -p ~/.oci
+          printf '%s\n' "$OCI_API_KEY" | tr -d '\r' > ~/.oci/key.pem
+          # The console's config preview ends with a key_file placeholder.
+          printf '%s\n' "$OCI_CONFIG" | tr -d '\r' | sed '/^key_file/d' > ~/.oci/config
+          echo "key_file=$HOME/.oci/key.pem" >> ~/.oci/config
+          chmod 600 ~/.oci/key.pem ~/.oci/config
+          # Keep account identifiers out of the public logs.
+          sed -n -E 's/^(user|tenancy|fingerprint)[[:space:]]*=[[:space:]]*//p' ~/.oci/config | while read -r v; do echo "::add-mask::$v"; done
+          echo "OCI_TENANCY=$(sed -n -E 's/^tenancy[[:space:]]*=[[:space:]]*//p' ~/.oci/config)" >> "$GITHUB_ENV"
+
+      - name: Try to create the server
+        id: launch
+        if: steps.secrets.outputs.ready == 'true'
+        run: |
+          set +e
+          bash deploy/oci-launch-retry.sh --minutes 8 "$(cat deploy/owner-ssh.pub)" 2>&1 | tee run.log
+          rc=${PIPESTATUS[0]}
+          echo "rc=$rc" >> "$GITHUB_OUTPUT"
+          echo "ip=$(sed -n 's/^JEZODRIVE_IP=//p' run.log | tail -n 1)" >> "$GITHUB_OUTPUT"
+          # 3 = no room yet: a normal, green run
+          [ "$rc" = 0 ] || [ "$rc" = 3 ]
+
+      - name: Report the new server and stop retrying
+        if: steps.launch.outputs.rc == '0'
+        run: |
+          gh issue create --repo "$GITHUB_REPOSITORY" \
+            --title "Oracle server is ready: ${{ steps.launch.outputs.ip }}" \
+            --body "@${{ github.repository_owner }} the Oracle server **jezodrive** exists.
+
+          Public IP: \`${{ steps.launch.outputs.ip }}\`
+
+          Next step: send this IP to Claude. The automatic retry is now switched off.
+          Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          gh workflow disable oracle-launch.yml --repo "$GITHUB_REPOSITORY"
+
+      - name: Report an error and stop retrying
+        if: failure() && steps.launch.outputs.rc == '1'
+        run: |
+          gh issue create --repo "$GITHUB_REPOSITORY" \
+            --title "Oracle server: creating it failed" \
+            --body "@${{ github.repository_owner }} Oracle returned an error that retrying will not fix. The automatic retry is switched off. Send this link to Claude:
+          ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          gh workflow disable oracle-launch.yml --repo "$GITHUB_REPOSITORY"

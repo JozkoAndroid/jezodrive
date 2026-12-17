@@ -4,6 +4,24 @@ Everything needed to run JezoDrive on one Ubuntu 24.04 server: made for
 Oracle Cloud Always Free (VM.Standard.A1.Flex, arm64, 2 OCPU / 4 GB) with
 free DuckDNS names, but nothing in it is Oracle-only except the iptables note.
 
+## Creating the Oracle server
+
+Oracle's free Ampere servers are often "out of capacity". `oci-launch-retry.sh`
+keeps trying and creates the network, firewall rules and server itself. Two ways
+to run it:
+
+- **GitHub (no tab to keep open):** the workflow `oracle-launch.yml` runs it
+  every 10 minutes once two repository secrets exist. In the Oracle console:
+  profile icon, My profile, API keys, Add API key, Generate API key pair,
+  Download private key, Add. Then in GitHub (Settings, Secrets and variables,
+  Actions) add `OCI_CONFIG` = the "Configuration file preview" text and
+  `OCI_API_KEY` = the downloaded `.pem` file's contents. When the server exists
+  the workflow opens an issue with its IP and switches itself off; on an error
+  that retrying cannot fix it opens an issue with a link to the log.
+- **Cloud Shell:** see the top of `oci-launch-retry.sh`.
+
+The SSH public key the server trusts is `owner-ssh.pub`.
+
 ## First install
 
 Before you start:

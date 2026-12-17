@@ -8,6 +8,10 @@
 # The argument is your PUBLIC SSH key (the .pub line). Stop it with Ctrl+C.
 # Safe to run again: it reuses what already exists.
 #
+# GitHub Actions runs it as: oci-launch-retry.sh --minutes 8 'ssh-ed25519 ...'
+# which gives up after about 8 minutes. Exit codes: 0 the server exists (last
+# line JEZODRIVE_IP=...), 3 no room yet, 1 an error a person has to look at.
+#
 # What it makes (all Always Free / free of charge):
 #   - network jezodrive-net with an internet gateway and a public subnet,
 #     firewall open for SSH (22), HTTP (80) and HTTPS (443)
@@ -149,10 +153,17 @@ show_ip() { # show_ip instance-ocid   (waits until RUNNING, then prints the publ
     echo "    State:     $state"
     echo "    Public IP: ${ip:-none yet (add an ephemeral public IP on the VNIC)}"
     echo
+    echo "JEZODRIVE_IP=${ip:-}"
 }
 
 main() {
     set -euo pipefail
+    local minutes=0
+    if [ "${1:-}" = --minutes ]; then
+        minutes="${2:-}"
+        case "$minutes" in ''|*[!0-9]*) echo "--minutes needs a whole number" >&2; exit 1 ;; esac
+        shift 2
+    fi
     local pubkey="${1:-}"
     case "$pubkey" in
         ssh-ed25519\ *|ssh-rsa\ *|ecdsa-sha2-*) ;;
@@ -196,8 +207,13 @@ main() {
     local ads
     ads=$(ocij iam availability-domain list --compartment-id "$TENANCY" | json 'print("\n".join(a["name"] for a in d["data"]))')
     echo "==> Availability domains: $(echo "$ads" | tr '\n' ' ')"
-    echo "==> Trying every ${WAIT_SECONDS}s until one has room. Keep this tab open; Ctrl+C stops."
-    echo "    'full' and 'Oracle says slow down' are normal. Only an 'error' needs you."
+    if [ "$minutes" = 0 ]; then
+        echo "==> Trying every ${WAIT_SECONDS}s until one has room. Keep this tab open; Ctrl+C stops."
+        echo "    'full' and 'Oracle says slow down' are normal. Only an 'error' needs you."
+    else
+        echo "==> Trying for about $minutes minutes"
+    fi
+    local stop_at=$((SECONDS + minutes * 60))
 
     local round=0 ad out id backoff=300 limited
     while true; do
@@ -224,6 +240,8 @@ main() {
             case "$out" in
                 *"ut of host capacity"*|*"ut of capacity"*) echo "full" ;;
                 *TooManyRequests*|*"Too many requests"*) echo "Oracle says slow down"; limited=1; break ;;
+                *ServiceUnavailable*|*InternalServerError*|*"timed out"*|*"Connection reset"*|*"Max retries exceeded"*)
+                    echo "temporary Oracle problem" ;;
                 *)
                     echo "error"
                     printf '%s\n' "$out" | tail -n 15
@@ -232,6 +250,10 @@ main() {
                     ;;
             esac
         done <<< "$ads"
+        if [ "$minutes" != 0 ] && { [ "$limited" = 1 ] || [ $((SECONDS + WAIT_SECONDS)) -ge "$stop_at" ]; }; then
+            echo "No room yet; the next run tries again."
+            exit 3
+        fi
         if [ "$limited" = 1 ]; then
             echo "    pausing $((backoff / 60)) minutes"
             sleep "$backoff"
