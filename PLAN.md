@@ -68,15 +68,12 @@ A fork of CryptPad (AGPL-3.0) with a new outer design, better MD slides, PDF edi
 - `.docx/.xlsx/.pptx` open in CryptPad's existing OnlyOffice editors. They are not converted to MD slides.
 
 ### Claude connector (MCP)
-- Our own Node.js server, reusing CryptPad's client code (`src/common/cryptget.js`, chainpad, chainpad-netflux, chainpad-crypto).
-- Access: a dedicated "Claude" CryptPad account plus a team shared with the owner. The team drive is the default place for documents.
-- Login: OAuth with a single-user sign-in page. Works in both Claude and Claude Code.
-- First version:
-  - List and search the team drive.
-  - Read and write MD slides, Markdown/code docs, rich text docs and kanban boards. Writes keep `metadata`.
-  - Create documents and get share links.
-  - Built-in slide format guide and an overflow check.
-- Later: OnlyOffice documents and PDFs.
+- Built (2026-12-17) in `connector/`, see `connector/README.md`. Node.js, reusing CryptPad's client code (chainpad, chainpad-netflux, chainpad-listmap, chainpad-crypto, `src/common`).
+- Access: one shared folder of the owner's ("Claude"), whose edit link is saved on the server, plus any document link the owner pastes. Changed from "Claude account + team": far less code (no CryptPad login), and Claude only sees that folder. Revoke with `jezodrive-connector sign-out` or by changing the folder password.
+- Login: OAuth 2.1 (dynamic registration, PKCE, refresh rotation) with a single-user password page. Redirects only to claude.ai, claude.com and loopback. Works in Claude and Claude Code.
+- Tools: list/search, read, edit (exact text replace), rewrite, create (slides, Markdown, code, rich text, kanban; sub-folders), `check_slides` (static check against the slide guide), `slides_guide`. Writes keep metadata and merge with people typing at the same time. No delete.
+- Service `jezodrive-connector` (user `jdconnector`, port 3100), nginx `/claude/` and `/.well-known/oauth-`.
+- Later: rendered slide screenshots for Claude (needs headless Chromium on the server), OnlyOffice documents and PDFs, uploaded files.
 - One-time migration script from cryptpad.fr.
 
 ### Apps

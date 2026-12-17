@@ -80,4 +80,13 @@ export default defineConfig([
             globals: { ...globals.node, ...globals.browser, ...globals.amd }
         },
         rules
+}, {
+        // JezoDrive's Claude connector (Node.js only)
+        files: ["connector/**/*.js"],
+        languageOptions: {
+            ecmaVersion: 2024,
+            sourceType: "commonjs",
+            globals: { ...globals.node }
+        },
+        rules
 }]);

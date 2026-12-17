@@ -204,7 +204,7 @@ note "code: $APP   data: $DATA   settings: $ETC"
 
 install_helpers() {
     local f changed=0
-    for f in jezodrive-deploy jezodrive-duckdns jezodrive-backup; do
+    for f in jezodrive-deploy jezodrive-duckdns jezodrive-backup jezodrive-connector; do
         install -o root -g root -m 755 "$APP/deploy/bin/$f" "/usr/local/bin/$f"
     done
     for f in "$APP"/deploy/systemd/*; do
@@ -500,7 +500,13 @@ cat <<EOF
 4) Oracle console: the VCN security list must allow TCP 80 and 443 from
    0.0.0.0/0, or nobody can reach the site.
 
+5) Claude connector (after step 2), see connector/README.md:
+   sudo jezodrive-connector set-password
+   In JezoDrive create a shared folder "Claude", copy its edit link, then:
+   sudo jezodrive-connector set-folder
+   In Claude add the custom connector https://$MAIN_DOMAIN/claude/mcp
+
 Backups: $backups (nightly 03:30, 14 days kept, MEGA folder jezodrive-backups)
-Logs:    sudo journalctl -u cryptpad -f
+Logs:    sudo journalctl -u cryptpad -f   (connector: -u jezodrive-connector)
 Deploy:  sudo jezodrive-deploy   (GitHub Actions runs it on every push to main)
 EOF

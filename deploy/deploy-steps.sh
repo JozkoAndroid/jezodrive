@@ -36,7 +36,7 @@ sync_file() {
 }
 
 step "Server helpers and services"
-for f in jezodrive-deploy jezodrive-duckdns jezodrive-backup; do
+for f in jezodrive-deploy jezodrive-duckdns jezodrive-backup jezodrive-connector; do
     sync_file "$APP/deploy/bin/$f" "/usr/local/bin/$f" 755 || true
 done
 units_changed=0
@@ -49,6 +49,36 @@ if [ "$units_changed" = 1 ]; then
     systemctl daemon-reload
 fi
 systemctl enable --quiet cryptpad.service
+# The Claude connector runs as its own user (it never reads CryptPad's data).
+if ! id -u jdconnector >/dev/null 2>&1; then
+    useradd --system --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin jdconnector
+fi
+systemctl enable --quiet jezodrive-connector.service
+
+step "nginx"
+# Keep the site config in step with the repo once install.sh has set up HTTPS.
+site=/etc/nginx/sites-available/jezodrive.conf
+if [ -e /etc/letsencrypt/live/jezodrive/fullchain.pem ] && [ -e "$site" ]; then
+    tmp=$(mktemp)
+    # shellcheck disable=SC2016
+    envsubst '${MAIN_DOMAIN} ${SANDBOX_DOMAIN} ${EMBED_DOMAIN}' < "$APP/deploy/nginx/jezodrive.conf.template" > "$tmp"
+    if ! cmp -s "$tmp" "$site"; then
+        cp "$site" "$site.previous"
+        install -o root -g root -m 644 "$tmp" "$site"
+        if nginx -t -q; then
+            systemctl reload nginx
+            echo "updated $site"
+        else
+            install -o root -g root -m 644 "$site.previous" "$site"
+            echo "new nginx config failed its test; kept the previous one" >&2
+        fi
+    else
+        echo "nginx config up to date"
+    fi
+    rm -f "$tmp"
+else
+    echo "no HTTPS yet: install.sh writes the nginx config"
+fi
 
 step "Config"
 install -o root -g "$APP_USER" -m 640 "$APP/deploy/config/config.js" "$APP/config/config.js"
@@ -74,6 +104,15 @@ else
     echo "node_modules up to date"
 fi
 as_app npm run --silent install:components
+# Claude connector: its own small package (MCP SDK), same rule.
+stamp="$APP/connector/node_modules/.jezodrive-installed"
+want="$(sha256sum "$APP/connector/package-lock.json" | cut -d' ' -f1) node$(node -p 'process.versions.node.split(".")[0]')"
+if [ "$(cat "$stamp" 2>/dev/null || true)" != "$want" ]; then
+    as_app env -C "$APP/connector" npm ci --omit=dev --no-audit --no-fund
+    printf '%s\n' "$want" | as_app tee "$stamp" >/dev/null
+else
+    echo "connector node_modules up to date"
+fi
 
 if [ "${OFFICE:-no}" = "yes" ]; then
     step "OnlyOffice editors"
@@ -91,6 +130,7 @@ as_app npm run --silent build
 
 step "Restart"
 systemctl restart cryptpad.service
+systemctl restart jezodrive-connector.service
 
 step "Health"
 failed=0
@@ -110,6 +150,14 @@ row "cryptpad service" "$(systemctl is-active cryptpad.service || true)"
 row "nginx" "$(systemctl is-active nginx.service || true)"
 row "API (port 3000)" "$code"
 [ "$code" = "200" ] || failed=1
+ccode=000
+for _ in $(seq 1 10); do
+    ccode=$(http_code -H "Host: $MAIN_DOMAIN" http://127.0.0.1:3100/claude/health)
+    [ "$ccode" = "200" ] && break
+    sleep 1
+done
+row "connector (port 3100)" "$ccode $(systemctl is-active jezodrive-connector.service || true)"
+[ "$ccode" = "200" ] || failed=1
 
 if [ -e /etc/letsencrypt/live/jezodrive/fullchain.pem ]; then
     for host in "$MAIN_DOMAIN" "$SANDBOX_DOMAIN" "$EMBED_DOMAIN"; do

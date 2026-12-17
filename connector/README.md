@@ -1,0 +1,126 @@
+# JezoDrive connector for Claude
+
+Lets Claude (claude.ai, the desktop and mobile apps, and Claude Code) read,
+write and create documents in JezoDrive. It is an MCP server with its own
+sign-in, running next to CryptPad on the same server.
+
+## What Claude can reach
+
+- Everything in one shared folder of yours, called "Claude" below, including
+  its sub-folders.
+- Any other document whose link you paste into the chat.
+- Nothing else: not the rest of your drive, not your account.
+
+Claude can list, read, edit, rewrite and create slides, Markdown, code,
+rich text and kanban boards. It cannot delete anything. Uploaded files (PDF,
+Office) are listed but cannot be read yet.
+
+Rich text and kanban boards reach Claude as Markdown. When Claude rewrites a
+rich text document, formatting that Markdown cannot express (colours,
+alignment) is lost. Small edits inside one run of text keep all formatting.
+
+## Set up (once)
+
+1. On the server, choose the connector password:
+   ```bash
+   sudo jezodrive-connector set-password
+   ```
+   This password is only for connecting Claude. Make it different from your
+   JezoDrive password.
+2. In JezoDrive, log in and create a shared folder named `Claude`
+   (New > Shared folder).
+3. Right-click the folder > Share > Link > choose **Edit** > Copy link.
+4. On the server, save the link:
+   ```bash
+   sudo jezodrive-connector set-folder
+   ```
+   Paste the link when asked (it is not shown). The command checks that the
+   folder opens.
+5. Check:
+   ```bash
+   sudo jezodrive-connector status
+   ```
+
+Never paste the password or the folder link into a chat.
+
+## Add it to Claude
+
+claude.ai, desktop and mobile:
+
+1. Settings > Connectors > Add custom connector.
+2. Name: `JezoDrive`. URL: `https://jezodrive.duckdns.org/claude/mcp`.
+3. Add, then Connect. A JezoDrive page asks for the connector password.
+4. In a chat, turn the connector on from the tools menu if it is off.
+
+Claude Code:
+
+```bash
+claude mcp add --transport http jezodrive https://jezodrive.duckdns.org/claude/mcp
+```
+
+Then run `/mcp` inside Claude Code, pick `jezodrive` and sign in in the browser.
+
+Claude stays signed in. The sign-in lasts 60 days from the last use.
+
+## Take access away
+
+- Sign out every Claude client: `sudo jezodrive-connector sign-out`.
+- Stop the connector completely:
+  `sudo systemctl disable --now jezodrive-connector`.
+- Make the saved folder link useless: in JezoDrive open the folder's
+  Access settings and change its password (your own folder only). Then save
+  the new link with `set-folder`.
+
+## Tools Claude sees
+
+| Tool | What it does |
+| --- | --- |
+| `list_documents` | Lists the folder, newest first. Can filter by title and search inside documents. |
+| `read_document` | Returns a document as text, with its edit and view links. |
+| `edit_document` | Replaces exact pieces of text. It is cheaper than rewriting. |
+| `write_document` | Replaces the whole text. Title and settings are kept. |
+| `create_document` | Creates slides, Markdown, code, rich text or a kanban board. Can create it in a sub-folder. |
+| `check_slides` | Checks a deck against the slide guide: length, headings, themes, layouts, embeds. |
+| `slides_guide` | Returns [`docs/slides-format.md`](../docs/slides-format.md). |
+
+Writes go through ChainPad with the same JSON merge the browser uses. If you
+type in a document while Claude edits it, both changes are kept.
+
+## How it works
+
+- `server.js`: Express app.
+  - `/claude/mcp`: the MCP endpoint (Streamable HTTP, stateless).
+  - `/claude/oauth/*`: OAuth 2.1 with dynamic client registration, PKCE,
+    refresh-token rotation and a password sign-in page.
+  - `/.well-known/oauth-*`: discovery documents.
+- `lib/drive.js`, `lib/pads.js`: read and write pads with CryptPad's own client
+  code (`src/common`, chainpad, chainpad-netflux, chainpad-listmap), over
+  CryptPad's websocket on `127.0.0.1:3000`.
+- `lib/formats.js`: converts each document type to text and back.
+- `lib/auth.js`: the OAuth provider. Tokens are stored only as SHA-256 hashes.
+  - Redirects are only allowed to claude.ai, claude.com and loopback
+    addresses.
+  - After 5 wrong passwords, sign-in is locked for 15 minutes.
+- `cli.js`: the owner commands above.
+- Service: `deploy/systemd/jezodrive-connector.service`, user `jdconnector`,
+  port 3100. Data is in `/var/lib/jezodrive-connector`:
+  - `config.json`: password hash and folder link.
+  - `state.json`: clients and token hashes.
+  - This folder is not backed up. If it is lost, run the set-up again.
+- nginx sends `/claude/` and `/.well-known/oauth-` to it
+  (`deploy/nginx/jezodrive.conf.template`).
+
+Your account pins the pads Claude creates the next time your drive is open.
+Until then they are unpinned, and CryptPad removes unpinned pads after 90
+days without use.
+
+## Tests
+
+```bash
+npm test                      # unit tests, no server needed
+JD_PUBLIC_URL=http://localhost:8080 JD_TEST_PASSWORD='...' npm run e2e
+```
+
+The end-to-end test needs a running JezoDrive and connector. It follows the
+same steps as Claude: discovery, registration, sign-in, tokens, every tool and
+refresh. It also runs the SDK's own OAuth client, which Claude Code uses.

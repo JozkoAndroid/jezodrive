@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Owner commands for the Claude connector (see connector/README.md):
+#   sudo jezodrive-connector set-password   password you type when Claude connects
+#   sudo jezodrive-connector set-folder     edit link of your "Claude" shared folder
+#   sudo jezodrive-connector sign-out       disconnect every Claude client
+#   sudo jezodrive-connector status
+# Passwords and links are typed here, on the server, never into a chat.
+set -euo pipefail
+if [ "$(id -u)" -ne 0 ]; then
+    echo "Run it with sudo: sudo jezodrive-connector ${*:-status}" >&2
+    exit 1
+fi
+set -a
+# shellcheck source=/dev/null
+source /etc/jezodrive/jezodrive.env
+set +a
+install -d -o jdconnector -g jdconnector -m 700 /var/lib/jezodrive-connector
+sudo -u jdconnector -H -- env -C /opt/jezodrive/connector \
+    MAIN_DOMAIN="$MAIN_DOMAIN" \
+    JD_CONNECTOR_DATA=/var/lib/jezodrive-connector \
+    JD_WS_URL=ws://127.0.0.1:3000/cryptpad_websocket \
+    node cli.js "$@"
+if [ "${1:-}" = "sign-out" ]; then
+    systemctl restart jezodrive-connector.service
+    echo "Connector restarted: every Claude client has to sign in again."
+fi

@@ -1,0 +1,59 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Claude connector (connector/server.js): MCP + OAuth on 127.0.0.1:3100,
+# reached through nginx at https://MAIN_DOMAIN/claude/. Runs as its own user
+# with its own data folder, so it cannot read CryptPad's data.
+
+[Unit]
+Description=JezoDrive connector for Claude (MCP)
+After=network-online.target cryptpad.service
+Wants=network-online.target
+
+[Service]
+ExecStart=/usr/bin/node /opt/jezodrive/connector/server.js
+WorkingDirectory=/opt/jezodrive/connector
+EnvironmentFile=/etc/jezodrive/jezodrive.env
+Environment=JD_CONNECTOR_DATA=/var/lib/jezodrive-connector
+Environment=JD_WS_URL=ws://127.0.0.1:3000/cryptpad_websocket
+Environment=JD_CONNECTOR_PORT=3100
+Environment=NODE_ENV=production
+
+Restart=always
+RestartSec=2
+StandardOutput=journal
+StandardError=journal+console
+
+User=jdconnector
+Group=jdconnector
+StateDirectory=jezodrive-connector
+StateDirectoryMode=0700
+
+# Hardening: the same set as cryptpad.service, which is known to work with Node.js
+ProcSubset=all
+ProtectProc=invisible
+CapabilityBoundingSet=
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectHostname=true
+ProtectKernelLogs=true
+ProtectKernelModules=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=true
+LockPersonality=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+RemoveIPC=true
+PrivateMounts=true
+ProtectClock=true
+SystemCallArchitectures=native
+SystemCallFilter=~@cpu-emulation @debug @keyring @ipc @mount @obsolete @privileged @setuid
+SystemCallFilter=pipe
+SystemCallFilter=pipe2
+ReadWritePaths=/var/lib/jezodrive-connector
+
+[Install]
+WantedBy=multi-user.target
