@@ -486,6 +486,17 @@ define([
         mkFilePicker(framework, editor);
         mkSlidePreviewPane(framework, $contentContainer);
 
+        // JezoDrive auto-fit: tell the editor which slides are too full even
+        // after shrinking their text (see Slide.fitSlides).
+        var $fitWarning = $('<div>', {
+            'class': 'cp-app-slide-fit-warning',
+            role: 'status'
+        }).hide().appendTo($contentContainer.find('.cp-app-slide-viewer'));
+        Slide.onFit(function (over) {
+            if (!over.length) { return void $fitWarning.hide(); }
+            $fitWarning.text(Messages._getKey('jd_slideTooFull', [over.join(', ')])).show();
+        });
+
         if (!privateData.isEmbed) {
             mkHelpMenu(framework);
         }

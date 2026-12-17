@@ -8,8 +8,8 @@
 #   the "http2 on;" directive (that one needs nginx >= 1.25.1).
 # - No ssl_dhparam: the cipher list below is ECDHE-only, so DH params are
 #   not used.
-# - A third name (embed) for interactive slide embeds. Phase 3 builds it;
-#   until then it answers 404.
+# - /slide-embed/ is served by nginx itself with a sandboxing CSP (interactive
+#   slide embeds). The separate embed name is reserved and answers 404.
 
 server {
     listen 80;
@@ -48,6 +48,21 @@ server {
     # HSTS (ngx_http_headers_module is required) (63072000 seconds)
     add_header Strict-Transport-Security "max-age=63072000; includeSubDomains" always;
 
+    # Interactive slide embeds (www/slide-embed). The CSP "sandbox" directive
+    # puts the page in an opaque origin whatever embeds it, so embed code can
+    # never reach CryptPad's cookies, storage or the pad around it. It may load
+    # anything from the internet; COEP/CORP let CryptPad's pages frame it.
+    # (add_header here replaces the server-level ones, so HSTS is repeated.)
+    location ^~ /slide-embed/ {
+        root /opt/jezodrive/www;
+        add_header Strict-Transport-Security "max-age=63072000; includeSubDomains" always;
+        add_header Content-Security-Policy "sandbox allow-scripts; default-src * data: blob: 'unsafe-inline' 'unsafe-eval'; frame-ancestors https://${MAIN_DOMAIN} https://${SANDBOX_DOMAIN}" always;
+        add_header Cross-Origin-Embedder-Policy "require-corp" always;
+        add_header Cross-Origin-Resource-Policy "cross-origin" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header Cache-Control "no-cache" always;
+    }
+
     location / {
         proxy_pass            http://localhost:3000;
         proxy_set_header      X-Real-IP $remote_addr;
@@ -61,7 +76,7 @@ server {
     }
 }
 
-# Slide embeds (phase 3). Placeholder until then.
+# Reserved name, unused: slide embeds live at /slide-embed/ (see above).
 server {
     listen 443 ssl http2;
     listen [::]:443 ssl http2;

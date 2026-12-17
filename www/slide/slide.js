@@ -41,7 +41,7 @@ define([
         }
     };
 
-    var updateFontSize = Slide.updateFontSize = function () {
+    var updateFontSize = function () {
         // 20vh
         // 20 * 16 / 9vw
         var wbase = 20;
@@ -61,11 +61,69 @@ define([
         // $print.css('font-size', (20*9/16)+'vw');
     };
 
+    // JezoDrive auto-fit: shrink each slide's text until it fits its frame,
+    // down to MIN_FIT of the normal size. A slide that still overflows gets
+    // the cp-app-slide-overflow class and is reported to onFit handlers.
+    var MIN_FIT = 0.5;
+    var fitHandlers = [];
+    Slide.overflowing = [];
+    Slide.onFit = function (f) {
+        if (typeof(f) === 'function') { fitHandlers.push(f); }
+    };
+    var fits = function (el) {
+        return el.scrollHeight <= el.clientHeight + 1 && el.scrollWidth <= el.clientWidth + 1;
+    };
+    // true: fits (maybe shrunk), false: too full even at MIN_FIT, null: hidden
+    var fitSlide = function (el) {
+        if (!el.clientHeight) { return null; }
+        el.style.fontSize = '';
+        if (fits(el)) { return true; }
+        var lo = MIN_FIT, hi = 1;
+        el.style.fontSize = (lo * 100) + '%';
+        if (!fits(el)) { return false; }
+        for (var k = 0; k < 7; k++) {
+            var mid = (lo + hi) / 2;
+            el.style.fontSize = (mid * 100) + '%';
+            if (fits(el)) { lo = mid; } else { hi = mid; }
+        }
+        el.style.fontSize = (lo * 100) + '%';
+        return true;
+    };
+    var fitSlides = Slide.fitSlides = function () {
+        if (!$content) { return; }
+        var over = [];
+        var measured = false;
+        $content.find('.' + slideClass).each(function (i, el) {
+            var res = fitSlide(el);
+            if (res === null) { return; }
+            measured = true;
+            $(el).toggleClass('cp-app-slide-overflow', !res);
+            if (!res) { over.push(i + 1); }
+        });
+        if (!measured) { return; }
+        Slide.overflowing = over;
+        fitHandlers.forEach(function (f) { f(over); });
+    };
+    var fitTo;
+    var scheduleFit = Slide.scheduleFit = function () {
+        clearTimeout(fitTo);
+        fitTo = setTimeout(fitSlides, 60);
+    };
+    var lastFontSize;
+    var updateFontSizeAndFit = Slide.updateFontSize = function () {
+        updateFontSize();
+        var size = $content.css('font-size') + '|' + $content.width() + 'x' + $content.height();
+        if (size !== lastFontSize) {
+            lastFontSize = size;
+            scheduleFit();
+        }
+    };
+
     var goTo = Slide.goTo = function (i) {
         i = i || 0;
         Slide.index = i;
         $content.find('.cp-app-slide-container').first().css('margin-left', -(i*100)+'%');
-        updateFontSize();
+        updateFontSizeAndFit();
         change(Slide.lastIndex, Slide.index);
         $modal.find('#cp-app-slide-modal-left > span').css({
             opacity: Slide.index === 0? 0: 1
@@ -103,6 +161,9 @@ define([
         var m = '<span class="cp-app-slide-container">' + mediatagBg + '<span class="'+slideClass+'" '+bgColor+'>'+DiffMd.render(c).replace(separatorReg, '</span></span><span class="cp-app-slide-container">' + mediatagBg + '<span class="'+slideClass+'" '+bgColor+'>')+'</span></span>';
 
         try { DiffMd.apply(m, $content, Common); } catch (e) { return console.error(e); }
+        // Fit in the same task as the redraw so an overflowing slide never
+        // paints at full size first; images and diagrams refit when ready.
+        fitSlides();
 
         var length = getNumberOfSlides();
         $modal.find('style.cp-app-slide-style').remove();
@@ -146,7 +207,7 @@ define([
 
             change(null, Slide.index);
             Common.setPresentUrl(true);
-            updateFontSize();
+            updateFontSizeAndFit();
             return;
         }
         if (Slide.isEmbed) { return; }
@@ -154,7 +215,7 @@ define([
         Common.setPresentUrl(false);
         change(Slide.index, null);
         $modal.removeClass('cp-app-slide-shown');
-        updateFontSize();
+        updateFontSizeAndFit();
     };
 
     Slide.update = function (content, force) {
@@ -324,7 +385,10 @@ define([
         options = Slide.options = opt;
         addEvent();
         addSwipeEvents();
-        $(window).resize(Slide.updateFontSize);
+        $(window).resize(updateFontSizeAndFit);
+        // Images and diagrams finish after draw(): fit again when they do.
+        $content[0].addEventListener('load', scheduleFit, true);
+        new MutationObserver(scheduleFit).observe($content[0], { childList: true, subtree: true });
         Slide.isEmbed = common.getMetadataMgr().getPrivateData().isEmbed;
         if (Slide.isEmbed) {
             $modal.find('#cp-app-slide-modal-exit').remove();

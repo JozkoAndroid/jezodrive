@@ -221,6 +221,60 @@ define([
 
     var defaultCode = renderer.code;
 
+    /*  JezoDrive interactive embeds: a ```embed block (optionally ```embed 70
+        for 70% of the slide height) becomes an iframe on the sandboxed page
+        the sandbox origin's /slide-embed/host.html, which gets the code via postMessage and
+        runs it in an opaque origin (sandbox attribute plus a CSP sandbox
+        header from nginx). Only this exact iframe passes the sanitizer. */
+    var EMBED_LANG = /^embed(?:\s+(\d{1,3}))?\s*$/;
+    // Absolute: inner pages resolve relative URLs against the main origin,
+    // and their CSP only allows frames from the sandbox origin.
+    var EMBED_SRC = String(ApiConfig.httpSafeOrigin || '').replace(/\/$/, '') + '/slide-embed/host.html';
+    var EMBED_ATTRS = ['class', 'src', 'sandbox', 'title', 'style', 'loading', 'data-jd-code'];
+    var escapeAttr = function (str) {
+        return String(str).replace(/[&<>"']/g, function (x) {
+            return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[x];
+        });
+    };
+    var renderEmbed = function (code, language) {
+        var height = Number((EMBED_LANG.exec(language) || [])[1]) || 60;
+        height = Math.max(10, Math.min(100, height));
+        return '<iframe class="cp-jd-embed" src="' + EMBED_SRC + '" sandbox="allow-scripts"' +
+            ' loading="lazy" title="Interactive embed"' +
+            ' style="display:block;width:100%;height:' + height + '%;border:0"' +
+            ' data-jd-code="' + escapeAttr(code) + '"></iframe>';
+    };
+    var isSafeEmbed = function (el) {
+        if (!el.classList || !el.classList.contains('cp-jd-embed')) { return false; }
+        if (el.getAttribute('src') !== EMBED_SRC) { return false; }
+        if (el.getAttribute('sandbox') !== 'allow-scripts') { return false; }
+        return Array.prototype.slice.call(el.attributes).every(function (attr) {
+            return EMBED_ATTRS.indexOf(attr.name) !== -1;
+        });
+    };
+    // Send each embed its code when its host page says it is ready, and reload
+    // embeds whose code changed in place.
+    window.addEventListener('message', function (ev) {
+        if (typeof(ev.data) !== 'string' || ev.data.indexOf('cp-jd-embed-ready') === -1) { return; }
+        var data;
+        try { data = JSON.parse(ev.data); } catch (e) { return; }
+        if (!data || data.type !== 'cp-jd-embed-ready') { return; }
+        Array.prototype.slice.call(document.querySelectorAll('iframe.cp-jd-embed')).some(function (frame) {
+            if (frame.contentWindow !== ev.source) { return; }
+            frame._jdCode = frame.getAttribute('data-jd-code') || '';
+            ev.source.postMessage(JSON.stringify({ type: 'cp-jd-embed-code', code: frame._jdCode }), '*');
+            return true;
+        });
+    });
+    var refreshEmbeds = function ($content) {
+        $content.find('iframe.cp-jd-embed').each(function (i, frame) {
+            if (typeof(frame._jdCode) !== 'string') { return; }
+            if (frame._jdCode === frame.getAttribute('data-jd-code')) { return; }
+            delete frame._jdCode;
+            frame.setAttribute('src', EMBED_SRC);
+        });
+    };
+
     renderer.code = function (code, language) {
         if (!code || typeof(code) !== 'string' || !code.trim()) { return defaultCode.apply(renderer, arguments); }
         if (language === 'mermaid' && code.match(/^(flowchart|graph|pie|gantt|sequenceDiagram|classDiagram|gitGraph|stateDiagram|erDiagram|journey|requirementDiagram|GitGraph|mindmap|timeline|zenuml|quadrantChart|C4Context)/)) {
@@ -229,11 +283,17 @@ define([
             return '<pre class="markmap" data-plugin="markmap">'+Util.fixHTML(code)+'</pre>';
         } else if (language === 'mathjax') {
             return '<pre class="mathjax" data-plugin="mathjax">'+Util.fixHTML(code)+'</pre>';
+        } else if (EMBED_LANG.test(language || '')) {
+            return renderEmbed(code, language);
         } else {
             return defaultCode.apply(renderer, arguments);
         }
     };
-    restrictedRenderer.code = renderer.code;
+    // Interactive embeds are not allowed where markdown is restricted
+    restrictedRenderer.code = function (code, language) {
+        if (EMBED_LANG.test(language || '')) { return defaultCode.apply(renderer, arguments); }
+        return renderer.code.apply(renderer, arguments);
+    };
 
     var _heading = renderer.heading;
     renderer.heading = function (text, level) {
@@ -444,6 +504,7 @@ define([
     // Only allow iframe, video and audio with local source
     var checkSrc = function (root) {
         if (restrictedTags.indexOf(root.nodeName.toUpperCase()) === -1) { return true; }
+        if (root.nodeName.toUpperCase() === 'IFRAME' && isSafeEmbed(root)) { return true; }
         return root.getAttribute && /^(blob\:|\/lib\/pdfjs)/.test(root.getAttribute('src'));
     };
     // Remove any iframe with srcdoc attribute
@@ -833,6 +894,7 @@ define([
             } catch (err) {
                 console.error(err);
             }
+            refreshEmbeds($content);
             var $mts = $content.find('media-tag');
             $mts.each(function (i, el) {
                 var $mt = $(el).contextmenu(function (e) {

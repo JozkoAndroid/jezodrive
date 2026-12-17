@@ -102,6 +102,38 @@
         }
     }
     .cp-app-slide-preview {
+        // JezoDrive auto-fit: mark slides that are too full, in the editor only
+        .cp-app-slide-viewer {
+            position: relative;
+            // a bar along the middle of the top edge: the preview also shows
+            // the edges of the neighbouring slides
+            #cp-app-slide-modal:not(.cp-app-slide-shown) .cp-app-slide-frame.cp-app-slide-overflow::after {
+                content: '';
+                position: absolute;
+                top: 0;
+                left: 20%;
+                right: 20%;
+                height: 5px;
+                background: #c62828;
+            }
+            &:has(.cp-app-slide-shown) .cp-app-slide-fit-warning {
+                display: none !important;
+            }
+            .cp-app-slide-fit-warning {
+                position: absolute;
+                top: 8px;
+                left: 50%;
+                transform: translateX(-50%);
+                z-index: 9002; // above #cp-app-slide-modal (9001)
+                max-width: 90%;
+                padding: 4px 10px;
+                border-radius: 4px;
+                background: #fdecea;
+                color: #8e1c1c;
+                font-size: 13px;
+                line-height: 1.4;
+            }
+        }
         .cp-app-slide-viewer {
             width: 50vw;
             overflow: hidden;

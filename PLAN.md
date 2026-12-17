@@ -48,8 +48,10 @@ A fork of CryptPad (AGPL-3.0) with a new outer design, better MD slides, PDF edi
 
 ### MD slides
 - Auto-fit: shrink the font per slide until the content fits, down to a minimum readable size. Below that, mark the slide in the editor. No automatic splitting.
-- Interactive embeds: a ` ```embed ` fenced block (HTML/CSS/JS) renders in an iframe on `embed.` with `sandbox="allow-scripts"` and no same-origin. The code is passed in via postMessage. It may load libraries from the internet.
-  - The inner app's CSP (`script-src 'self'`) blocks inline JS, so embeds need their own origin.
+- Interactive embeds: a ` ```embed ` fenced block (HTML/CSS/JS) renders in an iframe with `sandbox="allow-scripts"` and no same-origin. The code is passed in via postMessage. It may load libraries from the internet.
+  - Built (2026-12-17) differently from the first idea: the host page is `/slide-embed/host.html` on the sandbox origin, served by nginx with `Content-Security-Policy: sandbox allow-scripts` plus a permissive policy, so it always runs in an opaque origin. A separate `embed.` origin would have needed `frame-src` in the CSP that the `cryptpad-server` npm package builds; the `embed.` name stays reserved and unused.
+  - Format guide for people and Claude: `docs/slides-format.md`.
+- Auto-fit: built (2026-12-17) in `www/slide/slide.js` (`fitSlides`); editor warning in `inner.js`.
 - Per-slide layouts (two columns, image left/right, title only), 3 to 5 slide themes, and a PDF export that matches the screen.
 - Code hooks:
   - Rendering: `www/slide/slide.js` (draw at :103-122, `updateFontSize` at :44-62).
