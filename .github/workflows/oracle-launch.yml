@@ -1,13 +1,21 @@
 # Keeps trying to create the Oracle Always Free server until Oracle has room,
-# so nobody has to keep Cloud Shell open. Runs every 10 minutes once the
-# secrets OCI_CONFIG and OCI_API_KEY exist (see deploy/README.md). When the
-# server exists it opens an issue with its IP address and switches itself off.
+# so nobody has to keep Cloud Shell open. Each run tries for 8 minutes and,
+# while Oracle has no room, starts the next run itself (GitHub's schedule
+# below is only a backup: it often fires late or not at all). Needs the
+# secrets OCI_CONFIG and OCI_API_KEY (see deploy/README.md). When the server
+# exists it opens an issue with its IP address and switches itself off.
+# The chain stops after 1000 runs (about 6 days); press "Run workflow" to
+# start it again.
 name: Create Oracle server
 
 on:
   schedule:
     - cron: '*/10 * * * *'
   workflow_dispatch:
+    inputs:
+      round:
+        description: 'Run number in the chain (leave at 1)'
+        default: '1'
 
 permissions:
   contents: read
@@ -90,3 +98,15 @@ jobs:
             --body "@${{ github.repository_owner }} Oracle returned an error that retrying will not fix. The automatic retry is switched off. Send this link to Claude:
           ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
           gh workflow disable oracle-launch.yml --repo "$GITHUB_REPOSITORY"
+
+      - name: Start the next try
+        if: steps.launch.outputs.rc == '3'
+        env:
+          ROUND: ${{ inputs.round || '1' }}
+        run: |
+          next=$((ROUND + 1))
+          if [ "$next" -gt 1000 ]; then
+            echo "Stopped after 1000 runs. Press Run workflow to start again."
+            exit 0
+          fi
+          gh workflow run oracle-launch.yml --repo "$GITHUB_REPOSITORY" --ref main -f round="$next"
