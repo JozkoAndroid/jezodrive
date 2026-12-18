@@ -22,7 +22,7 @@ archive="$tmp/jezodrive-${stamp}.tar.gz"
 # Hot copy while CryptPad runs. Its files are mostly append-only logs, which
 # restore fine. tar exits 1 when a file changed while it was read: accept that.
 paths=()
-for p in var/lib/jezodrive opt/jezodrive/config/config.js opt/jezodrive/config/infra.js etc/jezodrive/jezodrive.env; do
+for p in var/lib/jezodrive var/lib/jezodrive-connector opt/jezodrive/config/config.js opt/jezodrive/config/infra.js etc/jezodrive/jezodrive.env; do
     [ -e "/$p" ] && paths+=("$p")
 done
 rc=0

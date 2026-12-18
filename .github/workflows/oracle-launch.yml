@@ -1,7 +1,8 @@
 # Keeps trying to create the Oracle Always Free server until Oracle has room,
 # so nobody has to keep Cloud Shell open. Each run tries for 8 minutes and,
 # while Oracle has no room, starts the next run itself (GitHub's schedule
-# below is only a backup: it often fires late or not at all). Needs the
+# below and the "Keep server running" watchdog are backups: GitHub's
+# schedule often fires late or not at all). Needs the
 # secrets OCI_CONFIG and OCI_API_KEY (see deploy/README.md). When the server
 # exists it opens an issue with its IP address and switches itself off.
 # The chain stops after 1000 runs (about 6 days); press "Run workflow" to
@@ -99,8 +100,11 @@ jobs:
           ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
           gh workflow disable oracle-launch.yml --repo "$GITHUB_REPOSITORY"
 
+      # Also after a GitHub hiccup (checkout or network failed before Oracle
+      # answered): only a found server (0) or a real Oracle error (1) ends
+      # the chain. On 2026-12-18 a failed checkout ended it silently.
       - name: Start the next try
-        if: steps.launch.outputs.rc == '3'
+        if: always() && steps.secrets.outputs.ready == 'true' && steps.launch.outputs.rc != '0' && steps.launch.outputs.rc != '1'
         env:
           ROUND: ${{ inputs.round || '1' }}
         run: |

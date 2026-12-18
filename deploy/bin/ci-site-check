@@ -1,0 +1,100 @@
+#!/usr/bin/env bash
+# GitHub Actions only (server-watchdog.yml): checks that the site answers and
+# tells the owner when it does not.
+#   up:   closes an open "site-down" issue with a "back up" comment.
+#   down: opens a "site-down" issue (GitHub emails the owner) and runs the
+#         Deploy workflow, which restarts the app and nginx. Still down 25
+#         minutes later: restarts the server through Oracle (once per issue).
+# Exits 1 while the site is down, so the run is red as well.
+set -uo pipefail
+SITE=${SITE:-https://jezodrive.duckdns.org}
+REPO=${GITHUB_REPOSITORY:?}
+OWNER=${GITHUB_REPOSITORY_OWNER:?}
+RUN_URL="${GITHUB_SERVER_URL:-https://github.com}/$REPO/actions/runs/${GITHUB_RUN_ID:-0}"
+
+probe() {
+    local bad="" code path
+    for path in / /api/config; do
+        code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 25 "$SITE$path" || true)
+        [ "$code" = 200 ] || bad="$bad $path=$code"
+    done
+    printf '%s' "$bad"
+}
+
+bad=""
+for try in 1 2 3; do
+    bad=$(probe)
+    [ -z "$bad" ] && break
+    echo "try $try: not answering:$bad"
+    [ "$try" = 3 ] || sleep 30
+done
+
+issue=$(gh issue list --repo "$REPO" --label site-down --state open --limit 1 \
+    --json number,createdAt,labels --jq '.[0] // empty')
+
+if [ -z "$bad" ]; then
+    echo "Site is up."
+    if [ -n "$issue" ]; then
+        n=$(jq -r .number <<<"$issue")
+        gh issue comment "$n" --repo "$REPO" --body "Back up at $(date -u '+%Y-%m-%d %H:%M UTC'). Nothing to do."
+        gh issue close "$n" --repo "$REPO"
+    fi
+    exit 0
+fi
+
+echo "::error::$SITE is down:$bad"
+gh label create site-down --repo "$REPO" --color B60205 \
+    --description "The site check found JezoDrive down" 2>/dev/null || true
+gh label create rebooted --repo "$REPO" --color FBCA04 \
+    --description "The site check restarted the server" 2>/dev/null || true
+
+if [ -z "$issue" ]; then
+    gh issue create --repo "$REPO" --label site-down \
+        --title "JezoDrive is down" \
+        --body "@$OWNER $SITE did not answer (status:$bad) at $(date -u '+%Y-%m-%d %H:%M UTC').
+
+What happens on its own:
+1. Now: the Deploy workflow runs, which restarts the app and nginx.
+2. Still down 25 minutes later: the server is restarted through Oracle.
+3. When the site answers again this issue closes itself.
+
+Still down after an hour? Follow \"Rebuild fast\" in deploy/README.md.
+Run: $RUN_URL"
+    gh workflow run deploy.yml --repo "$REPO" --ref main || echo "could not start Deploy"
+    exit 1
+fi
+
+n=$(jq -r .number <<<"$issue")
+age=$(( $(date +%s) - $(date -d "$(jq -r .createdAt <<<"$issue")" +%s) ))
+if [ "$age" -lt 1500 ] || jq -e '.labels | map(.name) | index("rebooted")' <<<"$issue" >/dev/null; then
+    echo "Issue #$n is open; waiting."
+    exit 1
+fi
+
+# Restart the Oracle server whose public IP the site name points at.
+if [ -z "${OCI_CONFIG:-}" ]; then
+    echo "No OCI secrets; cannot restart the server."
+    exit 1
+fi
+pipx install oci-cli >/dev/null 2>&1 || true
+bash deploy/bin/ci-oci-config
+OCI_TENANCY=$(sed -n -E 's/^tenancy[[:space:]]*=[[:space:]]*//p' ~/.oci/config)
+ip=$(getent hosts "${SITE#https://}" | awk '{print $1; exit}')
+done_one=""
+while IFS=$'\t' read -r id name; do
+    pub=$(oci compute instance list-vnics --instance-id "$id" --output json 2>/dev/null \
+        | jq -r '.data[0]."public-ip" // empty')
+    [ -n "$pub" ] && [ "$pub" = "$ip" ] || continue
+    echo "Restarting $name"
+    oci compute instance action --instance-id "$id" --action SOFTRESET >/dev/null && done_one="$name"
+done < <(oci compute instance list --compartment-id "$OCI_TENANCY" --all --lifecycle-state RUNNING --output json \
+    | jq -r '.data[]? | select(."display-name" | startswith("jezodrive")) | [.id, ."display-name"] | @tsv')
+
+if [ -n "$done_one" ]; then
+    gh issue edit "$n" --repo "$REPO" --add-label rebooted
+    gh issue comment "$n" --repo "$REPO" --body "Still down after 25 minutes, so the server **$done_one** was restarted through Oracle. Run: $RUN_URL"
+else
+    gh issue comment "$n" --repo "$REPO" --body "Still down, and no running Oracle server has the site's IP ($ip). Check the DuckDNS name or follow \"Rebuild fast\" in deploy/README.md. Run: $RUN_URL"
+    gh issue edit "$n" --repo "$REPO" --add-label rebooted
+fi
+exit 1

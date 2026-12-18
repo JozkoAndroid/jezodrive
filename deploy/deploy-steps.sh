@@ -149,6 +149,9 @@ as_app npm run --silent build
 step "Restart"
 systemctl restart cryptpad.service
 systemctl restart jezodrive-connector.service
+# The site check (server-watchdog.yml) runs this deploy to repair a site
+# that is down: start nginx too when it has stopped.
+systemctl is-active --quiet nginx.service || systemctl restart nginx.service || true
 
 step "Health"
 failed=0

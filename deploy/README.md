@@ -30,8 +30,16 @@ to run it:
 
 Oracle stops Always Free servers that stay idle for 7 days (under 20% CPU and
 network), after a warning email. `server-watchdog.yml` ("Keep server running")
-checks every 15 minutes and starts any stopped `jezodrive*` server, then opens
-an issue. To stop a server on purpose, disable that workflow first.
+runs every 15 minutes:
+
+- starts any stopped `jezodrive*` server, then opens an issue;
+- checks that the site answers (`bin/ci-site-check`). When it does not: an
+  issue "JezoDrive is down" (GitHub emails you), a Deploy run that restarts
+  the app and nginx, and after 25 minutes a server reboot. The issue closes
+  itself with "Back up" when the site answers again;
+- starts the A1 retry chain again if a GitHub hiccup ended it.
+
+To stop a server on purpose, disable that workflow first.
 
 ### Moving to the A1 server later
 
@@ -111,7 +119,8 @@ contain secrets or the first-admin link.
 
 ## Backups
 
-Nightly at 03:30 a `.tar.gz` of `/var/lib/jezodrive` plus the config files
+Nightly at 03:30 a `.tar.gz` of `/var/lib/jezodrive`, the connector login
+(`/var/lib/jezodrive-connector`) and the config files
 goes to the MEGA folder `jezodrive-backups`; older than 14 days is deleted.
 Documents are encrypted by CryptPad before they reach the server, so the
 archives hold ciphertext. Mind the 20 GB of a free MEGA account: 14 copies of
@@ -132,9 +141,40 @@ sudo rclone --config /root/.config/rclone/rclone.conf lsf jezodrive-mega:jezodri
 sudo rclone --config /root/.config/rclone/rclone.conf copy jezodrive-mega:jezodrive-backups/ARCHIVE.tar.gz /var/tmp/
 sudo systemctl stop cryptpad
 sudo mv /var/lib/jezodrive /var/lib/jezodrive.old
-sudo tar -xzf /var/tmp/ARCHIVE.tar.gz -C / var/lib/jezodrive
+sudo tar -xzf /var/tmp/ARCHIVE.tar.gz -C / var/lib/jezodrive var/lib/jezodrive-connector
 sudo systemctl start cryptpad
 ```
+
+## Rebuild fast (server lost or broken)
+
+The site check opens an issue "JezoDrive is down" and tries a restart, then a
+server reboot, on its own. Still down after an hour, or the server is gone:
+build a new one. About 30 minutes of waiting, 5 of typing.
+
+1. GitHub, Actions, "Create small Oracle server", Run workflow. It reuses the
+   network and firewall rules, creates `jezodrive-micro` and opens an issue
+   with the new IP (minutes, or longer while Oracle has no room).
+   An old broken `jezodrive-micro` must be terminated first in the Oracle
+   console (Compute, Instances), or the workflow only reports the old one.
+2. PowerShell on your PC: `ssh -i "$HOME\.ssh\jezodrive" ubuntu@NEW_IP`
+3. On the server: the `curl ... bootstrap.sh | bash` line from First install.
+   Type the DuckDNS token (duckdns.org, top of the page) and the MEGA backup
+   login when asked; answer yes to the office editors. DuckDNS moves the
+   names to the new IP by itself.
+4. Restore the newest backup: the commands under Restore (Backups, below).
+   That brings back every account, document, file and the Claude connector
+   login (archives from before 2026-12-19 have no connector login: tar says
+   "Not found in archive", and you run `sudo jezodrive-connector
+   set-password` and `set-folder` again).
+5. GitHub, Settings, Secrets and variables, Actions: replace
+   `DEPLOY_SSH_KEY` and `DEPLOY_KNOWN_HOSTS` with what the bootstrap printed
+   (`DEPLOY_HOST` stays `jezodrive.duckdns.org`).
+6. Check: open the site, log in, open a document. Actions, Deploy, Run
+   workflow should end green.
+
+Nothing else to redo: the code comes from GitHub, the data from MEGA, the
+names from DuckDNS. Backups older than the last night are lost only if the
+server died before 03:30 that day.
 
 ## Troubleshooting
 

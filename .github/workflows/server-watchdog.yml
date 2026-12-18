@@ -1,7 +1,12 @@
-# Keeps the JezoDrive server running. Oracle stops Always Free servers it
-# finds idle for 7 days (it emails a warning first). Every 15 minutes this
-# job looks at every Oracle server whose name starts with "jezodrive" and
-# starts any that is stopped, then opens an issue saying so.
+# Keeps the JezoDrive server running. Every 15 minutes:
+# - watch: Oracle stops Always Free servers it finds idle for 7 days (it
+#   emails a warning first). This job starts any stopped "jezodrive*" server
+#   and opens an issue saying so. It also restarts the "Create Oracle server"
+#   (A1) retry chain when that chain has died.
+# - site: checks that https://jezodrive.duckdns.org answers. When it does
+#   not, it opens a "site-down" issue (GitHub emails the owner), runs Deploy
+#   to restart the app, and restarts the server after 25 minutes
+#   (deploy/bin/ci-site-check). The issue closes itself when the site is back.
 #
 # To stop a server on purpose (for example after moving to a new one),
 # disable this workflow first: Actions > Keep server running > ... > Disable.
@@ -66,6 +71,28 @@ jobs:
               --body "@${{ github.repository_owner }} Oracle (or someone) stopped **$name**. This watchdog started it again; the site is back a few minutes later. Nothing to do. Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
           done < servers.tsv
 
+      # The A1 chain starts its own next run, but a GitHub outage can end it
+      # (it did on 2026-12-18). Start it again when no A1 server exists yet,
+      # the workflow is enabled and no run started in the last 20 minutes.
+      - name: Keep the A1 retry chain going
+        if: always()
+        run: |
+          if [ -s servers.tsv ] && cut -f2 servers.tsv | grep -qx jezodrive; then
+            echo "The A1 server exists."; exit 0
+          fi
+          state=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/oracle-launch.yml" --jq .state)
+          [ "$state" = active ] || { echo "Create Oracle server is $state."; exit 0; }
+          last=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow oracle-launch.yml --limit 1 --json createdAt,status --jq '.[0] // empty')
+          if [ -n "$last" ]; then
+            status=$(jq -r .status <<<"$last")
+            age=$(( $(date +%s) - $(date -d "$(jq -r .createdAt <<<"$last")" +%s) ))
+            if [ "$status" != completed ] || [ "$age" -lt 1200 ]; then
+              echo "The chain is running (last run $status, ${age}s ago)."; exit 0
+            fi
+          fi
+          echo "The chain had stopped; starting it again."
+          gh workflow run oracle-launch.yml --repo "$GITHUB_REPOSITORY" --ref main -f round=1
+
       - name: Keep this schedule alive
         if: always()
         run: |
@@ -77,3 +104,20 @@ jobs:
             git commit --allow-empty -m "Keep the server watchdog schedule active"
             git push origin HEAD:main
           fi
+
+  site:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SITE: https://jezodrive.duckdns.org
+      OCI_CONFIG: ${{ secrets.OCI_CONFIG }}
+      OCI_API_KEY: ${{ secrets.OCI_API_KEY }}
+      OCI_CLI_SUPPRESS_FILE_PERMISSIONS_WARNING: 'True'
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Check the site
+        run: bash deploy/bin/ci-site-check
