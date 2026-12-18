@@ -1,0 +1,13 @@
+<resources>
+    <string name="saved_to_downloads">Uložené do priečinka Stiahnuté súbory</string>
+    <string name="save_failed">Súbor sa nepodarilo uložiť</string>
+    <string name="download_started">Sťahovanie sa začalo</string>
+    <string name="storage_permission">Povoľte prístup k úložisku a skúste to znova</string>
+    <string name="file_too_large">Tento súbor je pre JezoDrive príliš veľký (limit 200 MB)</string>
+    <string name="file_unsupported">JezoDrive nevie otvoriť tento typ súboru</string>
+    <string name="file_read_failed">Súbor sa nepodarilo otvoriť</string>
+    <string name="update_title">Dostupná aktualizácia</string>
+    <string name="update_message">K dispozícii je JezoDrive %1$s. Máte verziu %2$s.</string>
+    <string name="update_download">Stiahnuť</string>
+    <string name="update_later">Neskôr</string>
+</resources>
