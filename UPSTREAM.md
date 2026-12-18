@@ -69,3 +69,7 @@ shows what changed. Push `main` to deploy.
 Small edits inside CryptPad's own files (`www/`, `customize.dist/pages.js`)
 carry a `JezoDrive` comment; `git merge upstream` reports conflicts there.
 `git grep -n JezoDrive -- www customize.dist` lists them.
+
+`www/lib/pdfjs/modern` is not CryptPad's copy: it is pdf.js 6.5.438 (the PDF
+editor), built by `scripts/build-pdfjs.sh`, plus `web/jd-viewer.js`. Rebuild
+it after an upstream merge that touches that folder. `legacy` stays upstream's.

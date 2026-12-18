@@ -24,6 +24,7 @@ define(['/common/translations/messages.de.js'], function (Messages) {
     Messages.jd_slideEdit = "Bearbeiten";
     Messages.jd_slidePreview = "Vorschau";
     Messages.jd_slidePresent = "Präsentieren";
+    Messages.jd_pdfSaving = "Speichern…";
     Messages.jd_slideN = "Folie {0}";
 
     // Studio drive

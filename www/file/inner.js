@@ -36,6 +36,48 @@ define([
 
     var APP = window.APP = {};
 
+    // JezoDrive: PDF editor. The tools are in the pdf.js viewer (www/lib/pdfjs/modern,
+    // jd-viewer.js); Save stores the edited PDF as the new version in the drive.
+    var addPdfSave = function (common, toolbar, metadata) {
+        var viewer = function () {
+            var iframe = $('media-tag iframe')[0];
+            try { return iframe && iframe.contentWindow; } catch (e) {}
+        };
+        var saving = false;
+        var $save = $('<button>', { 'class': 'btn btn-primary jd-pdf-save', disabled: true })
+            .text(Messages.settings_save).appendTo(toolbar.$bottomR);
+        var update = function () {
+            var w = viewer();
+            var ready = w && typeof(w.jdHasChanges) === 'function';
+            $save.toggle(!!ready).prop('disabled', saving || !ready || !w.jdHasChanges());
+        };
+        setInterval(update, 1000);
+        var onError = function (err) {
+            console.error(err);
+            var w = viewer();
+            if (w && w.jdSaveFailed) { w.jdSaveFailed(); }
+            saving = false;
+            $save.text(Messages.settings_save);
+            update();
+            UI.warn(Messages.error);
+        };
+        $save.on('click', function () {
+            var w = viewer();
+            if (saving || !w || typeof(w.jdGetBytes) !== 'function') { return; }
+            saving = true;
+            $save.prop('disabled', true).text(Messages.jd_pdfSaving);
+            w.jdGetBytes().then(function (u8) {
+                common.getSframeChannel().query('Q_JD_SAVE_FILE', {
+                    u8: u8, name: metadata.name, type: metadata.type
+                }, function (err, obj) {
+                    if (err || (obj && obj.error)) { return void onError(err || obj.error); }
+                    // the page reloads with the new version
+                }, { raw: true });
+            }).catch(onError);
+        });
+        update();
+    };
+
     var andThen = function (common) {
         var $appContainer = $('#cp-app-file-content');
         var $form = $('#cp-app-file-upload-form');
@@ -100,6 +142,11 @@ define([
                         });
                         toolbar.$drawer.append(UIElements.getEntryFromButton($exportBtn));
                         rightsideDisplayed = true;
+                    }
+
+                    if (decrypted.metadata.type === 'application/pdf' && common.isLoggedIn() && !APP.jdPdf) {
+                        APP.jdPdf = true;
+                        addPdfSave(common, toolbar, decrypted.metadata);
                     }
 
                     // make pdfs big

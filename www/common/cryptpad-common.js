@@ -1734,6 +1734,58 @@ define([
         });
     };
 
+    // JezoDrive: save an edited file (the PDF editor) back to the drive. The new
+    // version takes the old one's place; the old blob is deleted if we own it.
+    common.jdReplaceFile = function (data, _cb) {
+        var cb = Util.once(_cb);
+        var href = data.href;
+        var parsed = Hash.parsePadUrl(href);
+        if (!parsed.hash || parsed.type !== 'file') { return void cb({ error: 'EINVAL_HREF' }); }
+        var oldChannel = Hash.getSecrets('file', parsed.hash, data.password).channel;
+        var stored, newHref, newChannel;
+        nThen(function (waitFor) {
+            common.getPadAttribute('channel', waitFor(function (err, val) {
+                stored = !err && val === oldChannel;
+            }), href);
+        }).nThen(function (waitFor) {
+            require(['/common/outer/upload.js'], waitFor(function (Upload) {
+                var file = { blob: data.u8, metadata: data.metadata, owned: true, password: data.password };
+                var onError = function (err) {
+                    waitFor.abort();
+                    cb({ error: err || 'EUPLOAD' });
+                };
+                // noStore: we update the drive entry below
+                Upload.upload(file, true, common, function () {}, waitFor(function (h) {
+                    newHref = h;
+                    newChannel = Hash.getSecrets('file', Hash.parsePadUrl(h).hash, data.password).channel;
+                }), onError, function (go) { go(); });
+            }));
+        }).nThen(function (waitFor) {
+            if (!stored) {
+                return void common.setPadTitle({
+                    title: data.metadata.name, href: newHref, channel: newChannel,
+                    password: data.password, owners: data.metadata.owners
+                }, waitFor());
+            }
+            common.setPadAttribute('channel', newChannel, waitFor(), href);
+            common.setPadAttribute('owners', data.metadata.owners, waitFor(), href);
+        }).nThen(function (waitFor) {
+            // the href last: the entry is found by its href
+            common.setPadAttribute('fileType', data.metadata.type, waitFor(), stored ? href : newHref);
+        }).nThen(function (waitFor) {
+            if (!stored) { return; }
+            common.setPadAttribute('href', newHref, waitFor(), href);
+        }).nThen(function (waitFor) {
+            if (!stored) { return; }
+            postMessage("CHANGE_PAD_PASSWORD_PIN", { oldChannel: oldChannel, channel: newChannel }, waitFor());
+            // Fails without harm when someone else owns the old version
+            common.removeOwnedChannel({ channel: oldChannel }, waitFor());
+        }).nThen(function () {
+            common.drive.onChange.fire({path: ['drive', Constants.storageKey]});
+            cb({ href: newHref });
+        });
+    };
+
     common.changeOOPassword = function (data, _cb) {
         var cb = Util.once(Util.mkAsync(_cb));
         var href = data.href;

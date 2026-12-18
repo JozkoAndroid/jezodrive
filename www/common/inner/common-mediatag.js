@@ -28,23 +28,23 @@ define([
         // See: https://github.com/cryptpad/cryptpad/issues/1362
         // Unfortunately this updated PDFjs doesn't work with older browsers
 
-        let isModernFirefox = false;
+        // JezoDrive: "modern" is pdf.js 6.5 (the PDF editor). It needs Chromium 125,
+        // Firefox 128 or Safari 18 (iOS 18); older browsers get the old viewer.
+        let isModern = false;
         try {
-            const isFirefox = navigator.userAgent.toLowerCase().includes('firefox');
-            if (isFirefox) {
-                let version = +navigator.userAgent.match(/rv:([0-9.]+)/)[1];
-                isModernFirefox = version >= 100;
-            }
-        } catch (e) {}
-        let isModernChromium = false;
-        try {
-            isModernChromium = navigator.userAgentData.brands.some(data => {
-                return data.brand === 'Chromium' && data.version >= 100;
+            const ua = navigator.userAgent;
+            const ff = /Firefox\/(\d+)/.exec(ua);
+            const ios = /\bOS (\d+)_\d+(_\d+)? like Mac OS X/.exec(ua);
+            const safari = /Version\/(\d+)[.\d]* (Mobile\/\S+ )?Safari/.exec(ua);
+            const chromium = navigator.userAgentData && navigator.userAgentData.brands.some(data => {
+                return data.brand === 'Chromium' && +data.version >= 125;
             });
+            isModern = !!chromium || (ff && +ff[1] >= 128) ||
+                (ios && +ios[1] >= 18) || (!ios && safari && +safari[1] >= 18);
         } catch (e) {}
 
         let path = 'legacy';
-        if (isModernFirefox || isModernChromium) { path = 'modern'; }
+        if (isModern) { path = 'modern'; }
         MediaTag.setDefaultConfig('pdf', {
             viewer: `${ApiConfig.httpSafeOrigin}/lib/pdfjs/${path}/web/viewer.html`
         });

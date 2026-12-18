@@ -1784,6 +1784,22 @@ define([
             });
 
             // JezoDrive: an uploaded office file opened in its editor goes to the trash once imported
+            // JezoDrive: the PDF editor saves the edited file as the new version, then opens it
+            sframeChan.on('Q_JD_SAVE_FILE', function (data, cb) {
+                if (currentPad.app !== 'file' || !data || !data.u8) { return void cb({ error: 'EINVAL' }); }
+                Cryptpad.jdReplaceFile({
+                    href: Utils.Hash.getRelativeHref(currentPad.href),
+                    password: password,
+                    u8: new Uint8Array(data.u8),
+                    metadata: { name: data.name, type: data.type }
+                }, function (obj) {
+                    cb(obj);
+                    if (obj && obj.error) { return; }
+                    window.location.hash = Utils.Hash.parsePadUrl(obj.href).hash;
+                    window.location.reload();
+                });
+            });
+
             sframeChan.on('Q_JD_TRASH_IMPORTED', function (data, cb) {
                 var d = Cryptpad.fromFileData;
                 if (!d || !d.jdOpen || !data || data.href !== d.href) { return void cb({ error: 'EINVAL' }); }

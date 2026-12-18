@@ -25,6 +25,7 @@ define(['/common/translations/messages.sk.js'], function (Messages) {
     Messages.jd_slideEdit = "Upraviť";
     Messages.jd_slidePreview = "Náhľad";
     Messages.jd_slidePresent = "Prezentovať";
+    Messages.jd_pdfSaving = "Ukladá sa…";
     Messages.jd_slideN = "Snímka {0}";
 
     // Studio drive

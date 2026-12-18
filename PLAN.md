@@ -63,7 +63,8 @@ A fork of CryptPad (AGPL-3.0) with a new outer design, better MD slides, PDF edi
 - Add text boxes, drawings, highlights, images and signatures. Fill forms. Reorder, rotate, delete, merge and split pages. Export the result.
 - Editing the original text inside a PDF is out of scope.
 - One editor at a time, with saved versions.
-- Upgrade the bundled pdf.js (4.0.379) and build "save back to drive"; today Save only downloads a copy. Page operations use pdf-lib.
+- Built (2026-12-18): opening a PDF from the drive shows pdf.js 6.5 with its editing tools (text box, drawing, highlight, image, signature, forms; Pages panel: delete, reorder, copy). Save in the top bar stores the result as the new version in the same drive place and deletes the old one when you own it. Code: `www/lib/pdfjs/modern` (`scripts/build-pdfjs.sh`, `web/jd-viewer.js`), `addPdfSave` in `www/file/inner.js`, `jdReplaceFile` in `www/common/cryptpad-common.js`. Browsers older than Chrome 125, Firefox 128 or Safari 18 get the old viewer without Save.
+- Not built: rotate pages, merge another PDF, edit the original text.
 
 ### Office files
 - `.docx/.xlsx/.pptx` open in CryptPad's existing OnlyOffice editors. They are not converted to MD slides.
