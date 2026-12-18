@@ -25,8 +25,7 @@ define(['/common/translations/messages.sk.js'], function (Messages) {
     // Studio drive
     Messages.jd_drive_continue = "Pokračujte tam, kde ste prestali";
     Messages.jd_drive_recentFiles = "Nedávne súbory";
-    Messages.jd_drive_newSlides = "Nová prezentácia";
-    Messages.jd_drive_moreTypes = "Ďalšie typy dokumentov";
+    Messages.fm_rootName = "Moje súbory";
 
     return Messages;
 });

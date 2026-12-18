@@ -26,8 +26,7 @@ define(['/common/translations/messages.js'], function (Messages) {
     // Studio drive (DESIGN.md, "Words")
     Messages.jd_drive_continue = "Pick up where you left off";
     Messages.jd_drive_recentFiles = "Recent files";
-    Messages.jd_drive_newSlides = "New slides";
-    Messages.jd_drive_moreTypes = "More document types";
+    Messages.fm_rootName = "My files";
 
     return Messages;
 });

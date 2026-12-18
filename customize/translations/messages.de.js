@@ -24,8 +24,7 @@ define(['/common/translations/messages.de.js'], function (Messages) {
     // Studio drive
     Messages.jd_drive_continue = "Mach weiter, wo du aufgehört hast";
     Messages.jd_drive_recentFiles = "Zuletzt verwendet";
-    Messages.jd_drive_newSlides = "Neue Präsentation";
-    Messages.jd_drive_moreTypes = "Weitere Dokumenttypen";
+    Messages.fm_rootName = "Meine Dateien";
 
     return Messages;
 });

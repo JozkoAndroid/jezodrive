@@ -146,29 +146,15 @@
                 }
             }
             .cp-dropdown-container button { border-radius: 999px; }
-            // Split button: "New slides" + chevron (DESIGN.md, "Split button")
-            .jd-split {
-                display: inline-flex;
-                gap: 2px;
-                margin-right: 6px;
-                button.jd-new-slides, button.cp-app-drive-toolbar-new {
-                    background: @jd_ink;
-                    border-color: @jd_ink;
-                    color: @jd_on-ink;
-                    font-weight: 600;
-                    &:hover { background: @jd_ink; border-color: @jd_ink; color: @jd_on-ink; opacity: .88; }
-                }
-                button.jd-new-slides {
-                    display: inline-flex;
-                    align-items: center;
-                    gap: 6px;
-                    padding: 0 14px 0 12px;
-                    border-radius: 999px 4px 4px 999px;
-                }
-                button.cp-app-drive-toolbar-new {
-                    padding: 0 10px;
-                    border-radius: 4px 999px 999px 4px;
-                }
+            // "+ New" is the drive's primary action (DESIGN.md, "New button")
+            button.cp-app-drive-toolbar-new {
+                background: @jd_ink;
+                border-color: @jd_ink;
+                color: @jd_on-ink;
+                font-weight: 600;
+                padding: 0 16px 0 12px;
+                gap: 6px;
+                &:hover { background: @jd_ink; border-color: @jd_ink; color: @jd_on-ink; opacity: .88; }
             }
         }
     }

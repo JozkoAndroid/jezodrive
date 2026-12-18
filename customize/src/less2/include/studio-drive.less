@@ -99,14 +99,21 @@
         text-overflow: ellipsis;
     }
     .jd-deck-meta { color: @jd_muted; font-size: 13px; }
+    // "+ New" card: a big plus, opens every document type
     button.jd-deck-new .jd-deck-cover {
         background: transparent;
         box-shadow: none;
         border: 1.5px dashed fade(@jd_muted, 55%);
-        gap: 8px;
-        color: @jd_muted;
+        flex-direction: column;
+        gap: 6px;
+        color: @jd_text;
         font-weight: 600;
-        svg { width: 18px; height: 18px; }
+        font-size: 15px;
+        svg { width: 44px; height: 44px; }
+        .lucide * { stroke-width: 1.5; }
+    }
+    @media (hover: hover) and (pointer: fine) {
+        button.jd-deck-new:hover .jd-deck-cover { background: @jd_hover; }
     }
 }
 

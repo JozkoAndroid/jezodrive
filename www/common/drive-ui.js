@@ -357,6 +357,9 @@ define([
                 }
                 arr.push(type);
             });
+            // JezoDrive: slides are the main document type, list them first.
+            var slide = arr.indexOf('slide');
+            if (slide > 0) { arr.unshift(arr.splice(slide, 1)[0]); }
             return arr;
         };
 
@@ -3323,12 +3326,6 @@ define([
                 feedback: 'DRIVE_NEWPAD_LOCALFOLDER',
                 common: common
             };
-            // JezoDrive Studio (DESIGN.md, "Split button"): "New slides" is the
-            // main action; the chevron opens every other type, folders and uploads.
-            var canSlides = common.checkRestrictedApp('slide') > 0;
-            if (canSlides) {
-                dropdownConfig.buttonContent = [ Icons.get('chevron-down') ];
-            }
             var $block = UIElements.createDropdown(dropdownConfig);
 
             // Custom style:
@@ -3337,23 +3334,7 @@ define([
             menuButton.addClass('cp-app-drive-toolbar-new');
             addNewPadHandlers($block, isInRoot);
 
-            if (!canSlides) {
-                $container.append($block);
-                return;
-            }
-            menuButton.attr({
-                'aria-label': Messages.jd_drive_moreTypes,
-                'title': Messages.jd_drive_moreTypes
-            });
-            var newSlides = h('button.btn.btn-primary.jd-new-slides', [
-                Icons.get('add'),
-                h('span.cp-button-name', Messages.jd_drive_newSlides)
-            ]);
-            $(newSlides).on('click', function () {
-                var path = manager.isPathIn(currentPath, [TRASH]) ? '' : currentPath;
-                openIn('slide', path, APP.team);
-            });
-            $container.append(h('div.jd-split', [ newSlides, $block[0] ]));
+            $container.append($block);
         };
         var createFilterButton = function (isTemplate, $container) {
             if (!APP.loggedIn) { return; }
@@ -4201,6 +4182,23 @@ define([
         // Recent list. A deck without a thumbnail in this browser shows its
         // title on a plain cover.
         var JD_SHELF_SIZE = 3;
+        // The "+ New" card on Recent: every document type, saved in the
+        // drive's root folder (Recent is not a folder).
+        var jdOpenNewDialog = function () {
+            var modal = UI.createModal({
+                id: 'cp-app-drive-new-ghost-dialog',
+                $body: $('body')
+            });
+            var $modal = modal.$modal;
+            $modal.find('.cp-modal').append(h('h3', [ Icons.get('add'), ' ', Messages.fm_newButton ]));
+            $modal.find('.cp-modal').append(createNewPadIcons($modal, false));
+            $modal.find('li.cp-app-drive-new-doc').on('click', function (event) {
+                event.preventDefault();
+                openIn($(this).attr('data-type') || 'pad', '', APP.team);
+            });
+            triggerEnter('li.cp-app-drive-new-doc', $modal);
+            window.setTimeout(function () { modal.show(); });
+        };
         var jdDeckShelf = function ($list, toShow, allPaths, typeFilter) {
             if (typeFilter && typeFilter !== 'slide') { return []; }
             var decks = toShow.filter(function (obj) {
@@ -4211,7 +4209,7 @@ define([
                     return manager.isPathIn(path, [TRASH]);
                 });
             }).slice(0, JD_SHELF_SIZE);
-            var canCreate = APP.editable && APP.loggedIn && common.checkRestrictedApp('slide') > 0;
+            var canCreate = APP.editable && APP.loggedIn;
             if (!decks.length && !canCreate) { return []; }
             var cards = decks.map(function (obj) {
                 var data = manager.getFileData(obj.id);
@@ -4231,9 +4229,9 @@ define([
             });
             if (canCreate) {
                 var newCard = h('button.jd-deck.jd-deck-new', { type: 'button' }, [
-                    h('span.jd-deck-cover', [ Icons.get('add'), h('span', Messages.jd_drive_newSlides) ])
+                    h('span.jd-deck-cover', [ Icons.get('add'), h('span', Messages.fm_newButton) ])
                 ]);
-                $(newCard).on('click', function () { openIn('slide', '', APP.team); });
+                $(newCard).on('click', jdOpenNewDialog);
                 cards.push(newCard);
             }
             $list.before(h('section.jd-shelf', { 'aria-labelledby': 'jd-shelf-title' }, [
