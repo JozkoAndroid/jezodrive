@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-jezo-file-chunk"
+description = "Enables the jezo_file_chunk command without any pre-configured scope."
+commands.allow = ["jezo_file_chunk"]
+
+[[permission]]
+identifier = "deny-jezo-file-chunk"
+description = "Denies the jezo_file_chunk command without any pre-configured scope."
+commands.deny = ["jezo_file_chunk"]

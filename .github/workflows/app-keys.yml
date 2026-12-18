@@ -1,0 +1,90 @@
+# One-time setup of the app signing keys (apps/README.md, "Owner setup").
+# Generates the Tauri updater key pair and the Android release keystore with
+# random passwords and stores them as repository secrets. Nothing secret is
+# printed: logs of this public repository are public.
+#
+# Needs the repository secret SECRETS_TOKEN: a fine-grained personal access
+# token for this repository only, permission "Secrets: Read and write"
+# (add "Variables: Read and write" to also store the public key as a variable).
+name: App keys
+
+on:
+  workflow_dispatch:
+    inputs:
+      replace:
+        description: 'Replace existing keys? Type yes only if you must: installed apps then stop receiving updates.'
+        required: true
+        default: 'no'
+
+permissions:
+  contents: read
+
+jobs:
+  keys:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.SECRETS_TOKEN }}
+      REPO: ${{ github.repository }}
+      REPLACE: ${{ inputs.replace }}
+    steps:
+      - name: Check the token and existing keys
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::error::The repository secret SECRETS_TOKEN is missing. See apps/README.md, Owner setup, steps 1 and 2."
+            exit 1
+          fi
+          if ! existing=$(gh secret list --repo "$REPO" --json name --jq '.[].name'); then
+            echo "::error::SECRETS_TOKEN cannot read this repository's secrets. Give it the permission 'Secrets: Read and write' for this repository."
+            exit 1
+          fi
+          found=""
+          for name in TAURI_SIGNING_PRIVATE_KEY TAURI_SIGNING_PRIVATE_KEY_PASSWORD TAURI_UPDATER_PUBKEY ANDROID_KEYSTORE ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+            if printf '%s\n' "$existing" | grep -qx "$name"; then found="$found $name"; fi
+          done
+          if [ -n "$found" ] && [ "$REPLACE" != "yes" ]; then
+            echo "::error::Keys already exist:$found. Nothing was changed. Replacing them breaks updates for every installed app; run again with replace = yes only if you really need new keys."
+            exit 1
+          fi
+          echo "Existing keys:${found:- none}"
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      - name: Generate and store the keys
+        run: |
+          set -euo pipefail
+          umask 077
+          work="$(mktemp -d)"
+          trap 'rm -rf "$work"' EXIT
+          random() { openssl rand -base64 48 | tr -dc 'A-Za-z0-9' | head -c 40; }
+
+          # 1. Tauri updater key pair (Windows app updates).
+          updater_password="$(random)"
+          echo "::add-mask::$updater_password"
+          npx --yes @tauri-apps/cli@2.13.1 signer generate --ci --force \
+            --password "$updater_password" --write-keys "$work/updater.key" > /dev/null 2>&1
+          test -s "$work/updater.key" && test -s "$work/updater.key.pub"
+          gh secret set TAURI_SIGNING_PRIVATE_KEY --repo "$REPO" < "$work/updater.key"
+          printf '%s' "$updater_password" | gh secret set TAURI_SIGNING_PRIVATE_KEY_PASSWORD --repo "$REPO"
+          # The public key is not secret; the build reads it from here.
+          gh secret set TAURI_UPDATER_PUBKEY --repo "$REPO" < "$work/updater.key.pub"
+          if gh variable set TAURI_UPDATER_PUBKEY --repo "$REPO" < "$work/updater.key.pub" > /dev/null 2>&1; then
+            echo "Public updater key also stored as the repository variable TAURI_UPDATER_PUBKEY."
+          else
+            echo "Public updater key stored as a secret only (the token has no Variables permission). That is enough."
+          fi
+
+          # 2. Android release keystore (APK signature; must stay the same forever).
+          store_password="$(random)"
+          echo "::add-mask::$store_password"
+          keytool -genkeypair -keystore "$work/release.jks" -storetype PKCS12 -alias jezodrive \
+            -keyalg RSA -keysize 4096 -validity 36500 -dname "CN=JezoDrive" \
+            -storepass "$store_password" -keypass "$store_password" > /dev/null 2>&1
+          base64 -w0 "$work/release.jks" | gh secret set ANDROID_KEYSTORE --repo "$REPO"
+          printf '%s' "$store_password" | gh secret set ANDROID_KEYSTORE_PASSWORD --repo "$REPO"
+          printf '%s' "$store_password" | gh secret set ANDROID_KEY_PASSWORD --repo "$REPO"
+          printf '%s' "jezodrive" | gh secret set ANDROID_KEY_ALIAS --repo "$REPO"
+
+          echo "Done. Stored: TAURI_SIGNING_PRIVATE_KEY, TAURI_SIGNING_PRIVATE_KEY_PASSWORD, TAURI_UPDATER_PUBKEY, ANDROID_KEYSTORE, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD."
+          echo "Next: release with a tag, for example: git tag app-v1.0.0 && git push origin app-v1.0.0"

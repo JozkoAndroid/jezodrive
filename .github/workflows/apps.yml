@@ -1,0 +1,285 @@
+# Builds the JezoDrive apps (apps/tauri): Windows NSIS installer and Android APK.
+# - Pushes to apps/main that touch apps/**: test builds, downloadable as run artifacts.
+# - Tags app-vX.Y.Z: signed release on GitHub Releases (marked latest), which the
+#   Windows updater and the Android update check read.
+# Owner setup (signing keys) and the release steps: apps/README.md.
+name: Apps
+
+on:
+  push:
+    branches: [apps, main]
+    paths:
+      - 'apps/**'
+      - '.github/workflows/apps.yml'
+    tags:
+      - 'app-v*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apps-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+env:
+  CARGO_TERM_COLOR: always
+  CLI_VERSION_CHECK: 'off'
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      release: ${{ steps.v.outputs.release }}
+    steps:
+      - id: v
+        name: Version from the tag
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/app-v* ]]; then
+            version="${GITHUB_REF#refs/tags/app-v}"
+            if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              echo "::error::Release tags look like app-v1.2.3 (got ${GITHUB_REF#refs/tags/})"
+              exit 1
+            fi
+            echo "version=$version" >> "$GITHUB_OUTPUT"
+            echo "release=true" >> "$GITHUB_OUTPUT"
+            echo "Release build $version"
+          else
+            echo "version=" >> "$GITHUB_OUTPUT"
+            echo "release=false" >> "$GITHUB_OUTPUT"
+            echo "Test build (not signed for release)"
+          fi
+
+  windows:
+    needs: prepare
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+        working-directory: apps/tauri
+    env:
+      RELEASE: ${{ needs.prepare.outputs.release }}
+      VERSION: ${{ needs.prepare.outputs.version }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/tauri/package-lock.json
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/tauri/src-tauri -> target
+          key: windows
+      - run: npm ci
+
+      - name: Check the release keys
+        if: env.RELEASE == 'true'
+        env:
+          HAS_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
+          HAS_PUBKEY: ${{ secrets.TAURI_UPDATER_PUBKEY != '' || vars.TAURI_UPDATER_PUBKEY != '' }}
+        run: |
+          if [ "$HAS_KEY" != "true" ] || [ "$HAS_PUBKEY" != "true" ]; then
+            echo "::error::The update signing keys are missing. Do the one-time owner setup in apps/README.md (create SECRETS_TOKEN, run the 'App keys' workflow), then push the tag again."
+            exit 1
+          fi
+
+      - name: Set the version
+        if: env.RELEASE == 'true'
+        run: node -e "const f='src-tauri/tauri.conf.json';const fs=require('fs');const c=JSON.parse(fs.readFileSync(f));c.version=process.env.VERSION;fs.writeFileSync(f,JSON.stringify(c,null,2)+'\n')"
+
+      - name: Unit tests
+        working-directory: apps/tauri/src-tauri
+        run: cargo test --lib
+
+      - name: Build (test)
+        if: env.RELEASE != 'true'
+        run: npx tauri build --bundles nsis
+
+      - name: Build (release, signed for the updater)
+        if: env.RELEASE == 'true'
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          TAURI_UPDATER_PUBKEY: ${{ secrets.TAURI_UPDATER_PUBKEY || vars.TAURI_UPDATER_PUBKEY }}
+        run: npx tauri build --bundles nsis --config '{"bundle":{"createUpdaterArtifacts":true}}'
+
+      - name: Show the file associations in the installer
+        run: |
+          nsi=$(find src-tauri/target/release/nsis -name installer.nsi | head -1)
+          echo "Installer script: $nsi"
+          grep -n 'APP_ASSOCIATE\|APP_UNASSOCIATE' "$nsi"
+          count=$(grep -c 'insertmacro APP_ASSOCIATE "' "$nsi")
+          echo "File types registered: $count"
+          test "$count" -eq 12
+
+      - name: Collect
+        run: |
+          mkdir -p ../../dist
+          cp src-tauri/target/release/bundle/nsis/*.exe ../../dist/
+          cp src-tauri/target/release/bundle/nsis/*.sig ../../dist/ 2>/dev/null || true
+          ls -la ../../dist
+      - uses: actions/upload-artifact@v5
+        with:
+          name: JezoDrive-windows
+          path: dist/*
+          if-no-files-found: error
+
+  android:
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: apps/tauri
+    env:
+      RELEASE: ${{ needs.prepare.outputs.release }}
+      VERSION: ${{ needs.prepare.outputs.version }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: gradle
+          cache-dependency-path: |
+            apps/tauri/src-tauri/gen/android/**/*.gradle*
+            apps/tauri/src-tauri/gen/android/gradle/wrapper/gradle-wrapper.properties
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/tauri/package-lock.json
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/tauri/src-tauri -> target
+          key: android
+      - name: Android NDK
+        run: |
+          ndk="${ANDROID_NDK_LATEST_HOME:-}"
+          if [ -z "$ndk" ] || [ ! -d "$ndk" ]; then
+            yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;28.2.13676358" > /dev/null
+            ndk="$ANDROID_HOME/ndk/28.2.13676358"
+          fi
+          echo "NDK_HOME=$ndk" >> "$GITHUB_ENV"
+          echo "Using NDK $ndk"
+      - run: npm ci
+
+      - name: Signing key
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
+            umask 077
+            printf '%s' "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/jezodrive-release.jks"
+            {
+              echo "storeFile=$RUNNER_TEMP/jezodrive-release.jks"
+              echo "password=$KEYSTORE_PASSWORD"
+              echo "keyAlias=$KEY_ALIAS"
+              echo "keyPassword=$KEY_PASSWORD"
+            } > src-tauri/gen/android/keystore.properties
+            echo "Signing with the release key"
+          elif [ "$RELEASE" = "true" ]; then
+            echo "::error::The Android signing key is missing. Do the one-time owner setup in apps/README.md (create SECRETS_TOKEN, run the 'App keys' workflow), then push the tag again."
+            exit 1
+          else
+            echo "No release key: this test APK is signed with a throwaway debug key (uninstall it before installing a release)."
+          fi
+
+      - name: Set the version
+        if: env.RELEASE == 'true'
+        run: node -e "const f='src-tauri/tauri.conf.json';const fs=require('fs');const c=JSON.parse(fs.readFileSync(f));c.version=process.env.VERSION;fs.writeFileSync(f,JSON.stringify(c,null,2)+'\n')"
+
+      - name: Build
+        run: |
+          # Maven Central sometimes answers 429 (too many requests) to GitHub runners: retry.
+          for attempt in 1 2 3; do
+            if npx tauri android build --apk --target aarch64 --target armv7; then exit 0; fi
+            echo "::warning::Android build attempt $attempt failed, retrying in 60 s"
+            sleep 60
+          done
+          exit 1
+
+      - name: Unit tests (Kotlin)
+        working-directory: apps/tauri/src-tauri/gen/android
+        run: ./gradlew --no-daemon :app:testUniversalDebugUnitTest
+
+      - name: Inspect the APK (package, SDK levels, permissions, intent filters)
+        run: |
+          apk=$(find src-tauri/gen/android/app/build/outputs/apk -name '*.apk' | head -1)
+          echo "APK: $apk"
+          aapt2=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)aapt2
+          "$aapt2" dump badging "$apk" | grep -E "^(package|minSdkVersion|sdkVersion|targetSdkVersion|uses-permission|native-code|application-label:|launchable)"
+          "$aapt2" dump xmltree "$apk" --file AndroidManifest.xml > manifest.txt
+          grep -E 'action|mimeType|scheme|windowSoftInputMode|resizeableActivity|launchMode' manifest.txt | sed 's/^ *//' | sort | uniq -c
+          apksigner=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner
+          "$apksigner" verify --print-certs "$apk" > signer.txt
+          grep -E 'certificate (DN|SHA-256)' signer.txt || cat signer.txt
+          if [ "$RELEASE" = "true" ] && grep -q 'CN=Android Debug' signer.txt; then
+            echo "::error::The release APK is signed with the debug key. Check the ANDROID_* secrets."
+            exit 1
+          fi
+          mkdir -p ../../dist
+          if [ "$RELEASE" = "true" ]; then name="JezoDrive_${VERSION}.apk"; else name="JezoDrive-test.apk"; fi
+          cp "$apk" "../../dist/$name"
+          ls -la ../../dist
+      - uses: actions/upload-artifact@v5
+        with:
+          name: JezoDrive-android
+          path: dist/*
+          if-no-files-found: error
+
+  release:
+    if: needs.prepare.outputs.release == 'true'
+    needs: [prepare, windows, android]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.prepare.outputs.version }}
+      TAG: app-v${{ needs.prepare.outputs.version }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Updater manifest and fixed-name copies
+        working-directory: dist
+        run: |
+          ls -la
+          setup=$(ls JezoDrive_*_x64-setup.exe | head -1)
+          sig="$setup.sig"
+          test -f "$setup" && test -f "$sig"
+          url="https://github.com/$REPO/releases/download/$TAG/$setup"
+          jq -n --arg v "$VERSION" --arg d "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --arg s "$(cat "$sig")" --arg u "$url" \
+            '{version: $v, notes: ("JezoDrive " + $v), pub_date: $d,
+              platforms: {"windows-x86_64": {signature: $s, url: $u}, "windows-x86_64-nsis": {signature: $s, url: $u}}}' > latest.json
+          jq '.platforms."windows-x86_64".url, .version' latest.json
+          cp "$setup" JezoDrive-Setup.exe
+          cp "JezoDrive_${VERSION}.apk" JezoDrive.apk
+      - name: Publish the release
+        working-directory: dist
+        run: |
+          notes="JezoDrive app $VERSION.
+
+          Windows: download JezoDrive-Setup.exe. Android: download JezoDrive.apk.
+          Installed apps update themselves (Windows) or offer the update (Android)."
+          files=(JezoDrive-Setup.exe JezoDrive.apk latest.json JezoDrive_*_x64-setup.exe JezoDrive_*_x64-setup.exe.sig "JezoDrive_${VERSION}.apk")
+          if gh release view "$TAG" --repo "$REPO" > /dev/null 2>&1; then
+            gh release upload "$TAG" "${files[@]}" --repo "$REPO" --clobber
+            gh release edit "$TAG" --repo "$REPO" --latest
+          else
+            gh release create "$TAG" "${files[@]}" --repo "$REPO" --title "JezoDrive app $VERSION" --notes "$notes" --latest
+          fi
+          echo "https://github.com/$REPO/releases/tag/$TAG"

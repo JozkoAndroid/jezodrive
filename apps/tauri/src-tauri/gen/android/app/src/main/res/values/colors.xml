@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- JezoDrive brand colours (customize/src/less2/include/studio.less) -->
+    <color name="jezo_bg">#FFFBFAF5</color>
+    <color name="jezo_ink">#FF1B1810</color>
+    <color name="jezo_yellow">#FFF9DF5C</color>
+</resources>

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-jezo-save-begin"
+description = "Enables the jezo_save_begin command without any pre-configured scope."
+commands.allow = ["jezo_save_begin"]
+
+[[permission]]
+identifier = "deny-jezo-save-begin"
+description = "Denies the jezo_save_begin command without any pre-configured scope."
+commands.deny = ["jezo_save_begin"]

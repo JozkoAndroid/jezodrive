@@ -1,0 +1,15 @@
+<resources>
+    <string name="app_name">JezoDrive</string>
+    <string name="main_activity_title">JezoDrive</string>
+    <string name="saved_to_downloads">Saved to Downloads</string>
+    <string name="save_failed">Could not save the file</string>
+    <string name="download_started">Download started</string>
+    <string name="storage_permission">Allow storage access, then try again</string>
+    <string name="file_too_large">This file is too large for JezoDrive (limit 200 MB)</string>
+    <string name="file_unsupported">JezoDrive cannot open this type of file</string>
+    <string name="file_read_failed">Could not open the file</string>
+    <string name="update_title">Update available</string>
+    <string name="update_message">JezoDrive %1$s is available. You have %2$s.</string>
+    <string name="update_download">Download</string>
+    <string name="update_later">Later</string>
+</resources>

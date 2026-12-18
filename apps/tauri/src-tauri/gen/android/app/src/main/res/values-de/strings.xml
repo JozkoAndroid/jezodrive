@@ -1,0 +1,13 @@
+<resources>
+    <string name="saved_to_downloads">In Downloads gespeichert</string>
+    <string name="save_failed">Datei konnte nicht gespeichert werden</string>
+    <string name="download_started">Download gestartet</string>
+    <string name="storage_permission">Speicherzugriff erlauben und erneut versuchen</string>
+    <string name="file_too_large">Diese Datei ist zu groß für JezoDrive (Grenze 200 MB)</string>
+    <string name="file_unsupported">JezoDrive kann diesen Dateityp nicht öffnen</string>
+    <string name="file_read_failed">Datei konnte nicht geöffnet werden</string>
+    <string name="update_title">Update verfügbar</string>
+    <string name="update_message">JezoDrive %1$s ist verfügbar. Installiert ist %2$s.</string>
+    <string name="update_download">Herunterladen</string>
+    <string name="update_later">Später</string>
+</resources>
