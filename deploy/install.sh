@@ -7,6 +7,7 @@
 #   sudo bash /opt/jezodrive/deploy/install.sh [options]
 #     --reconfigure-duckdns   ask for the DuckDNS token again
 #     --reconfigure-backup    ask for the MEGA login again
+#     --reconfigure-office    ask again whether to install the office editors
 #
 # Secrets (DuckDNS token, MEGA login) are typed here, on the server, and stay
 # on the server. Never paste them into a chat or commit them.
@@ -41,32 +42,51 @@ warn() { printf '%s!!  %s%s\n' "$yellow" "$*" "$reset" >&2; }
 die()  { printf '%sERROR: %s%s\n' "$red" "$*" "$reset" >&2; exit 1; }
 
 # Prompts always read the terminal, so this also works under curl | bash.
+# Before each prompt, keys pressed earlier are thrown away. Terminal escape
+# codes (a terminal can send some when its window gains focus, invisible on
+# screen) and carriage returns are removed from the answer.
+flush_tty() { while read -r -s -t 0.1 -n 1000 _ </dev/tty; do :; done; }
+clean_tty() { printf '%s' "$1" | sed -E $'s/\x1b\\[[0-9;?]*[@-~]//g; s/\x1b[@-_].//g; s/[\x01-\x1f\x7f]//g'; }
 ask() {        # ask VAR "Question" [default]
     local reply=""
+    flush_tty
     read -r -p "    $2 " reply </dev/tty || true
+    reply=$(clean_tty "$reply")
     printf -v "$1" '%s' "${reply:-${3:-}}"
 }
 ask_secret() { # ask_secret VAR "Question"   (input is not shown)
     local reply=""
+    flush_tty
     read -r -s -p "    $2 " reply </dev/tty || true
     printf '\n' >/dev/tty
+    reply=$(clean_tty "$reply")
     printf -v "$1" '%s' "$reply"
 }
-yes_no() {     # yes_no "Question" Y|N   -> success means yes
+yes_no() {     # yes_no "Question" Y|N   -> success means yes; asks until y, n or Enter
     local reply="" hint="[y/N]"
     [ "$2" = "Y" ] && hint="[Y/n]"
-    read -r -p "    $1 $hint " reply </dev/tty || true
-    reply=${reply:-$2}
-    [[ $reply == [yY]* ]]
+    while :; do
+        flush_tty
+        read -r -p "    $1 $hint " reply </dev/tty || true
+        reply=$(clean_tty "$reply" | LC_ALL=C tr -cd 'A-Za-z')
+        reply=${reply:-$2}
+        case "$reply" in
+            [yY]|[yY][eE][sS]) return 0 ;;
+            [nN]|[nN][oO]) return 1 ;;
+        esac
+        warn "Type y (yes) or n (no), then press Enter."
+    done
 }
 as_app() { sudo -u "$APP_USER" -H -- env -C "$APP" "$@"; }
 
 RECONF_DUCKDNS=0
 RECONF_BACKUP=0
+RECONF_OFFICE=0
 for arg in "$@"; do
     case "$arg" in
         --reconfigure-duckdns) RECONF_DUCKDNS=1 ;;
         --reconfigure-backup) RECONF_BACKUP=1 ;;
+        --reconfigure-office) RECONF_OFFICE=1 ;;
         -h|--help) sed -n '2,11p' "$0"; exit 0 ;;
         *) die "Unknown option: $arg (see --help)" ;;
     esac
@@ -122,6 +142,7 @@ EOF
 
 USE_FALLBACK_NAMES=$(get_env USE_FALLBACK_NAMES no)
 OFFICE=$(get_env OFFICE "")
+[ "$RECONF_OFFICE" = 1 ] && OFFICE=""
 MEM_MB=$(awk '/^MemTotal:/ {print int($2/1024)}' /proc/meminfo)
 # The micro server has 1 GB: no room for Chromium next to CryptPad.
 if [ "$MEM_MB" -lt 2000 ]; then JD_RENDER=$(get_env JD_RENDER off); else JD_RENDER=$(get_env JD_RENDER on); fi

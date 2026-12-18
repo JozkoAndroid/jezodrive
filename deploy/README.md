@@ -143,4 +143,5 @@ sudo journalctl -u cryptpad -n 100           # app log
 sudo journalctl -u jezodrive-backup -n 30    # last backups
 sudo systemctl status jezodrive-duckdns jezodrive-backup
 sudo bash /opt/jezodrive/deploy/install.sh --reconfigure-duckdns   # new DuckDNS token
+sudo bash /opt/jezodrive/deploy/install.sh --reconfigure-office    # ask again about the office editors
 ```

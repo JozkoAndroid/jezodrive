@@ -28,21 +28,24 @@ server {
     }
 }
 
-# Shared TLS settings (Mozilla "intermediate" profile, ECDHE only).
-ssl_certificate /etc/letsencrypt/live/jezodrive/fullchain.pem;
-ssl_certificate_key /etc/letsencrypt/live/jezodrive/privkey.pem;
-ssl_session_timeout 1d;
-ssl_session_cache shared:MozSSL:10m;
-ssl_session_tickets off;
-ssl_protocols TLSv1.2 TLSv1.3;
-ssl_ciphers ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384:ECDHE-ECDSA-CHACHA20-POLY1305:ECDHE-RSA-CHACHA20-POLY1305;
-ssl_prefer_server_ciphers off;
-
 # CryptPad: main and sandbox origins, both served by the Node.js server.
 server {
     listen 443 ssl http2;
     listen [::]:443 ssl http2;
     server_name ${MAIN_DOMAIN} ${SANDBOX_DOMAIN};
+
+    # TLS (Mozilla "intermediate" profile, ECDHE only). Inside each server
+    # block: Ubuntu's nginx.conf already sets ssl_protocols and
+    # ssl_prefer_server_ciphers at the http level, and repeating them there
+    # is a fatal "duplicate" error.
+    ssl_certificate /etc/letsencrypt/live/jezodrive/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/jezodrive/privkey.pem;
+    ssl_session_timeout 1d;
+    ssl_session_cache shared:MozSSL:10m;
+    ssl_session_tickets off;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_ciphers ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384:ECDHE-ECDSA-CHACHA20-POLY1305:ECDHE-RSA-CHACHA20-POLY1305;
+    ssl_prefer_server_ciphers off;
 
     include snippets/letsencrypt-webroot.conf;
 
@@ -108,6 +111,19 @@ server {
     listen 443 ssl http2;
     listen [::]:443 ssl http2;
     server_name ${EMBED_DOMAIN};
+
+    # TLS (Mozilla "intermediate" profile, ECDHE only). Inside each server
+    # block: Ubuntu's nginx.conf already sets ssl_protocols and
+    # ssl_prefer_server_ciphers at the http level, and repeating them there
+    # is a fatal "duplicate" error.
+    ssl_certificate /etc/letsencrypt/live/jezodrive/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/jezodrive/privkey.pem;
+    ssl_session_timeout 1d;
+    ssl_session_cache shared:MozSSL:10m;
+    ssl_session_tickets off;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_ciphers ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384:ECDHE-ECDSA-CHACHA20-POLY1305:ECDHE-RSA-CHACHA20-POLY1305;
+    ssl_prefer_server_ciphers off;
 
     include snippets/letsencrypt-webroot.conf;
 
