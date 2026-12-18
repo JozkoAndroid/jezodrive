@@ -4048,6 +4048,12 @@ Uncaught TypeError: Cannot read property 'calculatedType' of null
                                             }
                                             var blob = new Blob([bin], {type: 'text/plain'});
                                             saveToServer(blob, data.title);
+                                            // JezoDrive: opened from the drive (drive-ui.js openFile):
+                                            // the document keeps the file's name, the upload goes
+                                            if (data.jdOpen) {
+                                                title = Util.parseFilename(title).name || title;
+                                                common.getSframeChannel().query('Q_JD_TRASH_IMPORTED', { href: data.href }, function () {});
+                                            }
                                             Title.updateTitle(title);
                                             UI.removeLoadingScreen();
                                         });

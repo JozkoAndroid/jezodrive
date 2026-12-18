@@ -1305,6 +1305,25 @@ define([
             }, opt);
         };
 
+        // JezoDrive: an uploaded Office file opens in its editor, which turns it
+        // into a document in the current folder and moves the upload to the
+        // trash (sframe-common.js handleNewFile, onlyoffice/inner.js).
+        // Not .doc: the converter fails on Word 97-2003 files.
+        var OFFICE_APPS = {
+            doc: ['docx', 'odt'],
+            sheet: ['xlsx', 'ods', 'xls'],
+            presentation: ['pptx', 'odp', 'ppt']
+        };
+        var getOfficeApp = function (data) {
+            var priv = metadataMgr.getPrivateData();
+            if (!APP.loggedIn || !priv.supportsWasm) { return; }
+            var ext = String(data.filename || data.title || '').split('.').pop().toLowerCase();
+            return Object.keys(OFFICE_APPS).find(function (app) {
+                return OFFICE_APPS[app].includes(ext) && PadTypes.isAvailable(app) &&
+                    common.checkRestrictedApp(app) > 0;
+            });
+        };
+
         // `app`: true (force open with the app), false (force open in preview),
         //        falsy (open in preview if default is not using the app)
         var defaultInApp = ['application/pdf'];
@@ -1327,6 +1346,22 @@ define([
             var href = isRo ? data.roHref : (data.href || data.roHref);
             var parsed = Hash.parsePadUrl(href);
 
+            var officeApp = !isRo && data.href && app !== false && getOfficeApp(data);
+            if (parsed.hashData && parsed.hashData.type === 'file' && officeApp) {
+                return void common.openURL(Hash.getNewPadURL(Hash.hashToHref('', officeApp), {
+                    p: currentPath[0] === ROOT ? currentPath : [ROOT],
+                    t: APP.team,
+                    d: {
+                        title: data.filename || data.title,
+                        href: data.href,
+                        fileType: data.fileType,
+                        password: data.password,
+                        channel: data.channel,
+                        jdOpen: true
+                    }
+                }));
+            }
+
             if (parsed.hashData && parsed.hashData.type === 'file' && !app
                     && (defaultInApp.indexOf(data.fileType) === -1 || app === false)) {
                 return void previewMediaTag(data);
@@ -1334,19 +1369,8 @@ define([
 
             var obj = { t: APP.team };
 
-            var priv = metadataMgr.getPrivateData();
-            var useUnsafe = Util.find(priv, ['settings', 'security', 'unsafeLinks']);
-            if (useUnsafe === true || APP.newSharedFolder) {
-                return void common.openURL(Hash.getNewPadURL(href, obj));
-            }
-
-            // Get hidden hash
-            var secret = Hash.getSecrets(parsed.type, parsed.hash, data.password);
-            var opts = {};
-            if (isRo) { opts.view = true; }
-            var hash = Hash.getHiddenHashFromKeys(parsed.type, secret, opts);
-            var hiddenHref = Hash.hashToHref(hash, parsed.type);
-            common.openURL(Hash.getNewPadURL(hiddenHref, obj));
+            // JezoDrive: safe links are off, so the address bar keeps the full link
+            common.openURL(Hash.getNewPadURL(href, obj));
         };
         var openIn = function (type, path, team, fData) {
             var obj = {
@@ -1719,6 +1743,11 @@ define([
                 } else {
                     unselectElement($element);
                 }
+            }
+            // JezoDrive: on touch screens one tap opens, like other file apps
+            // (the "..." menu still selects and offers every action)
+            if (e && e.type === 'click' && APP.mobile() && !e.ctrlKey && !e.shiftKey) {
+                $element.dblclick();
             }
         };
 

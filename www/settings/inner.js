@@ -93,7 +93,7 @@ define([
             'cp-settings-logout-everywhere',
             'cp-settings-mfa',
             'cp-settings-change-password',
-            'cp-settings-safe-links',
+            // JezoDrive: safe links are always off, so no setting
             'cp-settings-userfeedback',
             'cp-settings-cache',
             'cp-settings-remove-owned'

@@ -777,7 +777,6 @@ define([
             var defaultTitle = Utils.UserObject.getDefaultName(parsed);
             var edPublic, curvePublic, notifications, isTemplate;
             var edPrivate;
-            var settings = {};
             var isSafe = ['debug', 'profile', 'drive', 'teams', 'calendar', 'file'].indexOf(currentPad.app) !== -1;
             var isOO = ['sheet', 'doc', 'presentation'].indexOf(parsed.type) !== -1;
             var ooDownloadData = {};
@@ -801,7 +800,6 @@ define([
                         edPublic = metaObj.priv.edPublic; // needed to create an owned pad
                         curvePublic = metaObj.user.curvePublic;
                         notifications = metaObj.user.notifications;
-                        settings = metaObj.priv.settings;
 
                         edPrivate = metaObj.priv.edPrivate;
                         delete metaObj.priv.edPrivate; // don't send to inner
@@ -1673,18 +1671,8 @@ define([
             };
 
             var setPadTitle = function (data, cb) {
-                Cryptpad.setPadTitle(data, function (err, obj) {
-                    if (!err && !(obj && obj.notStored)) {
-                        // No error and the pad was correctly stored
-                        // hide the hash
-                        var opts = parsed.getOptions();
-                        var hash = Utils.Hash.getHiddenHashFromKeys(parsed.type, secret, opts);
-                        var useUnsafe = Utils.Util.find(settings, ['security', 'unsafeLinks']);
-                        if (useUnsafe !== true && window.history && window.history.replaceState) {
-                            if (!/^#/.test(hash)) { hash = '#' + hash; }
-                            window.history.replaceState({}, window.document.title, hash);
-                        }
-                    }
+                Cryptpad.setPadTitle(data, function (err) {
+                    // JezoDrive: safe links are off, so the full link stays in the address bar
                     cb({error: err});
                 });
             };
@@ -1793,6 +1781,13 @@ define([
                     return;
                 }
                 Cryptpad.moveToTrash(cb);
+            });
+
+            // JezoDrive: an uploaded office file opened in its editor goes to the trash once imported
+            sframeChan.on('Q_JD_TRASH_IMPORTED', function (data, cb) {
+                var d = Cryptpad.fromFileData;
+                if (!d || !d.jdOpen || !data || data.href !== d.href) { return void cb({ error: 'EINVAL' }); }
+                Cryptpad.moveToTrash(cb, d.href);
             });
 
             sframeChan.on('Q_SAVE_AS_TEMPLATE', function (data, cb) {

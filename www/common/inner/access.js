@@ -1007,17 +1007,8 @@ define([
                                 return void UI.alert(alertMsg, undefined, {force: true});
                             }
 
-                            // Pad password changed: update the href
-                            // Use hidden hash if needed (we're an owner of this pad so we know it is stored)
-                            var useUnsafe = Util.find(priv, ['settings', 'security', 'unsafeLinks']);
-                            if (isNotStored) { useUnsafe = true; }
+                            // Pad password changed: update the href (JezoDrive: safe links are off)
                             var _href = (priv.readOnly && res.roHref) ? res.roHref : res.href;
-                            if (useUnsafe !== true) {
-                                var newParsed = Hash.parsePadUrl(_href);
-                                var newSecret = Hash.getSecrets(newParsed.type, newParsed.hash, newPass);
-                                var newHash = Hash.getHiddenHashFromKeys(parsed.type, newSecret, {});
-                                _href = Hash.hashToHref(newHash, parsed.type);
-                            }
 
                             // Trigger a page reload if the href didn't change
                             if (_href === href) { _href = undefined; }

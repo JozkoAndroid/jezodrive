@@ -494,6 +494,11 @@ define([
             if (!funcs.isLoggedIn()) {
                 return void funcs.createPad(c, waitFor());
             }
+            // JezoDrive: an Office file opened from the drive becomes a document
+            // right away, with the usual creation settings (drive-ui.js openFile)
+            if (priv.fromFileData && priv.fromFileData.jdOpen) {
+                return void funcs.createPad(c, waitFor());
+            }
             // If we display the pad creation screen, it will handle deleted pads directly
             funcs.getPadCreationScreen(c, config, waitFor());
             return;
