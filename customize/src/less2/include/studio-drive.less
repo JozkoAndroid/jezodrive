@@ -1,0 +1,235 @@
+/*
+ * SPDX-FileCopyrightText: 2026 JezoDrive contributors
+ *
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+
+// Studio drive (DESIGN.md, "Screens"): deck shelf on Recent, list rows.
+@import (reference) "./colortheme-all.less";
+
+.studio_drive () {
+    .studio_drive_tree();
+    .studio_drive_list();
+    .jd-shelf { padding: 4px 0 0; }
+    .jd-shelf-title, .jd-list-title {
+        font-family: @jd_font_head;
+        letter-spacing: -0.02em;
+        color: @jd_text;
+        margin: 0;
+    }
+    .jd-shelf-title {
+        font-size: 34px;
+        font-weight: 700;
+        line-height: 1.1;
+        margin: 12px 0 16px;
+    }
+    .jd-list-title {
+        font-size: 20px;
+        font-weight: 650;
+        margin: 32px 0 8px;
+    }
+    .jd-shelf-row {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+        gap: 24px;
+        max-width: 1180px;
+    }
+    button.jd-deck {
+        appearance: none;
+        background: none;
+        border: 0;
+        padding: 0;
+        margin: 0;
+        font: inherit;
+        color: @jd_text;
+        text-align: left;
+        text-transform: none;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        cursor: pointer;
+        min-width: 0;
+        &:focus-visible {
+            outline: none;
+            .jd-deck-cover { outline: 2px solid @jd_focus; outline-offset: 2px; }
+        }
+        @media (hover: hover) and (pointer: fine) {
+            &:hover .jd-deck-cover { transform: translateY(-2px); }
+        }
+    }
+    .jd-deck-cover {
+        position: relative;
+        aspect-ratio: 16 / 9;
+        width: 100%;
+        margin-bottom: 8px;
+        border-radius: 10px;
+        overflow: hidden;
+        background: @jd_sunk;
+        box-shadow: @jd_shadow;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transition: transform .2s cubic-bezier(.23, 1, .32, 1);
+        img {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+    }
+    .jd-deck-cover-title {
+        font-family: @jd_font_head;
+        font-size: 18px;
+        font-weight: 650;
+        letter-spacing: -0.01em;
+        text-align: center;
+        padding: 0 16px;
+        overflow: hidden;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+    }
+    .jd-deck-cover-img .jd-deck-cover-title { visibility: hidden; }
+    .jd-deck-name {
+        font-weight: 600;
+        font-size: 15px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    .jd-deck-meta { color: @jd_muted; font-size: 13px; }
+    button.jd-deck-new .jd-deck-cover {
+        background: transparent;
+        box-shadow: none;
+        border: 1.5px dashed fade(@jd_muted, 55%);
+        gap: 8px;
+        color: @jd_muted;
+        font-weight: 600;
+        svg { width: 18px; height: 18px; }
+    }
+}
+
+// Left folder column: plain pills instead of grey cards. The active item is
+// hi with on-hi text and bold (rule 3: yellow is never the only cue).
+.studio_drive_tree () {
+    html & #cp-app-drive-tree {
+        padding-top: 16px;
+        .cp-app-drive-tree-categories-container { padding: 0 12px; }
+        .cp-limit-container {
+            padding: 12px 24px 16px;
+            font-size: 13px;
+            color: @jd_muted;
+            b { color: @jd_text; font-weight: 600; }
+        }
+        .cp-app-drive-tree-docs, .cp-app-drive-tree-category {
+            background: transparent;
+            box-shadow: none;
+            padding: 0;
+            margin-top: 4px;
+        }
+        .cp-app-drive-tree-docs li > span.cp-app-drive-element-row,
+        .cp-app-drive-tree-category li .cp-app-drive-element-row {
+            background: transparent;
+            border-radius: 999px;
+            height: 36px;
+            margin: 2px 0;
+            color: @jd_text;
+            @media (hover: hover) and (pointer: fine) {
+                &:hover { background: @jd_hover; }
+            }
+            &.cp-leftside-active {
+                background: @jd_hi;
+                color: @jd_on-hi;
+                font-weight: 600;
+            }
+            &:focus-visible { outline: 2px solid @jd_focus; outline-offset: 2px; }
+        }
+    }
+}
+
+// File list (DESIGN.md "File row"): 48px rows, icon tile, muted columns.
+// One column with CryptPad's sortable headers, not the mockup's 340px
+// columns: the header is what sorts the list.
+.studio_drive_list () {
+    html & #cp-app-drive-content {
+        padding-left: 24px;
+        padding-right: 8px;
+        @media (max-width: 600px) { padding-left: 8px; }
+    }
+    html & #cp-app-drive-content div.cp-app-drive-content-list {
+        padding-left: 0;
+        li {
+            &.cp-app-drive-element-row:not(.cp-app-drive-element-header) {
+                height: 48px;
+                line-height: 48px;
+                padding: 0 8px;
+                gap: 12px;
+                border-radius: 8px;
+                box-shadow: inset 0 -1px 0 @jd_rule;
+                & > svg:first-child, & > .cp-icon, .cp-app-drive-element-name-icon > svg {
+                    flex: none;
+                    box-sizing: border-box;
+                    width: 30px;
+                    height: 30px;
+                    min-width: 30px;
+                    padding: 7px;
+                    margin: 0;
+                    border-radius: 8px;
+                    background: @jd_sunk;
+                    color: @jd_text;
+                    line-height: 16px;
+                    font-size: 16px;
+                }
+                .cp-app-drive-element-name { font-weight: 500; padding: 0; }
+                .cp-app-drive-element-name-icon {
+                    display: inline-flex;
+                    align-items: center;
+                    gap: 12px;
+                    & > svg { margin: 0; }
+                }
+                &.cp-app-drive-element-selected {
+                    box-shadow: none;
+                    font-weight: 600;
+                    & > svg:first-child, & > .cp-icon, .cp-app-drive-element-name-icon > svg { background: fade(@jd_on-hi, 8%); color: @jd_on-hi; }
+                }
+            }
+            &.cp-app-drive-element-row.cp-app-drive-new-ghost {
+                box-shadow: none;
+                color: @jd_muted;
+                & > svg:first-child { background: transparent; border: 1.5px dashed fade(@jd_muted, 55%); }
+            }
+            & > span.cp-app-drive-element-list {
+                color: @jd_muted;
+                font-size: 13px;
+                font-variant-numeric: tabular-nums;
+                width: 150px;
+                white-space: nowrap;
+                overflow: hidden;
+                text-overflow: ellipsis;
+            }
+            &.cp-app-drive-element-header {
+                gap: 12px;
+                padding: 0 8px;
+                box-shadow: inset 0 -1px 0 @jd_border;
+                & > span {
+                    padding: 8px 0;
+                    font-size: 13px;
+                    font-weight: 600;
+                    color: @jd_muted;
+                }
+                & > span.cp-app-drive-content-icon { width: 30px; min-width: 30px; }
+            }
+            &.cp-app-drive-element-separator {
+                height: 40px;
+                line-height: 40px;
+                span {
+                    line-height: 40px;
+                    font-size: 13px;
+                    font-weight: 600;
+                    color: @jd_muted;
+                }
+            }
+        }
+    }
+}

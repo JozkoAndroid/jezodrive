@@ -62,18 +62,20 @@ Line height 1.5 for UI text, 1.1 for big headings. Numbers that line up (times, 
 - **Tabs** (Recent, My files, Claude, Trash): pills, muted text; the active one is hi with on-hi text, weight 600.
 - **Search**: pill input with a search icon, raise fill.
 - **Deck cover**: the deck's thumbnail at 16:9 with title (600, 15) and "5 slides · Just now" (muted, 13). Hover lifts it 2px. CryptPad stores thumbnails per browser, so a deck opened elsewhere has none: fall back to a cover drawn from the deck's theme and title. A dashed "New slides" card ends the row.
-- **File row**: icon tile (30px, sunk), name (500), "PDF · Yesterday 21:27" right-aligned and muted. Desktop puts rows in columns of at least 340px.
+- **File row**: 48px, icon tile (30px, sunk), name (500), then muted columns (type, "Yesterday 21:27") under CryptPad's sortable header. One column, not the mockup's 340px columns, because the header is what sorts the list. List is the default view; the grid stays one click away.
 - **Filmstrip**: all slides as thumbnails under the preview, number and title under each. The selected one has the yellow ring. On the phone the thumbnails are small, so each one gets a 44px tall hit area.
 - **Theme chip** in the editor bar: swatch of the slide theme plus its name; opens the existing Design dialog.
 - **Phone tab bar**: floating, 64px, 12px from the edges, raise fill with the shadow; the active tab is hi.
 - **States**: every control has hover (fine pointers only), pressed, focus (2px ring in the focus color, 2px offset), disabled (45% opacity, no pointer) and, where it waits, a loading state that keeps its width.
 
 ## Screens
-- **Drive, desktop**: top bar (wordmark, tabs, search, theme switch, split button). Then "Pick up where you left off" with the latest decks, then "Files and uploads" with everything else. Below 860px the search wraps to its own line.
+- **Drive, desktop**: top bar with the wordmark; the bar under it holds the split button. The left column keeps CryptPad's folders (Search, Recent, Drive with nested folders, Templates, Trash) as pills, because top tabs cannot show nested folders. Recent shows "Pick up where you left off" with the latest 3 decks and a "New slides" card, then "Recent files".
 - **Slide editor, desktop**: bar with back, title, "Saved", theme chip, Share, Present (primary). Markdown left (about 40%), preview right (about 60%) on the sunk background with the filmstrip under it. The current slide's source lines are highlighted.
-- **Drive, phone**: wordmark and New, search, "Your slides" as a sideways row of covers, "Files and uploads" list, tab bar.
+- **Drive, phone**: wordmark and New, search, "Your slides" as a sideways row of covers, "Recent files" list, tab bar.
 - **Slide editor, phone**: opens on the preview: big slide, "Themes and layouts · 3 of 5", filmstrip, a note with the slide's layout and the deck's theme. Bottom: Edit (secondary) and Present (primary). Edit switches to the Markdown editor; the preview is one tap back.
 - Other CryptPad apps (rich text, sheets, OnlyOffice) keep their own editors. They only get the colors, fonts and the top bar.
+
+Product name: "CryptDrive" reads "JezoDrive" in every language (`customize/messages.js`). Dates read "Today 15:54", "Yesterday 21:27", "17 Dec".
 
 ## Light and dark
 Follows the system setting by default (CryptPad already does this in `www/common/boot2.js`). The moon button in the top bar switches it by hand and the choice is remembered (CryptPad's existing theme setting).
@@ -88,8 +90,7 @@ English, German (du, like CryptPad's German) and Slovak (vy, like CryptPad's Slo
 |---|---|---|
 | Pick up where you left off | Mach weiter, wo du aufgehört hast | Pokračujte tam, kde ste prestali |
 | Your slides | Deine Folien | Vaše prezentácie |
-| Files and uploads | Dateien und Uploads | Dokumenty a nahrané súbory |
-| All files | Alle Dateien | Všetky súbory |
+| Recent files | Zuletzt verwendet | Nedávne súbory |
 | New slides | Neue Präsentation | Nová prezentácia |
 | More document types | Weitere Dokumenttypen | Ďalšie typy dokumentov |
 | Back to the drive | Zurück zum Drive | Späť na Drive |

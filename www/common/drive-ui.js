@@ -259,13 +259,14 @@ define([
         return LS;
     };
 
+    // JezoDrive Studio: list is the default view (DESIGN.md, "Screens").
     var getViewModeClass = function (forceList) {
-        var mode = APP.store[LS_VIEWMODE];
+        var mode = APP.store[LS_VIEWMODE] || 'list';
         if (mode === 'list' || forceList) { return 'cp-app-drive-content-list'; }
         return 'cp-app-drive-content-grid';
     };
     var getViewMode = function () {
-        return APP.store[LS_VIEWMODE] || 'grid';
+        return APP.store[LS_VIEWMODE] || 'list';
     };
     var setViewMode = function (mode) {
         if (typeof(mode) !== "string") {
@@ -1198,10 +1199,17 @@ define([
                 var date = new Date(sDate);
                 var today = new Date();
                 var diff = compareDays(date, today);
-                if (diff === 0) {
-                    ret = date.toLocaleTimeString();
+                // JezoDrive Studio: "Today 15:54", "Yesterday 21:27",
+                // "17 Dec", "17 Dec 2025" in the user's language.
+                var lang = Messages._languageUsed || undefined;
+                if (diff <= 1 && date <= today && typeof(Intl.RelativeTimeFormat) === 'function') {
+                    var day = new Intl.RelativeTimeFormat(lang, { numeric: 'auto' }).format(-diff, 'day');
+                    ret = day.charAt(0).toUpperCase() + day.slice(1) + ' ' +
+                        date.toLocaleTimeString(lang, { hour: 'numeric', minute: '2-digit' });
                 } else {
-                    ret = date.toLocaleDateString();
+                    var opts = { day: 'numeric', month: 'short' };
+                    if (date.getFullYear() !== today.getFullYear()) { opts.year = 'numeric'; }
+                    ret = date.toLocaleDateString(lang, opts);
                 }
             } catch (e) {
                 console.error("Unable to format that string to a date with .toLocaleString", sDate, e);
@@ -3315,6 +3323,12 @@ define([
                 feedback: 'DRIVE_NEWPAD_LOCALFOLDER',
                 common: common
             };
+            // JezoDrive Studio (DESIGN.md, "Split button"): "New slides" is the
+            // main action; the chevron opens every other type, folders and uploads.
+            var canSlides = common.checkRestrictedApp('slide') > 0;
+            if (canSlides) {
+                dropdownConfig.buttonContent = [ Icons.get('chevron-down') ];
+            }
             var $block = UIElements.createDropdown(dropdownConfig);
 
             // Custom style:
@@ -3323,7 +3337,23 @@ define([
             menuButton.addClass('cp-app-drive-toolbar-new');
             addNewPadHandlers($block, isInRoot);
 
-            $container.append($block);
+            if (!canSlides) {
+                $container.append($block);
+                return;
+            }
+            menuButton.attr({
+                'aria-label': Messages.jd_drive_moreTypes,
+                'title': Messages.jd_drive_moreTypes
+            });
+            var newSlides = h('button.btn.btn-primary.jd-new-slides', [
+                Icons.get('add'),
+                h('span.cp-button-name', Messages.jd_drive_newSlides)
+            ]);
+            $(newSlides).on('click', function () {
+                var path = manager.isPathIn(currentPath, [TRASH]) ? '' : currentPath;
+                openIn('slide', path, APP.team);
+            });
+            $container.append(h('div.jd-split', [ newSlides, $block[0] ]));
         };
         var createFilterButton = function (isTemplate, $container) {
             if (!APP.loggedIn) { return; }
@@ -4167,6 +4197,53 @@ define([
             });
         };
 
+        // JezoDrive Studio (DESIGN.md): the latest decks as covers above the
+        // Recent list. A deck without a thumbnail in this browser shows its
+        // title on a plain cover.
+        var JD_SHELF_SIZE = 3;
+        var jdDeckShelf = function ($list, toShow, allPaths, typeFilter) {
+            if (typeFilter && typeFilter !== 'slide') { return []; }
+            var decks = toShow.filter(function (obj) {
+                var data = manager.getFileData(obj.id);
+                var href = data && (data.href || data.roHref);
+                if (!href || Hash.parsePadUrl(href).type !== 'slide') { return false; }
+                return !(allPaths[obj.id] || []).every(function (path) {
+                    return manager.isPathIn(path, [TRASH]);
+                });
+            }).slice(0, JD_SHELF_SIZE);
+            var canCreate = APP.editable && APP.loggedIn && common.checkRestrictedApp('slide') > 0;
+            if (!decks.length && !canCreate) { return []; }
+            var cards = decks.map(function (obj) {
+                var data = manager.getFileData(obj.id);
+                var title = manager.getTitle(obj.id);
+                var cover = h('span.jd-deck-cover', h('span.jd-deck-cover-title', title));
+                var card = h('button.jd-deck', { type: 'button' }, [
+                    cover,
+                    h('span.jd-deck-name', title),
+                    h('span.jd-deck-meta', getDate(data.atime))
+                ]);
+                $(card).on('click', function () { openFile(obj.id); });
+                common.displayThumbnail(data.href || data.roHref, data.channel, data.password, $(cover), function ($thumb) {
+                    $thumb.addClass('jd-deck-thumb').attr({ alt: '', draggable: false });
+                    $(cover).addClass('jd-deck-cover-img');
+                });
+                return card;
+            });
+            if (canCreate) {
+                var newCard = h('button.jd-deck.jd-deck-new', { type: 'button' }, [
+                    h('span.jd-deck-cover', [ Icons.get('add'), h('span', Messages.jd_drive_newSlides) ])
+                ]);
+                $(newCard).on('click', function () { openIn('slide', '', APP.team); });
+                cards.push(newCard);
+            }
+            $list.before(h('section.jd-shelf', { 'aria-labelledby': 'jd-shelf-title' }, [
+                h('h2.jd-shelf-title#jd-shelf-title', Messages.jd_drive_continue),
+                h('div.jd-shelf-row', cards)
+            ]));
+            $list.before(h('h2.jd-list-title', Messages.jd_drive_recentFiles));
+            return decks.map(function (obj) { return obj.id; });
+        };
+
         var displayRecent = function ($list, typeFilter) {
             var filesList = manager.getRecentPads();
             var limit = 20;
@@ -4213,9 +4290,11 @@ define([
 
             let ids = toShow.map(obj => { return obj.id; });
             var allPaths = manager.findFiles(ids);
+            var shelved = jdDeckShelf($list, toShow, allPaths, typeFilter);
             toShow.forEach(obj => {
                 let file = obj.file;
                 let id = obj.id;
+                if (shelved.indexOf(id) !== -1) { return; }
                 if (!header7 && file.atime < last1) {
                     $list.append(h('li.cp-app-drive-element-separator', h('span', Messages.drive_active7Days)));
                     header7 = true;

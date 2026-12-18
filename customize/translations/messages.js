@@ -23,5 +23,11 @@ define(['/common/translations/messages.js'], function (Messages) {
     Messages.jd_layout_image_left = "Image left";
     Messages.jd_layout_image_right = "Image right";
 
+    // Studio drive (DESIGN.md, "Words")
+    Messages.jd_drive_continue = "Pick up where you left off";
+    Messages.jd_drive_recentFiles = "Recent files";
+    Messages.jd_drive_newSlides = "New slides";
+    Messages.jd_drive_moreTypes = "More document types";
+
     return Messages;
 });
