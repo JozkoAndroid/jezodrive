@@ -44,9 +44,28 @@ jobs:
         if: steps.secrets.outputs.ready == 'true'
         run: |
           install -d -m 700 ~/.ssh
-          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
-          chmod 600 ~/.ssh/deploy_key
-          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          umask 077
+          # Rebuild the key from the pasted secret: copying it out of a
+          # terminal can add spaces, carriage returns or line breaks, which
+          # ssh rejects ("error in libcrypto"). Only lengths are logged.
+          python3 - > ~/.ssh/deploy_key <<'PY'
+          import os, re, sys
+          t = os.environ["DEPLOY_SSH_KEY"].replace("\r", "")
+          m = re.search(r"-----\s*BEGIN ([A-Z ]+?)\s*-----(.*?)-----\s*END \1\s*-----", t, re.S)
+          if not m:
+              sys.exit("DEPLOY_SSH_KEY: the -----BEGIN ... and -----END ... lines are missing. Copy everything from BEGIN to END, both lines included.")
+          body = re.sub(r"\s+", "", m.group(2))
+          print("key: %d base64 characters" % len(body), file=sys.stderr)
+          print("-----BEGIN %s-----" % m.group(1))
+          for i in range(0, len(body), 70):
+              print(body[i:i + 70])
+          print("-----END %s-----" % m.group(1))
+          PY
+          if ! ssh-keygen -y -f ~/.ssh/deploy_key > /dev/null; then
+            echo "::error::DEPLOY_SSH_KEY is not a complete private key. On the server run: sudo cat /etc/jezodrive/deploy_key and paste all of it again."
+            exit 1
+          fi
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" | tr -d '\r' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//' | grep -v '^$' > ~/.ssh/known_hosts
           # The server ignores the command sent here and runs the deploy.
           ssh -T -i ~/.ssh/deploy_key \
             -o IdentitiesOnly=yes \
