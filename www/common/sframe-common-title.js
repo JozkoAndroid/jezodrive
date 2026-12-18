@@ -30,7 +30,9 @@ define([
             if ($title && exp.defaultTitle) {
                 var md = metadataMgr.getMetadata();
                 $title.find('input').prop('placeholder', md.defaultTitle);
-                $title.find('span.cp-toolbar-title-value').text(md.title || md.defaultTitle);
+                // JezoDrive: the full name as a tooltip, long titles are cut with "..."
+                $title.find('span.cp-toolbar-title-value').text(md.title || md.defaultTitle)
+                    .attr('title', md.title || md.defaultTitle);
                 $title.find('input').val(md.title || md.defaultTitle);
             }
         };
@@ -74,7 +76,8 @@ define([
         });
         metadataMgr.onTitleChange(function (title, defaultTitle) {
             if ($title) {
-                $title.find('span.cp-toolbar-title-value').text(title || defaultTitle);
+                $title.find('span.cp-toolbar-title-value').text(title || defaultTitle)
+                    .attr('title', title || defaultTitle); // JezoDrive: full name as tooltip
                 $title.find('input').val(title || defaultTitle);
             }
             exp.title = title;

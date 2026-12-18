@@ -66,5 +66,8 @@ define(['/common/translations/messages.de.js'], function (Messages) {
 
     Messages.jd_storageUsed = "{0} belegt";
 
+    // Loading screen footer, same words as the placeholder in pre-loading.js
+    Messages.loading_encrypted = "Ende-zu-Ende-verschlüsselt";
+
     return Messages;
 });

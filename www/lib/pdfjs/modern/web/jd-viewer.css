@@ -1,0 +1,10 @@
+/* JezoDrive: style fixes for the pdf.js viewer, loaded by jd-viewer.js after
+   viewer.css (scripts/build-pdfjs.sh keeps this file). */
+
+/* Phones: the toolbar was 6 px wider than a 390 px screen and cut the last
+   button; no start margin and narrower separators make it fit. */
+@media (max-width: 440px) {
+  #toolbarContainer #toolbarViewer #toolbarViewerLeft { margin-inline-start: 0; }
+  #toolbarContainer #toolbarViewer .verticalToolbarSeparator,
+  #toolbarContainer #toolbarViewer #editorModeSeparator { margin-inline: 1px; }
+}

@@ -245,8 +245,11 @@ MessengerUI, Messages, Pages, PadTypes, Icons) {
         var $viewIcon = numberOfViewUsers === '' ? $() : Icons.get('preview');
         var $viewCount = numberOfViewUsers === '' ? $() : $('<span>').text(' ' + numberOfViewUsers);
 
+        // JezoDrive: the viewer count can be hidden on phones (studio.less)
+        $separator.add($viewIcon).add($viewCount).addClass('cp-toolbar-userlist-view');
         var $spansmall = $('<span>').append($editIcon, $editCount, $separator, $viewIcon, $viewCount);
         $userButtons.find('.cp-toolbar-userlist-button').empty().append($spansmall);
+        if (toolbar.checkSize) { toolbar.checkSize(); } // JezoDrive: the button just changed width
 
         if (!online || toolbar.isDeleted) { return; }
 
@@ -869,10 +872,10 @@ MessengerUI, Messages, Pages, PadTypes, Icons) {
         // Buttons
         var $b = $('<h1>', {
             'class': 'cp-toolbar-title-value cp-toolbar-title-value-page'
-        }).appendTo($hoverable).text(config.pageTitle);
+        }).appendTo($hoverable).text(config.pageTitle).attr('title', config.pageTitle); // JezoDrive: tooltip
 
         toolbar.updatePageTitle = function (title) {
-            $b.text(title);
+            $b.text(title).attr('title', title);
         };
     };
 
@@ -1475,8 +1478,13 @@ MessengerUI, Messages, Pages, PadTypes, Icons) {
             ], {});
         };
 
-        var checkSize = function () {
+        var checkSize = toolbar.checkSize = function () {
             toolbar.$bottom.removeClass('cp-toolbar-small');
+            // JezoDrive: measure the real row (its padding and gaps count too)
+            var row = toolbar.$bottom[0];
+            if (row && row.offsetParent && row.scrollWidth > row.clientWidth + 1) {
+                return void toolbar.$bottom.addClass('cp-toolbar-small');
+            }
             var w = $(window).width();
             var size = toolbar.$bottomL.width() + toolbar.$bottomM.width() +
                        toolbar.$bottomR.width();

@@ -11,12 +11,26 @@
 // Pages whose HTML scripts/build.js does not rewrite still say CryptPad.
 if (/CryptPad/.test(document.title)) { document.title = 'JezoDrive'; }
 
+// The placeholder speaks the page's language: the saved choice or the
+// browser's on the main page; inside the app frame the main page passes it in
+// the frame's hash. Same words as Messages.loading / loading_encrypted.
+var jdLang = (function () {
+    var l;
+    try { l = JSON.parse(decodeURIComponent(window.location.hash.substring(1))).lang; } catch (e) {}
+    try { l = l || localStorage.CRYPTPAD_LANG; } catch (e) {}
+    return String(l || navigator.language || 'en').slice(0, 2).toLowerCase();
+})();
+var jdWords = {
+    de: ['Laden...', 'Ende-zu-Ende-verschlüsselt'],
+    sk: ['Načítavanie...', 'End-to-end šifrované']
+}[jdLang] || ['Loading...', 'End-to-end encrypted'];
+
 var elem = document.createElement('div');
 elem.setAttribute('id', 'placeholder');
 elem.innerHTML = `
 <div></div>
 <div class="placeholder-message-container">
-    <p>Loading...</p>
+    <p>${jdWords[0]}</p>
 </div>
 <div id="placeholder-loading-footer">
     <div class="placeholder-logo-container">
@@ -28,7 +42,7 @@ elem.innerHTML = `
     </div>
     <div id="placeholder-loading-status">
         <i data-lucide="lock" aria-hidden="true"></i>
-        <span>End-to-end encrypted</span>
+        <span>${jdWords[1]}</span>
     </div>
 </div>
 `;

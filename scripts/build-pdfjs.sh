@@ -35,8 +35,8 @@ fs.writeFileSync(f, JSON.stringify(out));
 sed -i 's#<script src="viewer.mjs" type="module"></script>#<script src="jd-viewer.js"></script>\n  &#' "$B/web/viewer.html"
 grep -q 'jd-viewer.js' "$B/web/viewer.html"
 
-cp "$OUT/web/jd-viewer.js" "$WORK/jd-viewer.js"
+cp "$OUT/web/jd-viewer.js" "$OUT/web/jd-viewer.css" "$WORK/"
 rm -rf "$OUT"
 cp -r "$B" "$OUT"
-cp "$WORK/jd-viewer.js" "$OUT/web/jd-viewer.js"
+cp "$WORK/jd-viewer.js" "$WORK/jd-viewer.css" "$OUT/web/"
 echo "pdf.js $VERSION is in $OUT"

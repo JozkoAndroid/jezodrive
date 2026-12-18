@@ -67,5 +67,8 @@ define(['/common/translations/messages.sk.js'], function (Messages) {
 
     Messages.jd_storageUsed = "Využité: {0}";
 
+    // Loading screen footer, same words as the placeholder in pre-loading.js
+    Messages.loading_encrypted = "End-to-end šifrované";
+
     return Messages;
 });

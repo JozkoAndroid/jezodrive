@@ -11,6 +11,13 @@
         opts.set('enableNewAltTextWhenAddingImage', false);
     };
     document.addEventListener('webviewerloaded', onLoaded);
+
+    // Our style fixes (jd-viewer.css), after viewer.css. A <link>, because the
+    // viewer's CSP blocks inline styles.
+    var css = document.createElement('link');
+    css.rel = 'stylesheet';
+    css.href = 'jd-viewer.css';
+    (document.head || document.documentElement).appendChild(css);
     try { window.parent.document.addEventListener('webviewerloaded', onLoaded); } catch (e) {}
 
     // Unsaved edits: annotations, form fields or page changes.

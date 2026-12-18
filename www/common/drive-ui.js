@@ -2436,7 +2436,7 @@ define([
 
             // The element with the class '.name' is underlined when the 'li' is hovered
             var $name = $(h('span.cp-app-drive-element-name', [
-                h('span.cp-app-drive-element-name-text', name)
+                h('span.cp-app-drive-element-name-text', { title: name }, name) // JezoDrive: full name on hover
             ]));
             $element.append($name);
             $element.append($state);
@@ -2528,7 +2528,7 @@ define([
             var sf = manager.hasSubfolder(element);
             var hasFiles = manager.hasFile(element);
             var $name = $(h('span.cp-app-drive-element-name', [
-                h('span.cp-app-drive-element-name-text', key)
+                h('span.cp-app-drive-element-name-text', { title: key }, key) // JezoDrive: full name on hover
             ]));
             var $subfolders = $('<span>', {
                 'class': 'cp-app-drive-element-folders cp-app-drive-element-list'

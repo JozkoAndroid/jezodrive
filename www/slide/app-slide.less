@@ -119,13 +119,14 @@
             &:has(.cp-app-slide-shown) .cp-app-slide-fit-warning {
                 display: none !important;
             }
+            // its own line above the preview: as a floating bubble it covered
+            // the slide's title, worst on phones
             .cp-app-slide-fit-warning {
-                position: absolute;
-                top: 8px;
-                left: 50%;
-                transform: translateX(-50%);
-                z-index: 9002; // above #cp-app-slide-modal (9001)
-                max-width: 90%;
+                order: -1;
+                flex: none;
+                align-self: center;
+                max-width: 100%;
+                box-sizing: border-box;
                 padding: 6px 14px;
                 border-radius: 12px;
                 background: @jd_raise;
@@ -928,6 +929,11 @@
         color: @jd_on-ink;
         font-weight: 600;
         &:hover { background: @jd_ink; border-color: @jd_ink; color: @jd_on-ink; opacity: .88; }
+    }
+    // Narrow toolbar (phones): the swatch only
+    .cp-toolbar-container .cp-toolbar .cp-toolbar-bottom.cp-toolbar-small button.jd-theme-chip {
+        padding: 0 6px;
+        .jd-chip-name { display: none; }
     }
     // Theme chip: swatch and name of the deck's theme
     .cp-toolbar-container .cp-toolbar .cp-toolbar-bottom button.jd-theme-chip {

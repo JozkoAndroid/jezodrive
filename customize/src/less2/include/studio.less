@@ -200,6 +200,9 @@
                     }
                 }
             }
+            // Pages with a page name (Settings, Teams): the name gets the room,
+            // not half of it (an even split with the filler cut "Einstellungen")
+            .cp-toolbar-title ~ .cp-toolbar-top-filler { flex: 0 1 0; }
             .cp-toolbar-title {
                 flex-flow: row;
                 align-items: center;
@@ -286,11 +289,16 @@
                 }
             }
             .cp-dropdown-container button { border-radius: 999px; }
-            // Phones: tighter buttons, so rows like the calendar's fit in 360 px
+            // No row at all when it has nothing in it (Settings, Teams): it
+            // left an empty strip under the top bar
+            &:not(:has(> :not(:empty))) { display: none; }
+            // Phones: tighter buttons, so rows like the calendar's fit in 360 px;
+            // no viewer count and no collapse arrow, so every app's row fits
             @media (max-width: 600px) {
                 padding: 8px;
                 gap: 4px;
                 button { padding: 0 9px; margin-right: 3px; }
+                .cp-toolbar-userlist-view, button.cp-toolbar-collapse { display: none; }
                 .cp-toolbar-bottom-right > :last-child,
                 .cp-toolbar-bottom-right > :last-child button { margin-right: 0; }
             }

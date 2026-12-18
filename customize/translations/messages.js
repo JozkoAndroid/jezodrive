@@ -69,5 +69,8 @@ define(['/common/translations/messages.js'], function (Messages) {
 
     Messages.jd_storageUsed = "{0} used";
 
+    // Loading screen footer, same words as the placeholder in pre-loading.js
+    Messages.loading_encrypted = "End-to-end encrypted";
+
     return Messages;
 });

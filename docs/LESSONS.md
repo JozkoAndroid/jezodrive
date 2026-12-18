@@ -96,6 +96,13 @@ error here the day it happens: what broke, why, the fix, how to avoid it.
 | Access button in Share closed the dialog but Access never opened | `common-modal.js` blocks new dialogs until a tab button's onClose runs; `closeModal()` skips it | Close through the tab's Cancel button with a swapped `opts.onClose` | Open a dialog from a dialog through its own close path |
 | Share/Access dialogs had uppercase, square buttons and a grey "Cancel" | The secure iframe (`app-secure.less`) never loaded the Studio rules | `.font_main()` in `app-secure.less`; Cancel colour in studio.less | Check dialogs too, not only pages |
 | Settings: double hairlines between rows | Row bottom border plus the next row's inset line | `border-width: 0 1px`, bottom border only on the last row | Zoom screenshots at 2x when drawing lists |
+| Long titles and file names cut with "..." and no way to read them | Toolbar title, page title and drive names had no tooltip | Full name as `title` (tippy shows it) | QA check `truncated` |
+| Settings page name cut to "Einstellu..." on phones | Title and the empty filler split the free room evenly | Filler does not grow next to a page name | QA check `truncated` on phone, all languages |
+| Empty strip under the top bar (Settings, Teams) | The bottom toolbar row stayed 17 px tall with nothing in it | Hide the row when all its groups are empty (`:has`) | Look at pages without app buttons too |
+| Phone toolbar cut off at the right (Code, Slides, Kanban, Form) | Overflow test summed the groups only (no padding/gaps) and ran before the user count grew | Measure the row's `scrollWidth`, re-check after the user list updates; phones drop the viewer count and the collapse arrow; theme chip shows only its swatch | QA check `cut` |
+| Slide "too full" bubble covered the slide title | Absolutely positioned over the preview | Own line above the preview | QA check `overlap` |
+| PDF toolbar 6 px wider than a 390 px phone | pdf.js margins; our inline `<style>` was blocked by the viewer's CSP (`style-src 'self'`) | `jd-viewer.css` loaded with a `<link>` | Check `document.styleSheets` when a style has no effect; sandboxed pages block inline styles |
+| Loading text in English for every language | `pre-loading.js` placeholder had fixed words | Words picked from the saved language or the frame's `lang` | Run the matrix in every language |
 
 ## Windows and Android apps
 
@@ -123,3 +130,7 @@ error here the day it happens: what broke, why, the fix, how to avoid it.
 | Office apps "disabled" locally | Server started before OnlyOffice was installed | Restart the server | Restart after installing parts |
 | `node --test test/` MODULE_NOT_FOUND | Directory argument | `test/*.test.js` | |
 | Screenshots showed the wrong Settings category | `goto` with only a new `#hash` does not reload the page | `about:blank` before each category | Reload between hash-routed screenshots |
+| QA flagged buttons "covered" by the loading screen | Drive and Teams show the loading screen again while shared folders load; it fades for 0.75 s | Wait until no `#cp-loading` is showing, skip the fading one | Wait for the app's own ready state, not a fixed delay |
+| QA setup could not find the title | The toolbar exists before the creation screen | Ready = title visible and no creation screen | |
+| QA "truncated without tooltip" on titles that have one | Tippy moves `title` to `data-original-title` | Accept `data-original-title` | |
+| QA "X joined" notices covering buttons | Parallel QA sessions of one account greet each other | Notices are skipped (they fade by themselves) | |

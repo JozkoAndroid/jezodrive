@@ -86,8 +86,16 @@ English, German and Slovak are offered (`AppConfig.availableLanguages`).
 
 ## Checks that must stay true
 
+- Layout on every page, phone (390 px), tablet (820 px) and desktop
+  (1280 px), English, German and Slovak, light and dark, with long titles,
+  long file names and lots of text: `scripts/qa/check.js` (usage at the top
+  of the file). It fails on hidden or cut-off buttons, text running out of
+  its box or over other text, sideways scrolling, anything of ours over the
+  OnlyOffice editor, and an Access button in a toolbar; it warns on text cut
+  with "..." and no tooltip, and on touch targets under 24 px.
+- Same toolbar button, same words in every app (same script, per language).
 - New > Document and an uploaded .docx open the same editor (also Sheet and
-  Presentation): `scripts/qa/check.js` checks it on every run.
+  Presentation): same script with `--samples`.
 - Every document app has a PDF entry in the File menu: same script.
 - No "CryptPad" or "CryptDrive" on screen, in page titles or link previews.
   One credit remains on purpose: About shows "Based on CryptPad", which the
