@@ -1,0 +1,115 @@
+/*
+ * SPDX-FileCopyrightText: 2026 JezoDrive contributors
+ *
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+
+// JezoDrive "Studio" dark colors (DESIGN.md): the values that replace
+// CryptPad's in customize.dist/src/less2/include/colortheme-dark.less.
+// After editing, run: node scripts/jezodrive-colortheme.js
+
+@jd_bg: #12100c;
+@jd_raise: #1b1914;
+@jd_sunk: #0d0c08;
+@jd_border: fade(#ffffff, 10%);
+@jd_rule: fade(#ffffff, 6%);
+@jd_text: #edebe5;
+@jd_muted: #a7a59a;
+@jd_ink: #edebe5;
+@jd_on-ink: #13120d;
+@jd_hi: #edd13d;
+@jd_on-hi: #181404;
+@jd_hover: #211f19;
+@jd_focus: @jd_hi;
+@jd_code-hi: fade(@jd_hi, 9%);
+@jd_shadow: 0 0 0 1px fade(#ffffff, 6%);
+@jd_font_head: 'Bricolage Grotesque', 'Public Sans', system-ui, sans-serif;
+@jd_font_mono: 'Red Hat Mono', ui-monospace, monospace;
+
+@colortheme_font: 'Public Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+@colortheme_app-font-size: 14px;
+@colortheme_app-font-size-small: 13px;
+
+@cryptpad_color_brand: @jd_ink;
+// One accent (DESIGN.md): every app uses ink, no app colors.
+@colortheme_apps: {
+    default: @jd_ink;
+    drive: @jd_ink;
+    pad: @jd_ink;
+    code: @jd_ink;
+    slide: @jd_ink;
+    poll: @jd_ink;
+    form: @jd_ink;
+    whiteboard: @jd_ink;
+    diagram: @jd_ink;
+    kanban: @jd_ink;
+    sheet: @jd_ink;
+    doc: @jd_ink;
+    presentation: @jd_ink;
+    file: @jd_ink;
+}
+@colortheme_static_apps: {
+    default: @jd_ink;
+    teams: @jd_ink;
+    contacts: @jd_ink;
+}
+
+// Warm neutrals in place of CryptPad's greys (the dark theme reads them
+// from dark to light: 900 is the page, 200 the text)
+@cryptpad_color_grey_50: #f7f6f1;
+@cryptpad_color_grey_100: #edebe5;
+@cryptpad_color_grey_200: @jd_text;
+@cryptpad_color_grey_300: #cfccc2;
+@cryptpad_color_grey_400: @jd_muted;
+@cryptpad_color_grey_500: #7c796f;
+@cryptpad_color_grey_600: #55534a;
+@cryptpad_color_grey_700: #2a2822;
+@cryptpad_color_grey_800: @jd_raise;
+@cryptpad_color_grey_850: #16140f;
+@cryptpad_color_grey_900: @jd_bg;
+@cryptpad_color_grey_950: @jd_sunk;
+
+@cryptpad_text_col: @jd_text;
+@cryptpad_color_link: @jd_ink;
+
+@cp_app-bg: @jd_bg;
+@cp_loading-bg: @jd_bg;
+@cp_loading-progress-bar-bg: @jd_ink;
+@cp_toolbar-bg: @jd_bg;
+@cp_sidebar-left-bg: @jd_bg;
+@cp_sidebar-right-bg: @jd_bg;
+@cp_sidebar-left-item-bg: @jd_raise;
+@cp_sidebar-left-active: @jd_hi;
+@cp_sidebar-left-active-fg: @jd_on-hi;
+
+@cp_drive-header-fg: @jd_muted;
+@cp_drive-icon-hover: @jd_hover;
+@cp_drive-icon-border: @jd_border;
+@cp_drive-selected-bg: @jd_hi;
+@cp_drive-selected-fg: @jd_on-hi;
+@cp_drive-selection-bg: @jd_raise;
+@cp_drive-infobox-bg: @jd_raise;
+@cp_drive-infobox-fg: @jd_text;
+
+@cp_buttons-primary: @jd_ink;
+@cp_buttons-primary-text: @jd_on-ink;
+@cp_buttons-fg: @jd_ink;
+@cp_buttons-hover: @jd_hover;
+@cp_buttons-default-alt-bg: @jd_raise;
+
+@cp_forms-bg: @jd_raise;
+@cp_forms-border: @jd_border;
+
+@cp_dropdown-bg: @jd_raise;
+@cp_dropdown-bg-hover: @jd_hover;
+@cp_dropdown-bg-active: #2a2822;
+@cp_context-bg: @jd_raise;
+@cp_context-border: @jd_border;
+@cp_context-bg-hover: @jd_hover;
+@cp_alertify-bg: @jd_raise;
+@cp_alertify-fg: @jd_ink;
+@cp_alertify-log-bg: @jd_ink;
+@cp_alertify-log-fg: @jd_on-ink;
+@cp_tooltip-bg: @jd_ink;
+@cp_tooltip-fg: @jd_on-ink;
+@cp_preview-bg: @jd_bg;

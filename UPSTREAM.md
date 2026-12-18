@@ -39,7 +39,14 @@ git switch main
 git merge upstream -m "Merge CryptPad $TAG (upstream snapshot) into main"
 ```
 
-Then compare upstream's examples with our adapted copies and carry over
+Then regenerate the Studio color themes from the new CryptPad ones, and commit
+the result:
+
+```bash
+node scripts/jezodrive-colortheme.js
+```
+
+Compare upstream's examples with our adapted copies and carry over
 anything new:
 
 | Upstream file | Our copy |

@@ -100,7 +100,7 @@ English, German (du, like CryptPad's German) and Slovak (vy, like CryptPad's Slo
 | Dark theme | Dunkles Design | Tmavý režim |
 
 ## Where it goes in the code
-- Colors: `customize/src/less2/include/colortheme.less` and `colortheme-dark.less` (copies of the `customize.dist` files with the values above; a file in `customize/` replaces the one at the same path in `customize.dist/`).
+- Colors: edit `customize/src/less2/include/studio-colors.less` and `studio-colors-dark.less`, then run `node scripts/jezodrive-colortheme.js`. It writes `colortheme.less` and `colortheme-dark.less` in the same folder: the `customize.dist` file followed by our values (a file in `customize/` replaces the one at the same path in `customize.dist/`). Concatenated, not `@import`ed: the admin page imports the theme inside a ruleset, and variables from a nested import come out undefined there. Run it again after each CryptPad update.
 - Fonts: `customize/fonts/` and an override of `customize/src/less2/include/font.less`.
 - Drive top bar, covers and list: `www/common/drive-ui.js` and `drive.less`. Toolbar: `www/common/toolbar.js` and `toolbar.less`.
 - Slide editor layout, filmstrip, phone mode: `www/slide/` (`inner.js`, `slide.js`, `app-slide.less`).
