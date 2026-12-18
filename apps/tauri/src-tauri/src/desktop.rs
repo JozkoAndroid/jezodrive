@@ -191,7 +191,7 @@ fn watch_failed_loads(window: &WebviewWindow) {
         let Ok(core) = platform.controller().CoreWebView2() else { return };
         let handler = NavigationCompletedEventHandler::create(Box::new(move |sender, args| {
             let (Some(sender), Some(args)) = (sender, args) else { return Ok(()) };
-            let mut success = windows::Win32::Foundation::BOOL::default();
+            let mut success = windows::core::BOOL::default();
             args.IsSuccess(&mut success)?;
             if success.as_bool() {
                 return Ok(());
@@ -290,27 +290,18 @@ async fn update_loop(app: AppHandle) {
     };
     tokio::time::sleep(Duration::from_secs(15)).await;
     loop {
-        match check_for_update(&app, pubkey).await {
-            Ok(UpdateOutcome::Installing) => return,
-            Ok(_) => {}
-            Err(err) => eprintln!("JezoDrive: update check failed: {err}"),
+        if let Err(err) = check_for_update(&app, pubkey).await {
+            eprintln!("JezoDrive: update check failed: {err}");
         }
         tokio::time::sleep(Duration::from_secs(6 * 60 * 60)).await;
     }
 }
 
 #[cfg(windows)]
-enum UpdateOutcome {
-    None,
-    Later,
-    Installing,
-}
-
-#[cfg(windows)]
-async fn check_for_update(app: &AppHandle, pubkey: &str) -> Result<UpdateOutcome, Box<dyn std::error::Error>> {
+async fn check_for_update(app: &AppHandle, pubkey: &str) -> Result<(), Box<dyn std::error::Error>> {
     use tauri_plugin_updater::UpdaterExt;
     let Some(update) = app.updater_builder().pubkey(pubkey).build()?.check().await? else {
-        return Ok(UpdateOutcome::None);
+        return Ok(());
     };
     let bytes = update.download(|_, _| {}, || {}).await?;
     let strings = crate::i18n::strings();
@@ -322,7 +313,7 @@ async fn check_for_update(app: &AppHandle, pubkey: &str) -> Result<UpdateOutcome
         .buttons(MessageDialogButtons::OkCancelCustom(strings.restart_now.into(), strings.later.into()));
     let restart = tauri::async_runtime::spawn_blocking(move || dialog.blocking_show()).await?;
     if !restart {
-        return Ok(UpdateOutcome::Later);
+        return Ok(()); // asked again at the next check
     }
     // On Windows this starts the installer (passive mode) and quits the app;
     // the installer starts the new version.
