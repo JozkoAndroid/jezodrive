@@ -14,8 +14,8 @@ menu (desktop, English); PDF export was clicked in every app.
 | File | Menu below |
 | Share | Link for others: edit or view only, with or without an account. **Access** inside it (owners, password, delete, history size) |
 | Chat | Chat with the people in the document |
-| People (1 0) | Who is here: editors and viewers |
-| ^ | Hide the bar for more room |
+| People (1 0) | Who is here: editors and viewers (phones show editors only) |
+| ^ | Hide the bar for more room (not on phones: the row is one line there) |
 | Bell, initials | Notifications, account menu (Teams, Calendar, Settings, Help, About, Log out). Contacts and Public profile are in Settings > Advanced |
 
 **File menu** (same order in every app): New, Snapshots, Save as template,
