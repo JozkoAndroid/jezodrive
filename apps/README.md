@@ -134,6 +134,10 @@ test APK is signed with a throwaway key: uninstall it before installing another 
   `JezoDownloads.kt`, `JezoWebViewClient.kt` (offline screen), `UpdateCheck.kt`.
   The generated Android project is committed on purpose; `tauri android init` would
   overwrite these changes.
+- File types: Windows takes them from `bundle.fileAssociations` in `tauri.conf.json`;
+  Android has its own intent filters in `AndroidManifest.xml`, so
+  `tauri.android.conf.json` empties the list for Android (otherwise the build adds a
+  second, looser set of filters).
 - Icons: `apps/tauri/icons-src/` (`render.js`, `splash-vector.py`, then
   `npx tauri icon icons-src/manifest.json`).
 

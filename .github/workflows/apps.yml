@@ -222,7 +222,12 @@ jobs:
           "$aapt2" dump xmltree "$apk" --file AndroidManifest.xml > manifest.txt
           grep -E 'action|mimeType|scheme|windowSoftInputMode|resizeableActivity|launchMode' manifest.txt | sed 's/^ *//' | sort | uniq -c
           apksigner=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner
-          "$apksigner" verify --print-certs "$apk" | grep -E 'Signer #1 certificate (DN|SHA-256)'
+          "$apksigner" verify --print-certs "$apk" > signer.txt
+          grep -E 'certificate (DN|SHA-256)' signer.txt || cat signer.txt
+          if [ "$RELEASE" = "true" ] && grep -q 'CN=Android Debug' signer.txt; then
+            echo "::error::The release APK is signed with the debug key. Check the ANDROID_* secrets."
+            exit 1
+          fi
           mkdir -p ../../dist
           if [ "$RELEASE" = "true" ]; then name="JezoDrive_${VERSION}.apk"; else name="JezoDrive-test.apk"; fi
           cp "$apk" "../../dist/$name"
