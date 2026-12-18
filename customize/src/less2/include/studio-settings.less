@@ -1,0 +1,384 @@
+/*
+ * SPDX-FileCopyrightText: 2026 JezoDrive contributors
+ *
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+
+// Settings page (www/settings/inner.js), laid out like a phone's settings:
+// grouped cards with hairlines between rows, switches for on/off, segmented
+// controls for short choices. Phones show the list, then one page with a
+// back button; wide screens show both. Called from www/settings/app-settings.less.
+@import (reference) "./colortheme-all.less";
+@import (reference) "./avatar.less";
+
+@jd_set-radius: 14px;
+@jd_set-pad: 16px;
+@jd_set-width: 680px;
+
+.studio_settings () {
+    #cp-sidebarlayout-container {
+        background: @jd_bg;
+        #cp-sidebarlayout-leftside {
+            width: 264px;
+            padding: 16px 12px;
+            background: @jd_bg;
+            border-right: 1px solid @jd_rule;
+            .cp-sidebarlayout-categories .cp-sidebarlayout-category {
+                display: flex;
+                align-items: center;
+                gap: 12px;
+                min-height: 44px;
+                margin: 0 0 2px;
+                padding: 10px 12px;
+                border-radius: 10px;
+                background: transparent;
+                box-shadow: none;
+                color: @jd_text;
+                font-size: 15px;
+                font-weight: 500;
+                cursor: pointer;
+                transition: background-color .16s;
+                .lucide { width: 20px; height: 20px; flex: 0 0 auto; }
+                .cp-sidebarlayout-category-name { flex: 1; }
+                .jd-chevron { display: none; color: @jd_muted; }
+                &:hover { background: @jd_hover; }
+                &.cp-leftside-active {
+                    background: @jd_hi;
+                    color: @jd_on-hi;
+                }
+                &.jd-settings-cat-advanced { margin-top: 16px; }
+            }
+            .usage {
+                padding: 12px;
+                color: @jd_muted;
+                font-size: 13px;
+            }
+        }
+        #cp-sidebarlayout-rightside {
+            padding: 8px 32px 48px;
+            background: @jd_bg;
+            color: @jd_text;
+            & > .jd-settings-back { display: none; }
+            & > .jd-settings-title {
+                max-width: @jd_set-width;
+                margin: 20px 0 12px;
+                font-size: 28px;
+                line-height: 1.2;
+                font-weight: 700;
+                overflow-wrap: anywhere;
+            }
+            // Group heading above a card; empty ones only add space
+            & > .cp-sidebarlayout-element.jd-settings-heading {
+                max-width: @jd_set-width;
+                margin: 0;
+                padding: 22px @jd_set-pad 6px;
+                background: none;
+                border: 0;
+                box-shadow: none;
+                color: @jd_muted;
+                font-size: 13px;
+                font-weight: 600;
+                letter-spacing: .02em;
+                &:empty { padding: 6px 0 0; }
+            }
+            // A row of a card
+            & > .cp-sidebarlayout-element:not(.jd-settings-heading),
+            & > .cp-settings-info-block {
+                max-width: @jd_set-width;
+                margin: 0;
+                padding: 14px @jd_set-pad;
+                background: @jd_raise;
+                border: 0 solid @jd_border;
+                border-width: 0 1px;
+                border-radius: 0;
+                box-shadow: inset 0 1px 0 @jd_rule;
+                &.jd-first {
+                    border-top-width: 1px;
+                    border-top-left-radius: @jd_set-radius;
+                    border-top-right-radius: @jd_set-radius;
+                    box-shadow: none;
+                }
+                &.jd-last {
+                    border-bottom-width: 1px;
+                    border-bottom-left-radius: @jd_set-radius;
+                    border-bottom-right-radius: @jd_set-radius;
+                    margin-bottom: 8px;
+                }
+                &.alert { // "Update account" warning
+                    border-color: transparent;
+                    border-radius: @jd_set-radius;
+                    margin-bottom: 12px;
+                }
+                label:not(.noTitle):not(.cp-checkmark), .cp-default-label, label.cp-item-label {
+                    display: block;
+                    margin: 0;
+                    color: @jd_text;
+                    font-size: 16px;
+                    font-weight: 600;
+                    line-height: 1.35;
+                }
+                .cp-sidebarlayout-description {
+                    margin: 4px 0 0;
+                    color: @jd_muted;
+                    font-size: 14px;
+                    line-height: 1.45;
+                }
+                .jd-settings-value {
+                    display: block;
+                    margin-top: 2px;
+                    color: @jd_muted;
+                    overflow-wrap: anywhere;
+                }
+                input[type="text"], input[type="password"], input[type="url"],
+                input[type="number"], input[type="email"], textarea, select {
+                    max-width: 100%;
+                    border: 1px solid @jd_border;
+                    border-radius: 10px;
+                    background: @jd_bg;
+                    color: @jd_text;
+                }
+                .cp-sidebarlayout-input-block, .cp-sidebar-input-block {
+                    display: flex;
+                    gap: 8px;
+                    width: 100%;
+                    max-width: 440px;
+                    margin-top: 10px;
+                    input {
+                        min-width: 0;
+                        border-right: 1px solid @jd_border;
+                        border-radius: 10px;
+                    }
+                    button {
+                        flex: 0 0 auto;
+                        border-radius: 999px;
+                        border-left: inherit;
+                    }
+                }
+                a:not(.btn):not(.jd-settings-row) { color: @jd_text; text-decoration: underline; }
+                button.btn { margin-top: 10px; }
+
+                // On/off: the checkbox becomes a switch on the right
+                label.cp-checkmark:not(.cp-radio) {
+                    display: flex;
+                    align-items: center;
+                    gap: 12px;
+                    width: 100%;
+                    margin: 0;
+                    padding: 10px 0 0;
+                    cursor: pointer;
+                    .cp-checkmark-label {
+                        order: 0;
+                        flex: 1;
+                        cursor: pointer;
+                        color: @jd_text;
+                        font-size: 15px;
+                    }
+                    .cp-checkmark-mark {
+                        order: 1;
+                        flex: 0 0 auto;
+                        width: 46px;
+                        height: 28px;
+                        margin: 0 0 0 auto;
+                        border: 0;
+                        border-radius: 14px;
+                        background: @jd_border;
+                        transition: background-color .2s;
+                        &::after {
+                            display: block !important;
+                            content: "";
+                            position: absolute;
+                            top: 3px;
+                            left: 3px;
+                            width: 22px;
+                            height: 22px;
+                            margin: 0;
+                            border: 0;
+                            border-radius: 50%;
+                            background: #ffffff;
+                            box-shadow: 0 1px 3px fade(#000000, 25%);
+                            transform: none;
+                            transition: transform .2s cubic-bezier(.23, 1, .32, 1);
+                        }
+                    }
+                    &:hover .cp-checkmark-mark { background: @jd_border; }
+                    input:checked ~ .cp-checkmark-mark {
+                        background: @jd_ink;
+                        &::after { transform: translateX(18px); }
+                    }
+                    input:disabled ~ .cp-checkmark-mark { opacity: .45; }
+                }
+                // Choice lists: one row per option, mark on the left
+                .cp-settings-radio-container:not(.jd-segmented-radios) {
+                    display: flex;
+                    flex-direction: column;
+                    align-items: flex-start;
+                    gap: 2px;
+                    margin-top: 8px;
+                    label.cp-radio { padding: 8px 0; margin: 0; }
+                }
+                // Short choices: segmented control
+                .jd-segmented-radios, .jd-segmented {
+                    display: inline-flex;
+                    flex-wrap: wrap;
+                    max-width: 100%;
+                    margin-top: 10px;
+                    padding: 3px;
+                    gap: 2px;
+                    border-radius: 12px;
+                    background: @jd_sunk;
+                    border: 1px solid @jd_rule;
+                }
+                .jd-segmented-radios label.cp-radio {
+                    margin: 0;
+                    padding: 0;
+                    cursor: pointer;
+                    .cp-radio-mark {
+                        position: absolute;
+                        opacity: 0;
+                        width: 1px;
+                        height: 1px;
+                    }
+                    .cp-checkmark-label {
+                        display: block;
+                        padding: 8px 16px;
+                        border-radius: 9px;
+                        color: @jd_muted;
+                        font-weight: 600;
+                        font-size: 14px;
+                        cursor: pointer;
+                        transition: background-color .16s, color .16s;
+                    }
+                    input:checked ~ .cp-checkmark-label {
+                        background: @jd_raise;
+                        color: @jd_text;
+                        box-shadow: 0 1px 3px fade(#000000, 12%);
+                    }
+                    &:has(.cp-radio-mark:focus-visible) .cp-checkmark-label {
+                        outline: 2px solid @jd_focus;
+                    }
+                }
+                .jd-segmented .jd-segment {
+                    min-height: 36px;
+                    padding: 8px 16px;
+                    border: 0;
+                    border-radius: 9px;
+                    background: transparent;
+                    color: @jd_muted;
+                    font: inherit;
+                    font-weight: 600;
+                    font-size: 14px;
+                    cursor: pointer;
+                    transition: background-color .16s, color .16s;
+                    &[aria-checked="true"] {
+                        background: @jd_raise;
+                        color: @jd_text;
+                        box-shadow: 0 1px 3px fade(#000000, 12%);
+                    }
+                }
+
+                // Closed forms: title, hint and one button
+                &.jd-collapsed > :not(label):not(.cp-default-label):not(.cp-sidebarlayout-description):not(.jd-expand) {
+                    display: none !important;
+                }
+                button.btn.jd-expand {
+                    display: inline-flex;
+                    border: 1px solid @jd_border;
+                    background: @jd_raise;
+                    color: @jd_text;
+                    &:hover { background: @jd_hover; }
+                    &.jd-danger { color: @cp_alerts-danger-text; }
+                }
+                // Avatar: small and round
+                &.cp-settings-profile-avatar {
+                    .cp-settings-avatar-container {
+                        width: auto;
+                        margin: 8px 0 4px;
+                    }
+                    .cp-avatar {
+                        .avatar_main(88px);
+                        .cp-avatar-default, img, media-tag { border-radius: 50%; }
+                    }
+                }
+
+                // Link rows (apps, contacts): the whole row is the target
+                &.jd-settings-rows {
+                    padding: 0;
+                    overflow: hidden;
+                    .cp-sidebarlayout-description { padding: 0 @jd_set-pad 14px; margin: 0; }
+                }
+                .jd-settings-row {
+                    display: flex;
+                    align-items: center;
+                    gap: 12px;
+                    min-height: 52px;
+                    padding: 12px @jd_set-pad;
+                    color: @jd_text;
+                    font-size: 16px;
+                    font-weight: 500;
+                    text-decoration: none;
+                    transition: background-color .16s;
+                    & + .jd-settings-row { box-shadow: inset 0 1px 0 @jd_rule; }
+                    .lucide { width: 20px; height: 20px; flex: 0 0 auto; }
+                    .jd-settings-row-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+                    .lucide:last-child { color: @jd_muted; width: 18px; height: 18px; }
+                    &:hover { background: @jd_hover; }
+                    &:active { background: @jd_sunk; }
+                }
+            }
+        }
+
+        // Phones and narrow windows: list first, then one page (drill-in)
+        @media screen and (max-width: 800px) {
+            #cp-sidebarlayout-leftside {
+                width: 100% !important;
+                padding: 16px;
+                border-right: 0;
+                .cp-sidebarlayout-categories .cp-sidebarlayout-category {
+                    min-height: 52px;
+                    margin: 0;
+                    padding: 12px @jd_set-pad;
+                    border-radius: 0;
+                    background: @jd_raise;
+                    border: 0 solid @jd_border;
+                    border-width: 0 1px;
+                    box-shadow: inset 0 1px 0 @jd_rule;
+                    font-size: 16px;
+                    .jd-chevron { display: block; width: 18px; height: 18px; }
+                    &.cp-leftside-active { background: @jd_raise; color: @jd_text; }
+                    &:active { background: @jd_sunk; }
+                    &.jd-settings-cat-general, &.jd-settings-cat-advanced {
+                        border-top-width: 1px;
+                        border-top-left-radius: @jd_set-radius;
+                        border-top-right-radius: @jd_set-radius;
+                        box-shadow: none;
+                    }
+                    &.jd-settings-cat-notifications, &.jd-settings-cat-advanced {
+                        border-bottom-width: 1px;
+                        border-bottom-left-radius: @jd_set-radius;
+                        border-bottom-right-radius: @jd_set-radius;
+                    }
+                }
+            }
+            #cp-sidebarlayout-rightside {
+                padding: 4px 16px 40px;
+                & > .jd-settings-back {
+                    display: inline-flex;
+                    align-items: center;
+                    gap: 4px;
+                    min-height: 44px;
+                    margin: 4px 0 0 -8px;
+                    padding: 8px 12px 8px 4px;
+                    border: 0;
+                    background: transparent;
+                    color: @jd_text;
+                    font-size: 16px;
+                    font-weight: 600;
+                    .lucide { width: 22px; height: 22px; }
+                }
+                & > .jd-settings-title { margin-top: 4px; font-size: 26px; }
+            }
+            &:not(.jd-settings-detail) #cp-sidebarlayout-rightside { display: none; }
+            &.jd-settings-detail #cp-sidebarlayout-leftside { display: none; }
+        }
+    }
+}

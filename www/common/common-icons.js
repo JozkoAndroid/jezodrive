@@ -218,6 +218,9 @@ define([
         "export": "download",
         // Settings + Admin
         "settings": "settings",
+        // JezoDrive: app downloads in Settings
+        "jd-monitor": "monitor",
+        "jd-smartphone": "smartphone",
         "apps-settings": "wrench",
         "administration": "monitor-cog",
         "support": "life-buoy",

@@ -21,6 +21,9 @@ const factory = (AppConfig) => {
     // AGPL asks for a changed version used over a network.
     AppConfig.source = 'https://github.com/JozkoAndroid/jezodrive';
 
+    // Languages offered in Settings: English, German, Slovak
+    AppConfig.availableLanguages = ['en', 'de', 'sk'];
+
     return AppConfig;
 };
 

@@ -2165,20 +2165,7 @@ define([
             });
         }
 
-        if (accountName && !AppConfig.disableProfile) {
-            options.push({
-                tag: 'a',
-                attributes: {'class': 'cp-toolbar-menu-profile'},
-                content: h('span',[Icons.get('user-profile')], Messages.profileButton),
-                action: function () {
-                    if (padType) {
-                        Common.openURL(origin+'/profile/');
-                    } else {
-                        Common.gotoURL(origin+'/profile/');
-                    }
-                },
-            });
-        }
+        // JezoDrive: Profile and Contacts are in Settings > Advanced, not here
         if (padType !== 'drive' || (!accountName && priv.newSharedFolder)) {
             options.push({
                 tag: 'a',
@@ -2203,15 +2190,6 @@ define([
                 content: h('span', [Icons.get('calendar')], Messages.calendar),
                 action: function () {
                     Common.openURL('/calendar/');
-                },
-            });
-        }
-        if (padType !== 'contacts' && accountName) {
-            options.push({
-                tag: 'a',
-                content: h('span', [Icons.get('contacts')], Messages.type.contacts),
-                action: function () {
-                    Common.openURL('/contacts/');
                 },
             });
         }

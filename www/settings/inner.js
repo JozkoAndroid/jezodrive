@@ -28,6 +28,7 @@ define([
     '/common/sframe-common-codemirror.js',
     'cm/lib/codemirror',
     '/common/common-icons.js',
+    '/common/common-language.js', // JezoDrive: language segmented control
     'cm/mode/gfm/gfm',
 
     '/common/jscolor.js',
@@ -62,7 +63,8 @@ define([
     Login,
     SFCodeMirror,
     CodeMirror,
-    Icons
+    Icons,
+    Language
 ) {
     var saveAs = window.saveAs;
     var APP = window.APP = {};
@@ -73,78 +75,83 @@ define([
     var sframeChan;
     var onProfileEvt = Util.mkEvent();
 
+    // JezoDrive: Settings regrouped like a phone's settings: what most people
+    // need first, everything else under Advanced. Entries starting with
+    // 'jd-settings-h-' are group headings (jd_settings_h_* strings).
+    // Removed: feedback, safe links (always off), custom theme (no UI).
     var categories = {
-        'account': [ // Msg.settings_cat_account
+        'general': [
             'cp-settings-own-drive',
-            'cp-settings-info-block',
-            'cp-settings-language-selector',
-            'cp-settings-mediatag-size',
-            'cp-settings-delete'
+            'cp-settings-jd-language',
+            'cp-settings-colortheme',
+            'jd-settings-h-apps',
+            'cp-settings-jd-apps',
         ],
-        'profile': [ // Msg.settings_cat_profile
-            'cp-settings-profile-header',
+        'account': [
+            'cp-settings-info-block',
             'cp-settings-profile-name',
             'cp-settings-profile-avatar',
-            'cp-settings-profile-badges',
-            'cp-settings-profile-link',
-            'cp-settings-profile-description',
-        ],
-        'security': [ // Msg.settings_cat_security
-            'cp-settings-logout-everywhere',
-            'cp-settings-mfa',
+            'jd-settings-h-security',
             'cp-settings-change-password',
-            // JezoDrive: safe links are always off, so no setting
-            'cp-settings-userfeedback',
-            'cp-settings-cache',
-            'cp-settings-remove-owned'
+            'cp-settings-mfa',
+            'cp-settings-logout-everywhere',
+            'jd-settings-h-danger',
+            'cp-settings-delete'
         ],
-        'style': [ // Msg.settings_cat_style
-            'cp-settings-colortheme',
-            'cp-settings-custom-theme',
-        ],
-        'drive': [
-            'cp-settings-redirect',
-            'cp-settings-resettips',
-            'cp-settings-autostore',
-            'cp-settings-drive-duplicate',
-            'cp-settings-thumbnails',
-            'cp-settings-drive-backup',
-            'cp-settings-drive-import-local',
-            'cp-settings-trim-history',
-            //'cp-settings-drive-reset'
-        ],
-        'cursor': [ // Msg.settings_cat_cursor
-            'cp-settings-cursor-color',
-            'cp-settings-cursor-share',
-            'cp-settings-cursor-show',
-        ],
-        'pad': [ // Msg.settings_cat_pad
-            'cp-settings-pad-width',
+        'documents': [
             'cp-settings-pad-spellcheck',
-            'cp-settings-pad-notif',
+            'cp-settings-pad-width',
             'cp-settings-pad-openlink',
         ],
-        'code': [ // Msg.settings_cat_code
+        'notifications': [
+            'cp-settings-pad-notif',
+            'cp-settings-notif-calendar'
+        ],
+        'advanced': [
+            'jd-settings-h-people',
+            'cp-settings-jd-links',
+            'cp-settings-profile-link',
+            'cp-settings-profile-description',
+            'jd-settings-h-editing',
+            'cp-settings-cursor-show',
+            'cp-settings-cursor-share',
+            'cp-settings-cursor-color',
             'cp-settings-code-indent-unit',
             'cp-settings-code-indent-type',
             'cp-settings-code-brackets',
-            'cp-settings-code-font-size',
             'cp-settings-code-spellcheck',
-        ],
-        'kanban': [ // Msg.settings_cat_kanban
+            'cp-settings-code-font-size',
             'cp-settings-kanban-tags',
-        ],
-        'notifications': [
-            'cp-settings-notif-calendar'
+            'jd-settings-h-files',
+            'cp-settings-autostore',
+            'cp-settings-drive-duplicate',
+            'cp-settings-thumbnails',
+            'cp-settings-mediatag-size',
+            'cp-settings-redirect',
+            'cp-settings-resettips',
+            'jd-settings-h-data',
+            'cp-settings-drive-backup',
+            'cp-settings-drive-import-local',
+            'cp-settings-trim-history',
+            'cp-settings-cache',
+            'cp-settings-remove-owned',
+            'cp-settings-jd-publickey'
         ]
     };
+    // Old addresses (/settings/#security...) still land on the right page
+    var CATEGORY_ALIASES = {
+        style: 'general', security: 'account', profile: 'account',
+        drive: 'advanced', cursor: 'advanced', code: 'advanced',
+        kanban: 'advanced', pad: 'documents'
+    };
 
-    if (AppConfig.disableFeedback) {
-        var feedbackIdx = categories.security.indexOf('cp-settings-userfeedback');
-        categories.security.splice(feedbackIdx, 1);
-    }
     if (AppConfig.disableProfile) {
-        delete categories.profile;
+        ['cp-settings-profile-name', 'cp-settings-profile-avatar'].forEach(function (k) {
+            categories.account.splice(categories.account.indexOf(k), 1);
+        });
+        categories.advanced = categories.advanced.filter(function (k) {
+            return !/^cp-settings-profile-/.test(k);
+        });
     }
 
     var create = {};
@@ -195,43 +202,135 @@ define([
 
     // Account settings
 
+    // JezoDrive: account name only; the signing key moved to Advanced
+    // (create['jd-publickey']).
     create['info-block'] = function() {
-        var $div = $('<div>', { 'class': 'cp-settings-info-block' });
-
-        var $account = $('<div>', { 'class': 'cp-sidebarlayout-element' }).appendTo($div);
+        var $div = $('<div>', { 'class': 'cp-settings-info-block cp-sidebarlayout-element' });
         var accountName = privateData.accountName;
         var $label = $('<span>', { 'class': 'cp-default-label' }).text(Messages.user_accountName);
-        var $name = $('<span>').text(accountName || '');
+        var $name = $('<span>', { 'class': 'jd-settings-value' }).text(accountName || '');
         if (!accountName) {
             $label.text('');
             $name.text(Messages.settings_anonymous);
         }
-        $account.append($label).append($name);
-
-        var publicKey = privateData.edPublic;
-        if (publicKey) {
-            var $key = $('<div>', { 'class': 'cp-sidebarlayout-element' }).appendTo($div);
-            var userHref = Hash.getPublicSigningKeyString(privateData.origin, accountName, publicKey);
-            var $pubLabel = $('<label>', { 'class': 'cp-default-label', 'for': 'publicKey' })
-                .text(Messages.settings_publicSigningKey);
-            var $pubInput = $('<input>', { 'type': 'text', 'value': userHref, 'id': 'publicKey' });
-            var $copyButton = $(h('button.btn.btn-primary.cp-settings-publickey-copy', {
-                'type': 'button',
-                'aria-label': Messages.copy
-            }, [
-                Icons.get('copy'),
-                h('span.cp-button-name', Messages.copy)
-            ])).click(function () {
-                Clipboard.copy(userHref, function (err) {
-                    if (!err) { UI.log(Messages.genericCopySuccess); }
-                });
-            });
-            var $publicKeyRow = $('<div>', { 'class': 'cp-sidebarlayout-input-block cp-settings-publickey-row'}).append($pubInput).append($copyButton);
-            $key.append($pubLabel).append($publicKeyRow);
-        }
-
-
+        $div.append($label).append($name);
         return $div;
+    };
+
+    create['jd-publickey'] = function() {
+        var publicKey = privateData.edPublic;
+        if (!publicKey) { return; }
+        var accountName = privateData.accountName;
+        var $key = $('<div>', { 'class': 'cp-settings-jd-publickey cp-sidebarlayout-element' });
+        var userHref = Hash.getPublicSigningKeyString(privateData.origin, accountName, publicKey);
+        var $pubLabel = $('<label>', { 'class': 'cp-default-label', 'for': 'publicKey' })
+            .text(Messages.settings_publicSigningKey);
+        var $pubInput = $('<input>', { 'type': 'text', 'value': userHref, 'id': 'publicKey', 'readonly': 'readonly' });
+        var $copyButton = $(h('button.btn.btn-primary.cp-settings-publickey-copy', {
+            'type': 'button',
+            'aria-label': Messages.copy
+        }, [
+            Icons.get('copy'),
+            h('span.cp-button-name', Messages.copy)
+        ])).click(function () {
+            Clipboard.copy(userHref, function (err) {
+                if (!err) { UI.log(Messages.genericCopySuccess); }
+            });
+        });
+        var $publicKeyRow = $('<div>', { 'class': 'cp-sidebarlayout-input-block cp-settings-publickey-row'}).append($pubInput).append($copyButton);
+        $key.append($pubLabel).append($publicKeyRow);
+        return $key;
+    };
+
+    // JezoDrive: language as a segmented control (English, Deutsch, Slovenčina)
+    create['jd-language'] = function() {
+        var $div = $('<div>', { 'class': 'cp-settings-jd-language cp-sidebarlayout-element' });
+        $('<label>', { 'id': 'jd-language-label' }).text(Messages.language).appendTo($div);
+        var current = Messages._getLanguage();
+        var order = ['en', 'de', 'sk'];
+        var langs = Object.keys(Messages._languages || {}).sort(function (a, b) {
+            var ia = order.indexOf(a), ib = order.indexOf(b);
+            return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+        });
+        var seg = h('div.jd-segmented', {
+            role: 'radiogroup',
+            'aria-labelledby': 'jd-language-label'
+        }, langs.map(function (l) {
+            return h('button.jd-segment', {
+                type: 'button',
+                role: 'radio',
+                lang: l,
+                'aria-checked': String(l === current),
+                'data-value': l
+            }, Messages._languages[l]);
+        }));
+        $(seg).on('click', 'button', function () {
+            var l = $(this).attr('data-value');
+            if (!l || l === current) { return; }
+            $(seg).find('button').attr('aria-checked', 'false');
+            $(this).attr('aria-checked', 'true');
+            Language.setLanguage(l, sframeChan, function () {
+                common.gotoURL();
+            });
+        });
+        $div.append(seg);
+        return $div;
+    };
+
+    // JezoDrive: desktop and phone apps (apps/tauri, GitHub Releases)
+    var APP_DOWNLOADS = [{
+        platform: 'windows',
+        icon: 'jd-monitor',
+        text: Messages.jd_downloadWindows,
+        href: 'https://github.com/JozkoAndroid/jezodrive/releases/latest/download/JezoDrive-Setup.exe'
+    }, {
+        platform: 'android',
+        icon: 'jd-smartphone',
+        text: Messages.jd_downloadAndroid,
+        href: 'https://github.com/JozkoAndroid/jezodrive/releases/latest/download/JezoDrive.apk'
+    }];
+    var linkRow = function (icon, text, href, external) {
+        var a = h('a.jd-settings-row', {
+            href: href,
+            target: '_blank',
+            rel: 'noopener noreferrer'
+        }, [
+            Icons.get(icon),
+            h('span.jd-settings-row-text', text),
+            Icons.get(external ? 'external-link' : 'chevron-right')
+        ]);
+        if (!external) {
+            $(a).on('click', function (e) {
+                e.preventDefault();
+                common.openURL(href);
+            });
+        }
+        return a;
+    };
+    create['jd-apps'] = function() {
+        var native = privateData.jdNativePlatform; // set when opened inside our app
+        var rows = APP_DOWNLOADS.filter(function (d) {
+            return d.platform !== native;
+        }).map(function (d) {
+            return linkRow(d.icon, d.text, d.href, true);
+        });
+        if (!rows.length) { return; }
+        return h('div.cp-settings-jd-apps.cp-sidebarlayout-element.jd-settings-rows', [
+            h('div.jd-settings-rowlist', rows),
+            h('span.cp-sidebarlayout-description', Messages.jd_settings_appsHint)
+        ]);
+    };
+
+    // JezoDrive: Contacts and the public profile, kept out of the main menus
+    create['jd-links'] = function() {
+        if (!common.isLoggedIn()) { return; }
+        var rows = [linkRow('contacts', Messages.type.contacts, '/contacts/')];
+        if (!AppConfig.disableProfile) {
+            rows.push(linkRow('user-profile', Messages.jd_publicProfile, '/profile/'));
+        }
+        return h('div.cp-settings-jd-links.cp-sidebarlayout-element.jd-settings-rows', [
+            h('div.jd-settings-rowlist', rows)
+        ]);
     };
 
     create['language-selector'] = function() {
@@ -409,9 +508,11 @@ define([
         ];
 
         var defaultTheme = Messages['settings_colortheme_'+os];
-        var opts = h('div.cp-settings-radio-container', [
+        var opts = h('div.cp-settings-radio-container.jd-segmented-radios', [
             values.map(function (key) {
+                // JezoDrive: segmented control with a short "Automatic" label
                 return UI.createRadio('cp-colortheme-radio', 'cp-colortheme-radio-'+key,
+                    key === 'default' ? Messages.jd_themeAuto :
                     Messages._getKey('settings_colortheme_' + key, [defaultTheme]),
                     key === theme, {
                         input: { value: key },
@@ -2052,41 +2153,99 @@ define([
         }, true);
     };
 
+    let SIDEBAR_NAMES = {}; // for extension points
+
+    Messages.settings_cat_notifications = Messages.notificationsPage;
+    var getCategoryName = function (key) {
+        return SIDEBAR_NAMES[key] || Messages['jd_settings_' + key] ||
+               Messages['settings_cat_' + key] || key;
+    };
+
+    // JezoDrive: long forms (new password, delete account) stay closed
+    // behind one button until they are needed.
+    var COLLAPSED = {
+        'change-password': 'settings_changePasswordButton',
+        'delete': 'settings_deleteButton'
+    };
+    var collapseForm = function ($el, item) {
+        var key = COLLAPSED[item];
+        if (!key || !$el || !$el.length) { return; }
+        $el.addClass('jd-collapsed');
+        var btn = h('button.btn.jd-expand' + (item === 'delete' ? '.jd-danger' : ''), {
+            type: 'button',
+            'aria-expanded': 'false'
+        }, Messages[key]);
+        $(btn).on('click', function () {
+            $el.removeClass('jd-collapsed');
+            $(btn).remove();
+            $el.find('input:visible').first().focus();
+        });
+        var $after = $el.children('.cp-sidebarlayout-description').last();
+        if (!$after.length) { $after = $el.children('label, .cp-default-label').first(); }
+        if ($after.length) { $after.after(btn); } else { $el.prepend(btn); }
+    };
+
     var hideCategories = function() {
         APP.$rightside.find('> div').hide();
     };
-    var showCategories = function(cat) {
+    // JezoDrive: the blocks between two headings form one card; mark its
+    // first and last visible block so only the card's corners are rounded.
+    var markGroups = function (cat) {
+        var group = [];
+        var flush = function () {
+            group.forEach(function (el, i) {
+                $(el).toggleClass('jd-first', i === 0)
+                     .toggleClass('jd-last', i === group.length - 1);
+            });
+            group = [];
+        };
+        cat.forEach(function (c) {
+            APP.$rightside.find('> .' + c).each(function () {
+                if ($(this).hasClass('jd-settings-heading')) { return void flush(); }
+                if ($(this).hasClass('cp-sidebar-force-hide') || !$(this).children().length) { return; }
+                group.push(this);
+            });
+        });
+        flush();
+    };
+    var showCategories = function(cat, key) {
         hideCategories();
         cat.forEach(function(c) {
             APP.$rightside.find('.' + c).show();
         });
+        markGroups(cat);
+        if (key && APP.$title) { APP.$title.text(getCategoryName(key)); }
         if (APP.editor) {
             APP.editor.refresh();
         }
     };
 
     var SIDEBAR_ICONS = {
+        general: 'settings',
         account: 'user-account',
-        profile: 'user-profile',
-        drive: 'drive',
-        cursor: 'cursor',
-        code: 'code-pad',
-        pad: 'pad',
-        security: 'lock',
-        kanban: 'kanban',
-        style: 'color-palette',
-        notifications: 'notifications'
+        documents: 'pad',
+        notifications: 'notifications',
+        advanced: 'apps-settings'
     };
-    let SIDEBAR_NAMES = {}; // for extension points
-
-    Messages.settings_cat_notifications = Messages.notificationsPage;
-    Messages.settings_cat_profile = Messages.profileButton;
     var createLeftside = function() {
         var $categories = $('<div>', { 'class': 'cp-sidebarlayout-categories', 'role': 'menu'})
             .appendTo(APP.$leftside);
         APP.$usage = $('<div>', { 'class': 'usage' }).appendTo(APP.$leftside);
-        var active = privateData.category || 'account';
-        if (!categories[active]) { active = 'account'; }
+        // JezoDrive: phones show the list first, then one page with a back
+        // button (drill-in); wide screens show both side by side.
+        var $container = APP.$container;
+        var asked = privateData.category;
+        var active = CATEGORY_ALIASES[asked] || asked || 'general';
+        if (!categories[active]) { active = 'general'; }
+        $container.toggleClass('jd-settings-detail', Boolean(asked && categories[active]));
+        APP.$back = $(h('button.btn.jd-settings-back', { type: 'button' }, [
+            Icons.get('chevron-left'),
+            h('span', Messages.settings_title)
+        ])).prependTo(APP.$rightside).on('click', function () {
+            $container.removeClass('jd-settings-detail');
+            $categories.find('.cp-leftside-active').focus();
+        });
+        APP.$title = $(h('h2.jd-settings-title')).insertAfter(APP.$back);
         Object.keys(categories).forEach(function(key) {
             var iconClass = SIDEBAR_ICONS[key];
             var icon;
@@ -2094,9 +2253,8 @@ define([
                 icon = Icons.get(iconClass);
             }
 
-            let name = SIDEBAR_NAMES[key] ||
-                       Messages['settings_cat_' + key] || key;
-            var $category = $(h('div.cp-sidebarlayout-category', {
+            let name = getCategoryName(key);
+            var $category = $(h('div.cp-sidebarlayout-category.jd-settings-cat-' + key, {
                 'role': 'menuitem',
                 'tabindex': 0,
                 'data-category': key,
@@ -2104,6 +2262,7 @@ define([
             }, [
                 icon,
                 h('span.cp-sidebarlayout-category-name', name),
+                Icons.get('chevron-right', { 'class': 'jd-chevron' })
             ])).appendTo($categories);
 
 
@@ -2121,11 +2280,14 @@ define([
                     common.setHash(key);
                     $categories.find('.cp-leftside-active').removeClass('cp-leftside-active');
                     $category.addClass('cp-leftside-active');
-                    showCategories(categories[key]);
+                    showCategories(categories[key], key);
+                    $container.addClass('jd-settings-detail');
+                    APP.$rightside.scrollTop(0);
+                    window.scrollTo(0, 0);
                 }
             });
         });
-        showCategories(categories[active]);
+        showCategories(categories[active], active);
         common.setHash(active);
     };
 
@@ -2199,9 +2361,20 @@ define([
             $rightside.append(create[f]());
         }*/
         var addItem = function(cssClass) {
+            // JezoDrive: group headings
+            if (cssClass.indexOf('jd-settings-h-') === 0) {
+                var key = 'jd_settings_h_' + cssClass.slice(14);
+                $rightside.append(h('div.cp-sidebarlayout-element.jd-settings-heading.' + cssClass, {
+                    role: 'heading',
+                    'aria-level': '3'
+                }, Messages[key] || ''));
+                return;
+            }
             var item = cssClass.slice(12); // remove 'cp-settings-'
             if (typeof(create[item]) === "function") {
-                $rightside.append(create[item]());
+                var el = create[item]();
+                $rightside.append(el);
+                collapseForm($(el), item);
             }
         };
         for (var cat in categories) {

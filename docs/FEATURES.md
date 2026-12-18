@@ -16,7 +16,7 @@ menu (desktop, English); PDF export was clicked in every app.
 | Chat | Chat with the people in the document |
 | People (1 0) | Who is here: editors and viewers |
 | ^ | Hide the bar for more room |
-| Bell, initials | Notifications, account menu (Profile, Teams, Calendar, Contacts, Settings, Help, About, Log out) |
+| Bell, initials | Notifications, account menu (Teams, Calendar, Settings, Help, About, Log out). Contacts and Public profile are in Settings > Advanced |
 
 **File menu** (same order in every app): New, Snapshots, Save as template,
 History, Tags, Import a template, Import, Make a copy, Export, **Save as PDF**
@@ -66,6 +66,23 @@ printer. The office apps make the PDF themselves and download it.
 | Import | File > Import (replaces the content); uploading an office file (new document); File > Import a template | No | Import overwrites the open document | Import `old.md` into slides |
 | Preview | Preview in code and slides; Present in slides | No | Preview shows it next to the text; Present is full screen | |
 
+## Settings
+
+Laid out like a phone's settings: a list of pages, grouped cards, switches for
+on/off, segmented controls for short choices. Phones show the list, then one
+page with a back button. Old links (`/settings/#security`) still work.
+
+| Page | What is on it |
+| --- | --- |
+| General | Language (English, Deutsch, Slovenčina), Color theme (Automatic, Light, Dark), Download for Windows, Download for Android |
+| Account | Account name, Display name, Avatar; Security: Change password (closed until tapped), 2FA, Log out other sessions; Delete account (closed until tapped) |
+| Documents | Spellcheck, page width, open links directly (Rich text) |
+| Notifications | Comment mentions, calendar reminders |
+| Advanced | Contacts, Public profile (link, description); Editors: cursors, code indent/brackets/spellcheck/font size, kanban tag filter; Files: storing documents, duplicates, thumbnails, download limit, after-login page, tips; Data: backup, import, history trim, cache, remove owned documents, public signing key |
+
+Removed: feedback, safe links (always off), the old language dropdown. Only
+English, German and Slovak are offered (`AppConfig.availableLanguages`).
+
 ## Checks that must stay true
 
 - New > Document and an uploaded .docx open the same editor (also Sheet and
@@ -79,3 +96,5 @@ printer. The office apps make the PDF themselves and download it.
   drive right-click > Share). It closes Share and opens the Access dialog.
   Code: `addAccessButton` in `www/common/inner/share.js`, `onAccess` in
   `www/secureiframe/inner.js` and `www/common/drive-ui.js`.
+- Settings keep their five pages; Contacts and Profile are not in the account
+  menu (Settings > Advanced).

@@ -42,5 +42,24 @@ define(['/common/translations/messages.de.js'], function (Messages) {
     Messages.printText = "Als PDF speichern oder drucken";
     Messages.jd_savePdf = "Als PDF speichern";
 
+    // Settings (www/settings/inner.js)
+    Messages.jd_settings_general = "Allgemein";
+    Messages.jd_settings_account = "Account"; // CryptPad's German strings say "Account"
+    Messages.jd_settings_documents = "Dokumente";
+    Messages.jd_settings_notifications = "Benachrichtigungen";
+    Messages.jd_settings_advanced = "Erweitert";
+    Messages.jd_settings_h_apps = "Apps";
+    Messages.jd_settings_h_security = "Sicherheit";
+    Messages.jd_settings_h_danger = "";
+    Messages.jd_settings_h_people = "Kontakte und Profil";
+    Messages.jd_settings_h_editing = "Editoren";
+    Messages.jd_settings_h_files = "Dateien";
+    Messages.jd_settings_h_data = "Daten";
+    Messages.jd_settings_appsHint = "Öffne Word-, Excel-, PowerPoint-, PDF- und Textdateien direkt vom Computer oder Handy. Die Apps halten sich selbst aktuell.";
+    Messages.jd_downloadWindows = "Für Windows herunterladen";
+    Messages.jd_downloadAndroid = "Für Android herunterladen";
+    Messages.jd_publicProfile = "Öffentliches Profil";
+    Messages.jd_themeAuto = "Automatisch";
+
     return Messages;
 });

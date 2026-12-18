@@ -43,5 +43,24 @@ define(['/common/translations/messages.sk.js'], function (Messages) {
     Messages.printText = "Uložiť ako PDF alebo vytlačiť";
     Messages.jd_savePdf = "Uložiť ako PDF";
 
+    // Settings (www/settings/inner.js)
+    Messages.jd_settings_general = "Všeobecné";
+    Messages.jd_settings_account = "Účet";
+    Messages.jd_settings_documents = "Dokumenty";
+    Messages.jd_settings_notifications = "Upozornenia";
+    Messages.jd_settings_advanced = "Rozšírené";
+    Messages.jd_settings_h_apps = "Aplikácie";
+    Messages.jd_settings_h_security = "Zabezpečenie";
+    Messages.jd_settings_h_danger = "";
+    Messages.jd_settings_h_people = "Kontakty a profil";
+    Messages.jd_settings_h_editing = "Editory";
+    Messages.jd_settings_h_files = "Súbory";
+    Messages.jd_settings_h_data = "Údaje";
+    Messages.jd_settings_appsHint = "Otvárajte súbory Word, Excel, PowerPoint, PDF a textové súbory priamo z počítača alebo telefónu. Aplikácie sa aktualizujú samy.";
+    Messages.jd_downloadWindows = "Stiahnuť pre Windows";
+    Messages.jd_downloadAndroid = "Stiahnuť pre Android";
+    Messages.jd_publicProfile = "Verejný profil";
+    Messages.jd_themeAuto = "Automaticky";
+
     return Messages;
 });

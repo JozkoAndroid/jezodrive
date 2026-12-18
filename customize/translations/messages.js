@@ -45,5 +45,24 @@ define(['/common/translations/messages.js'], function (Messages) {
     Messages.printText = "Save as PDF or print";
     Messages.jd_savePdf = "Save as PDF";
 
+    // Settings (www/settings/inner.js)
+    Messages.jd_settings_general = "General";
+    Messages.jd_settings_account = "Account";
+    Messages.jd_settings_documents = "Documents";
+    Messages.jd_settings_notifications = "Notifications";
+    Messages.jd_settings_advanced = "Advanced";
+    Messages.jd_settings_h_apps = "Apps";
+    Messages.jd_settings_h_security = "Security";
+    Messages.jd_settings_h_danger = "";
+    Messages.jd_settings_h_people = "Contacts and profile";
+    Messages.jd_settings_h_editing = "Editors";
+    Messages.jd_settings_h_files = "Files";
+    Messages.jd_settings_h_data = "Data";
+    Messages.jd_settings_appsHint = "Open Word, Excel, PowerPoint, PDF and text files straight from your computer or phone. The apps keep themselves up to date.";
+    Messages.jd_downloadWindows = "Download for Windows";
+    Messages.jd_downloadAndroid = "Download for Android";
+    Messages.jd_publicProfile = "Public profile";
+    Messages.jd_themeAuto = "Automatic";
+
     return Messages;
 });
