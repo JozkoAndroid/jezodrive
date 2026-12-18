@@ -79,7 +79,8 @@ define([
     };
 
     var mkSlidePreviewPane = function (framework, $contentContainer) {
-        var $previewButton = framework._.sfCommon.createButton('preview', true);
+        var $previewButton = framework._.sfCommon.createButton('preview', true)
+            .addClass('jd-preview-toggle'); // JezoDrive: hidden on phones (mkPhoneMode)
         $previewButton.click(function () {
             var $c = $contentContainer;
             if ($c.hasClass('cp-app-slide-preview')) {
@@ -104,6 +105,37 @@ define([
                 $previewButton.click();
             }
         });
+        return $previewButton; // JezoDrive: for mkPhoneMode
+    };
+
+    // JezoDrive Studio, phone (DESIGN.md, "Slide editor, phone"): the editor
+    // opens on the preview, with Edit and Present at the bottom; Edit shows
+    // the Markdown and Preview goes back. app-slide.less applies it below 600px.
+    var mkPhoneMode = function ($root, editor, $previewButton, present) {
+        var toggle = h('button.btn.btn-default.jd-phone-toggle');
+        var presentBtn = h('button.btn.btn-primary', Messages.jd_slidePresent);
+        $(presentBtn).click(present);
+        var editing = function () {
+            return $root.hasClass('jd-phone-edit') || !$root.hasClass('cp-app-slide-preview');
+        };
+        var render = function () {
+            $(toggle).text(editing() ? Messages.jd_slidePreview : Messages.jd_slideEdit);
+        };
+        $(toggle).click(function () {
+            if (editing()) {
+                $root.removeClass('jd-phone-edit');
+                if (!$root.hasClass('cp-app-slide-preview')) { $previewButton.click(); }
+                Slide.updateFontSize();
+            } else {
+                $root.addClass('jd-phone-edit');
+                editor.refresh();
+            }
+            render();
+        });
+        // the toolbar's preview switch also changes the mode
+        new MutationObserver(render).observe($root[0], { attributes: true, attributeFilter: ['class'] });
+        $root.append(h('div.jd-phone-actions', [ toggle, presentBtn ]));
+        render();
     };
 
     var mkThemeButton = function (framework) {
@@ -779,7 +811,7 @@ define([
         var colors = mkColorConfiguration(framework, $modal, slideOptions);
         mkDesignButton(framework, editor);
         mkFilePicker(framework, editor);
-        mkSlidePreviewPane(framework, $contentContainer);
+        var $previewButton = mkSlidePreviewPane(framework, $contentContainer);
         mkStudioEditor(framework, editor);
 
         // JezoDrive auto-fit: tell the editor which slides are too full even
@@ -889,6 +921,7 @@ define([
             framework._.sfCommon.createButton('present', true).addClass('jd-present')
                 .click(enterPresentationMode)
         );
+        mkPhoneMode($contentContainer, editor, $previewButton, enterPresentationMode);
         if (isPresentMode) { enterPresentationMode(); }
 
         editor.on('change', framework.localChange);

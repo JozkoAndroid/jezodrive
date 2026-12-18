@@ -222,6 +222,58 @@
         }
     }
 
+    // JezoDrive Studio, phone (inner.js mkPhoneMode): the slide or the
+    // Markdown, one at a time, and a floating bar with the two actions
+    .jd-phone-actions { display: none; }
+    @media (max-width: @browser_media-medium-screen) {
+        #cp-app-slide-editor {
+            padding-bottom: 88px;
+            box-sizing: border-box;
+            &.cp-app-slide-preview:not(.jd-phone-edit) {
+                #cp-app-slide-editor-container { display: none; }
+                .cp-app-slide-viewer {
+                    padding: 16px 16px 8px;
+                    div#cp-app-slide-modal:not(.cp-app-slide-shown) {
+                        flex: none;
+                        width: 100%;
+                        aspect-ratio: 16 / 9;
+                    }
+                }
+            }
+            &.jd-phone-edit .cp-app-slide-viewer { display: none; }
+            &.cp-app-slide-preview.jd-phone-edit #cp-app-slide-editor-container {
+                flex: 1;
+                width: 100%;
+                max-width: 100%;
+                border-right: 0;
+            }
+        }
+        .jd-phone-actions {
+            display: flex;
+            gap: 12px;
+            position: fixed;
+            left: 12px;
+            right: 12px;
+            bottom: 12px;
+            z-index: 100;
+            padding: 8px;
+            border-radius: 20px;
+            background: @jd_raise;
+            box-shadow: @jd_shadow;
+            .btn { flex: 1; height: 52px; margin: 0; font-size: 16px; }
+            .btn-default, .btn-default:hover, .btn-default:focus, .btn-default:active {
+                background: @jd_raise;
+                border: 1px solid @jd_border;
+                color: @jd_text;
+                box-shadow: none;
+            }
+            .btn:focus:not(:focus-visible) { outline: none; box-shadow: none; }
+        }
+        // Present and the preview switch are in that bar on phones
+        .cp-toolbar-container .cp-toolbar .cp-toolbar-bottom button.jd-present,
+        .cp-toolbar-container .cp-toolbar .cp-toolbar-bottom button.jd-preview-toggle { display: none; }
+    }
+
     /* Slide position (print mode) */
     // JezoDrive: one 16:9 page per slide (@page in print-landscape.css), with
     // the same proportions as the screen (font 11.25% of the slide width) so

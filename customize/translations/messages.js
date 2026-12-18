@@ -23,6 +23,9 @@ define(['/common/translations/messages.js'], function (Messages) {
     Messages.jd_layout_image_left = "Image left";
     Messages.jd_layout_image_right = "Image right";
     Messages.jd_slideFilmstrip = "Slides";
+    Messages.jd_slideEdit = "Edit";
+    Messages.jd_slidePreview = "Preview";
+    Messages.jd_slidePresent = "Present";
     Messages.jd_slideN = "Slide {0}";
 
     // Studio drive (DESIGN.md, "Words")

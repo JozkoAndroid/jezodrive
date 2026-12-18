@@ -22,6 +22,9 @@ define(['/common/translations/messages.sk.js'], function (Messages) {
     Messages.jd_layout_image_left = "Obrázok vľavo";
     Messages.jd_layout_image_right = "Obrázok vpravo";
     Messages.jd_slideFilmstrip = "Snímky";
+    Messages.jd_slideEdit = "Upraviť";
+    Messages.jd_slidePreview = "Náhľad";
+    Messages.jd_slidePresent = "Prezentovať";
     Messages.jd_slideN = "Snímka {0}";
 
     // Studio drive
