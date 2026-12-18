@@ -67,5 +67,7 @@ define(['/common/translations/messages.js'], function (Messages) {
     // JezoDrive: invite only (deploy-steps.sh closes registration)
     Messages.register_registrationIsClosed = "JezoDrive is invite only. Ask the person who runs it for an invitation link.";
 
+    Messages.jd_storageUsed = "{0} used";
+
     return Messages;
 });

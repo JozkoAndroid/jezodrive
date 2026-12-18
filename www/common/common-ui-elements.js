@@ -1485,6 +1485,17 @@ define([
             var limit = data.limit;
             var plan = data.plan;
             $container.html('');
+            // JezoDrive: no quotas. The server's limit is 1 TB (deploy/config/config.js),
+            // so show only how much is used: no bar, no warning colours.
+            if (limit >= 1024 * 1024 * 1024 * 1024) {
+                var big = Util.magnitudeOfBytes(usage) === 'GB';
+                var used = big ? Messages._getKey('formattedGB', [Util.bytesToGigabytes(usage)])
+                               : Messages._getKey('formattedMB', [Util.bytesToMegabytes(usage)]);
+                $container.addClass('jd-limit-nobar').append($('<span>', {
+                    'class': 'cp-limit-usage-text'
+                }).text(Messages._getKey('jd_storageUsed', [used])));
+                return;
+            }
             var unit = Util.magnitudeOfBytes(limit);
 
             usage = unit === 'GB'? Util.bytesToGigabytes(usage):

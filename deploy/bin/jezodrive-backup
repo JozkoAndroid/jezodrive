@@ -1,39 +1,123 @@
 #!/usr/bin/env bash
 # Nightly backup of JezoDrive data to MEGA (rclone remote "jezodrive-mega").
-# CryptPad stores only encrypted documents, so the archive holds ciphertext.
-# Run by jezodrive-backup.timer; run by hand with: sudo jezodrive-backup
+# CryptPad stores only encrypted documents, so MEGA holds ciphertext.
+# Run by jezodrive-backup.timer; by hand: sudo jezodrive-backup
+#
+# Layout on MEGA (folder jezodrive-backups/), see docs/STORAGE.md:
+#   mirror/             the big, mostly append-only data, one copy:
+#                       datastore/, blob/, data/archive/
+#   changes/<stamp>/    what a night's sync replaced or deleted in mirror/
+#                       (kept KEEP_DAYS days, so a deleted file can come back)
+#   state/jezodrive-state-<stamp>.tar.gz
+#                       everything else, small: logins (block/), pins,
+#                       decrees, the connector, config (kept KEEP_DAYS days)
+# One copy of the big data plus a little per day, instead of a full archive
+# every night (14 full copies filled MEGA's free 20 GB at about 1.4 GB).
+#
+# Writes $STATUS_DIR/backup.json for jezodrive-status (the site check reads
+# it and opens an issue when the backup is old or MEGA is almost full).
 set -euo pipefail
 
 REMOTE="jezodrive-mega"
 DEST="${REMOTE}:jezodrive-backups"
 KEEP_DAYS=14
-RCLONE_CONF=/root/.config/rclone/rclone.conf
+RCLONE_CONF=${RCLONE_CONF:-/root/.config/rclone/rclone.conf}
+ROOT=${JD_ROOT:-}                       # tests run against a fake root
+DATA="$ROOT/var/lib/jezodrive"
+STATUS_DIR=${STATUS_DIR:-/var/lib/jezodrive-status}
 
-if ! rclone --config "$RCLONE_CONF" listremotes 2>/dev/null | grep -qx "${REMOTE}:"; then
+rc() { rclone --config "$RCLONE_CONF" "$@"; }
+
+write_status() {    # $1 = ok|failed
+    mkdir -p "$STATUS_DIR"
+    local about used="" total="" pct="null" last_ok="null"
+    # MEGA reports used/total; some remotes do not.
+    if about=$(rc about "${REMOTE}:" --json 2>/dev/null); then
+        used=$(jq -r '.used // empty' <<<"$about")
+        total=$(jq -r '.total // empty' <<<"$about")
+    fi
+    if [ -n "$used" ] && [ -n "$total" ] && [ "$total" -gt 0 ]; then
+        pct=$(( used * 100 / total ))
+    else
+        used="null"
+    fi
+    if [ "$1" = ok ]; then
+        last_ok="\"$(date -u +%Y-%m-%dT%H:%M:%SZ)\""
+    elif [ -s "$STATUS_DIR/backup.json" ]; then
+        last_ok=$(jq -c '.last_ok' "$STATUS_DIR/backup.json" 2>/dev/null || echo null)
+    fi
+    local first_seen
+    first_seen=$(jq -c '.first_seen // null' "$STATUS_DIR/backup.json" 2>/dev/null || echo null)
+    printf '{"result":"%s","last_ok":%s,"mega_used_bytes":%s,"mega_used_pct":%s,"first_seen":%s}\n' \
+        "$1" "$last_ok" "$used" "$pct" "${first_seen:-null}" > "$STATUS_DIR/backup.json.tmp"
+    mv "$STATUS_DIR/backup.json.tmp" "$STATUS_DIR/backup.json"
+}
+
+if ! rc listremotes 2>/dev/null | grep -qx "${REMOTE}:"; then
     echo "No rclone remote '${REMOTE}'. Set it up with: sudo bash /opt/jezodrive/deploy/install.sh --reconfigure-backup" >&2
     exit 1
 fi
 
 stamp=$(date -u +%Y-%m-%dT%H%MZ)
 tmp=$(mktemp -d /var/tmp/jezodrive-backup.XXXXXX)
-trap 'rm -rf "$tmp"' EXIT
-archive="$tmp/jezodrive-${stamp}.tar.gz"
+finish() {
+    local code=$?
+    rm -rf "$tmp"
+    [ "$code" -eq 0 ] || write_status failed || true
+}
+trap finish EXIT
 
-# Hot copy while CryptPad runs. Its files are mostly append-only logs, which
-# restore fine. tar exits 1 when a file changed while it was read: accept that.
+# 1. Small state archive. Hot copy while CryptPad runs; tar exits 1 when a
+#    file changed while it was read: accept that.
 paths=()
 for p in var/lib/jezodrive var/lib/jezodrive-connector opt/jezodrive/config/config.js opt/jezodrive/config/infra.js etc/jezodrive/jezodrive.env; do
-    [ -e "/$p" ] && paths+=("$p")
+    [ -e "$ROOT/$p" ] && paths+=("$p")
 done
-rc=0
-tar --warning=no-file-changed -czf "$archive" -C / "${paths[@]}" || rc=$?
-if [ "$rc" -gt 1 ]; then
-    echo "tar failed with exit code $rc" >&2
-    exit "$rc"
+archive="$tmp/jezodrive-state-${stamp}.tar.gz"
+status=0
+tar --warning=no-file-changed -czf "$archive" -C "${ROOT:-/}" \
+    --exclude=var/lib/jezodrive/datastore \
+    --exclude=var/lib/jezodrive/blob \
+    --exclude=var/lib/jezodrive/data/archive \
+    --exclude=var/lib/jezodrive/data/blobstage \
+    --exclude=var/lib/jezodrive/data/logs \
+    "${paths[@]}" || status=$?
+if [ "$status" -gt 1 ]; then
+    echo "tar failed with exit code $status" >&2
+    exit "$status"
 fi
+rc copy "$archive" "$DEST/state/" --retries 3
+echo "State: $(du -h "$archive" | cut -f1) -> state/$(basename "$archive")"
 
-echo "Archive: $(du -h "$archive" | cut -f1)"
-rclone --config "$RCLONE_CONF" copy "$archive" "$DEST/" --retries 3
-# Keep the last KEEP_DAYS days of archives.
-rclone --config "$RCLONE_CONF" delete "$DEST/" --min-age "${KEEP_DAYS}d" --include "jezodrive-*.tar.gz"
-echo "Backup uploaded to ${DEST}/jezodrive-${stamp}.tar.gz"
+# 2. Mirror the big data. MEGA keeps no modification times, so rclone
+#    compares sizes: these files only grow (documents are append-only logs)
+#    or never change (uploaded files). What the sync replaces or deletes is
+#    moved to changes/<stamp>/ instead of being lost.
+for d in datastore blob data/archive; do
+    [ -d "$DATA/$d" ] || continue
+    rc sync "$DATA/$d" "$DEST/mirror/$d" \
+        --backup-dir "$DEST/changes/$stamp/$d" \
+        --size-only --retries 3 --transfers 4 --stats-one-line --stats 0
+done
+echo "Mirror updated: mirror/"
+
+# 3. Forget what is older than KEEP_DAYS. Folders and archives are dated by
+#    name, so this does not depend on MEGA's timestamps.
+cutoff=$(date -u -d "-${KEEP_DAYS} days" +%Y-%m-%dT%H%MZ)
+while read -r dir; do
+    dir=${dir%/}
+    if [ -n "$dir" ] && [[ "$dir" < "$cutoff" ]]; then
+        rc purge "$DEST/changes/$dir" && echo "removed changes/$dir"
+    fi
+done < <(rc lsf --dirs-only "$DEST/changes/" 2>/dev/null || true)
+while read -r f; do
+    s=${f#jezodrive-state-}; s=${s%.tar.gz}
+    if [ -n "$f" ] && [[ "$s" < "$cutoff" ]]; then
+        rc deletefile "$DEST/state/$f" && echo "removed state/$f"
+    fi
+done < <(rc lsf --files-only "$DEST/state/" 2>/dev/null || true)
+# Full archives from the old nightly backup age out the same way.
+rc delete "$DEST/" --max-depth 1 --min-age "${KEEP_DAYS}d" --include "jezodrive-*.tar.gz" 2>/dev/null || true
+
+write_status ok
+echo "Backup done ($stamp)."

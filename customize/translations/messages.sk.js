@@ -65,5 +65,7 @@ define(['/common/translations/messages.sk.js'], function (Messages) {
     // JezoDrive: invite only (deploy-steps.sh closes registration)
     Messages.register_registrationIsClosed = "JezoDrive je len na pozvánku. Požiadaj toho, kto ho spravuje, o odkaz s pozvánkou.";
 
+    Messages.jd_storageUsed = "Využité: {0}";
+
     return Messages;
 });

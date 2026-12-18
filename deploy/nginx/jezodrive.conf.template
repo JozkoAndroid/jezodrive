@@ -77,6 +77,14 @@ server {
         add_header Cache-Control "no-cache" always;
     }
 
+    # Disk and backup status for the site check (deploy/bin/jezodrive-status):
+    # percentages and times only.
+    location = /jd-status.json {
+        alias /var/lib/jezodrive-status/status.json;
+        default_type application/json;
+        add_header Cache-Control "no-store" always;
+    }
+
     # Claude connector (connector/, jezodrive-connector.service): MCP and its
     # OAuth sign-in. It answers only for ${MAIN_DOMAIN} (404 on the sandbox).
     location ^~ /claude/ {

@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Writes /var/lib/jezodrive-status/status.json every 10 minutes
+# (jezodrive-status.timer). nginx serves it as /jd-status.json; the site
+# check (deploy/bin/ci-site-check) reads it and opens a GitHub issue when the
+# disk or MEGA is almost full or the last good backup is too old.
+# Only percentages and times: nothing private.
+set -euo pipefail
+
+STATUS_DIR=${STATUS_DIR:-/var/lib/jezodrive-status}
+DATA=${DATA:-/var/lib/jezodrive}
+mkdir -p "$STATUS_DIR"
+
+read -r disk_pct disk_free_kb < <(df -P -k "$DATA" | awk 'NR==2 { gsub("%","",$5); print $5, $4 }')
+timer=false
+systemctl is-enabled --quiet jezodrive-backup.timer 2>/dev/null && timer=true
+# Backups just switched on: remember since when, so the site check gives the
+# first nightly run two days before it calls the backup missing.
+if [ "$timer" = true ] && [ ! -s "$STATUS_DIR/backup.json" ]; then
+    printf '{"result":"pending","last_ok":null,"mega_used_pct":null,"first_seen":"%s"}\n' \
+        "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$STATUS_DIR/backup.json"
+fi
+backup='null'
+if [ -s "$STATUS_DIR/backup.json" ] && jq -e . "$STATUS_DIR/backup.json" >/dev/null 2>&1; then
+    backup=$(jq -c '{result, last_ok, mega_used_pct, first_seen}' "$STATUS_DIR/backup.json")
+fi
+printf '{"time":"%s","disk_used_pct":%s,"disk_free_gb":%s,"backup_enabled":%s,"backup":%s}\n' \
+    "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$disk_pct" "$(( disk_free_kb / 1024 / 1024 ))" \
+    "$timer" "$backup" > "$STATUS_DIR/status.json.tmp"
+chmod 644 "$STATUS_DIR/status.json.tmp"
+mv "$STATUS_DIR/status.json.tmp" "$STATUS_DIR/status.json"

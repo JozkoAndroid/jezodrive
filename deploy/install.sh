@@ -172,7 +172,7 @@ say "Installing system packages"
 echo "iptables-persistent iptables-persistent/autosave_v4 boolean true" | debconf-set-selections
 echo "iptables-persistent iptables-persistent/autosave_v6 boolean true" | debconf-set-selections
 apt-get update -q
-apt-get install -y -q ca-certificates curl git unzip gnupg openssl sudo \
+apt-get install -y -q ca-certificates curl git unzip gnupg openssl sudo jq \
     nginx certbot gettext-base dnsutils \
     iptables-persistent netfilter-persistent \
     build-essential python3
@@ -234,7 +234,7 @@ note "code: $APP   data: $DATA   settings: $ETC"
 
 install_helpers() {
     local f changed=0
-    for f in jezodrive-deploy jezodrive-duckdns jezodrive-backup jezodrive-connector; do
+    for f in jezodrive-deploy jezodrive-duckdns jezodrive-backup jezodrive-restore jezodrive-status jezodrive-connector; do
         install -o root -g root -m 755 "$APP/deploy/bin/$f" "/usr/local/bin/$f"
     done
     for f in "$APP"/deploy/systemd/*; do

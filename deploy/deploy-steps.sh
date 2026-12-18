@@ -36,7 +36,9 @@ sync_file() {
 }
 
 step "Server helpers and services"
-for f in jezodrive-deploy jezodrive-duckdns jezodrive-backup jezodrive-connector; do
+# jq: used by jezodrive-backup and jezodrive-status.
+command -v jq >/dev/null || apt-get install -y -q jq >/dev/null || echo "could not install jq (apt busy?); next deploy tries again"
+for f in jezodrive-deploy jezodrive-duckdns jezodrive-backup jezodrive-restore jezodrive-status jezodrive-connector; do
     sync_file "$APP/deploy/bin/$f" "/usr/local/bin/$f" 755 || true
 done
 units_changed=0
@@ -54,6 +56,10 @@ if ! id -u jdconnector >/dev/null 2>&1; then
     useradd --system --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin jdconnector
 fi
 systemctl enable --quiet jezodrive-connector.service
+# Disk and backup status for the site check (served as /jd-status.json).
+install -d -o root -g root -m 755 /var/lib/jezodrive-status
+systemctl enable --now --quiet jezodrive-status.timer
+systemctl start jezodrive-status.service || true
 
 step "nginx"
 # Keep the site config in step with the repo once install.sh has set up HTTPS.
@@ -235,7 +241,7 @@ last_backup=$(systemctl show jezodrive-backup.service -p ExecMainExitTimestamp -
 backup_result=$(systemctl show jezodrive-backup.service -p Result --value)
 row "last backup" "${last_backup:-never} (${backup_result:-?})"
 row "data size" "$(du -sh /var/lib/jezodrive 2>/dev/null | cut -f1)"
-row "disk free (/)" "$(df -h --output=avail / | tail -n1 | tr -d ' ')"
+row "disk (/)" "$(df -h --output=avail,size,pcent / | tail -n1 | awk '{print $1 " free of " $2 " (" $3 " used)"}')"
 row "memory free" "$(free -m | awk '/^Mem:/ {print $7 " MB of " $2 " MB"}')"
 
 if [ "$failed" = 1 ]; then

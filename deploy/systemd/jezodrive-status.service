@@ -1,0 +1,7 @@
+[Unit]
+Description=JezoDrive: write disk and backup status for the site check
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/jezodrive-status
+Nice=10

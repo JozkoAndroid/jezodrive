@@ -46,8 +46,8 @@ To stop a server on purpose, disable that workflow first.
 1. Let `oracle-launch.yml` create `jezodrive` (A1), or run it again.
 2. On the old server, so it stops claiming the names:
    `sudo jezodrive-backup && sudo systemctl disable --now jezodrive-duckdns.timer`.
-3. On the new one: run `bootstrap.sh` (First install), then the Restore steps
-   below. DuckDNS points the names at the new IP by itself.
+3. On the new one: run `bootstrap.sh` (First install), then
+   `sudo jezodrive-restore`. DuckDNS points the names at the new IP by itself.
 4. Update the three deploy secrets it prints, disable "Keep server running",
    terminate `jezodrive-micro` in the Oracle console, enable it again.
 
@@ -85,7 +85,9 @@ the first-admin link and what is left to do. Running it again is safe.
 
 Services: `cryptpad` (the app, port 3000 behind nginx), `nginx`,
 `jezodrive-duckdns.timer` (every 5 minutes), `jezodrive-backup.timer`
-(03:30 nightly), `certbot.timer` (certificate renewal).
+(03:30 nightly), `jezodrive-status.timer` (disk and backup status every
+10 minutes, served as `/jd-status.json` for the site check),
+`certbot.timer` (certificate renewal).
 
 Domains: `jezodrive.duckdns.org` (the app), `sandbox.jezodrive.duckdns.org`
 (CryptPad's sandbox origin, required for security) and
@@ -100,7 +102,9 @@ Domains: `jezodrive.duckdns.org` (the app), `sandbox.jezodrive.duckdns.org`
 | `deploy-steps.sh` | writes config, installs packages, builds, restarts, health report |
 | `bin/jezodrive-deploy` | pulls `main`, then runs `deploy-steps.sh` (used by GitHub Actions) |
 | `bin/jezodrive-duckdns` | points the DuckDNS names at this server |
-| `bin/jezodrive-backup` | packs `/var/lib/jezodrive` and uploads it to MEGA, keeps 14 days |
+| `bin/jezodrive-backup` | nightly backup to MEGA (mirror + small daily archive, 14 days) |
+| `bin/jezodrive-restore` | puts the newest MEGA backup back (`--list` shows them) |
+| `bin/jezodrive-status` | writes disk and backup status for the site check |
 | `config/config.js` | CryptPad server config (paths, limits) |
 | `config/infra.js.template` | CryptPad origins and ports |
 | `nginx/`, `systemd/` | web server and service files |
@@ -119,31 +123,30 @@ contain secrets or the first-admin link.
 
 ## Backups
 
-Nightly at 03:30 a `.tar.gz` of `/var/lib/jezodrive`, the connector login
-(`/var/lib/jezodrive-connector`) and the config files
-goes to the MEGA folder `jezodrive-backups`; older than 14 days is deleted.
-Documents are encrypted by CryptPad before they reach the server, so the
-archives hold ciphertext. Mind the 20 GB of a free MEGA account: 14 copies of
-your data must fit.
+Nightly at 03:30 to the MEGA folder `jezodrive-backups` (details, sizes and
+what happens when space runs low: `docs/STORAGE.md`):
 
-The MEGA account must not use two-factor login (rclone cannot answer a code
-each night). Use a separate MEGA account for backups if needed.
+- `mirror/`: one copy of documents, uploaded files and deleted documents;
+- `changes/<date>/`: what a night replaced or deleted there, kept 14 days;
+- `state/`: a small archive per night (logins, pins, admin settings, the
+  Claude connector, config), kept 14 days.
+
+Documents are encrypted by CryptPad before they reach the server, so MEGA
+holds ciphertext. The MEGA account must not use two-factor login (rclone
+cannot answer a code each night). Use a separate MEGA account for backups if
+needed.
 
 ```bash
 sudo jezodrive-backup                                    # back up now
 sudo bash /opt/jezodrive/deploy/install.sh --reconfigure-backup   # new MEGA login
+sudo jezodrive-restore --list                            # what is on MEGA
+sudo jezodrive-restore                                   # put the newest back
 ```
 
-Restore (replaces the current data):
+`jezodrive-restore` stops the app, moves the current data aside to
+`/var/lib/jezodrive.before-restore-<time>`, downloads, and starts the app
+again. It also reads the full archives of the old backup (before Dec 2026).
 
-```bash
-sudo rclone --config /root/.config/rclone/rclone.conf lsf jezodrive-mega:jezodrive-backups
-sudo rclone --config /root/.config/rclone/rclone.conf copy jezodrive-mega:jezodrive-backups/ARCHIVE.tar.gz /var/tmp/
-sudo systemctl stop cryptpad
-sudo mv /var/lib/jezodrive /var/lib/jezodrive.old
-sudo tar -xzf /var/tmp/ARCHIVE.tar.gz -C / var/lib/jezodrive var/lib/jezodrive-connector
-sudo systemctl start cryptpad
-```
 
 ## Rebuild fast (server lost or broken)
 
@@ -161,7 +164,7 @@ build a new one. About 30 minutes of waiting, 5 of typing.
    Type the DuckDNS token (duckdns.org, top of the page) and the MEGA backup
    login when asked; answer yes to the office editors. DuckDNS moves the
    names to the new IP by itself.
-4. Restore the newest backup: the commands under Restore (Backups, below).
+4. Restore the newest backup: `sudo jezodrive-restore`.
    That brings back every account, document, file and the Claude connector
    login (archives from before 2026-12-19 have no connector login: tar says
    "Not found in archive", and you run `sudo jezodrive-connector

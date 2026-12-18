@@ -32,6 +32,51 @@ done
 issue=$(gh issue list --repo "$REPO" --label site-down --state open --limit 1 \
     --json number,createdAt,labels --jq '.[0] // empty')
 
+# Disk, MEGA and backup, from /jd-status.json (deploy/bin/jezodrive-status).
+# Prints one line per problem; nothing when all is well or there is no file.
+attention() {
+    local js
+    js=$(curl -s --max-time 20 "$SITE/jd-status.json") || return 0
+    jq -e .time >/dev/null 2>&1 <<<"$js" || return 0
+    jq -r '[
+        (if .disk_used_pct >= 85 then "The server disk is \(.disk_used_pct)% full (\(.disk_free_gb) GB free)." else empty end),
+        (if (.backup.mega_used_pct // 0) >= 85 then "MEGA is \(.backup.mega_used_pct)% full." else empty end),
+        (if .backup_enabled and (((.backup.last_ok // .backup.first_seen // "1970-01-01T00:00:00Z") | fromdateiso8601) < (now - 172800))
+            then "No good backup for over 2 days (last: \(.backup.last_ok // "never"))." else empty end),
+        (if (.time | fromdateiso8601) < (now - 3600) then "The status file is over an hour old (jezodrive-status.timer)." else empty end)
+    ] | .[]' <<<"$js"
+}
+
+check_attention() {
+    local problems open
+    problems=$(attention)
+    open=$(gh issue list --repo "$REPO" --label needs-attention --state open --limit 1 \
+        --json number --jq '.[0].number // empty')
+    if [ -z "$problems" ]; then
+        if [ -n "$open" ]; then
+            gh issue comment "$open" --repo "$REPO" --body "All fine again at $(date -u '+%Y-%m-%d %H:%M UTC')."
+            gh issue close "$open" --repo "$REPO"
+        fi
+        return 0
+    fi
+    echo "::warning::$problems"
+    [ -z "$open" ] || return 0
+    local list
+    # shellcheck disable=SC2001
+    list=$list
+    gh label create needs-attention --repo "$REPO" --color D93F0B \
+        --description "Disk, MEGA or backup needs a look" 2>/dev/null || true
+    gh issue create --repo "$REPO" --label needs-attention \
+        --title "JezoDrive needs attention: space or backup" \
+        --body "@$OWNER the site works, but:
+
+$(sed 's/^/- /' <<<"$problems")
+
+What to do: docs/STORAGE.md, \"When space runs low\".
+This issue closes itself when all is fine again.
+Run: $RUN_URL"
+}
+
 if [ -z "$bad" ]; then
     echo "Site is up."
     if [ -n "$issue" ]; then
@@ -39,6 +84,7 @@ if [ -z "$bad" ]; then
         gh issue comment "$n" --repo "$REPO" --body "Back up at $(date -u '+%Y-%m-%d %H:%M UTC'). Nothing to do."
         gh issue close "$n" --repo "$REPO"
     fi
+    check_attention || echo "could not check disk and backup status"
     exit 0
 fi
 

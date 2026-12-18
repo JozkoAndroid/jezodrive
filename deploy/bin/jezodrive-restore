@@ -1,0 +1,100 @@
+#!/usr/bin/env bash
+# Put the newest MEGA backup back on this server (docs/STORAGE.md).
+#   sudo jezodrive-restore            newest backup
+#   sudo jezodrive-restore --list     show what is on MEGA
+#   sudo jezodrive-restore STAMP      the state archive of that night
+#                                     (e.g. 2026-12-18T0330Z; the big data
+#                                     always comes from mirror/, the newest)
+# The current data is moved aside to /var/lib/jezodrive.before-restore-<time>
+# first, so nothing is lost. MEGA's free plan limits downloads per few hours:
+# a big restore can pause and continue on its own.
+set -euo pipefail
+
+REMOTE="jezodrive-mega"
+SRC="${REMOTE}:jezodrive-backups"
+RCLONE_CONF=${RCLONE_CONF:-/root/.config/rclone/rclone.conf}
+ROOT=${JD_ROOT:-}                       # tests run against a fake root
+DATA="$ROOT/var/lib/jezodrive"
+CONN="$ROOT/var/lib/jezodrive-connector"
+SERVICES=${SERVICES-cryptpad.service jezodrive-connector.service}
+
+rc() { rclone --config "$RCLONE_CONF" "$@"; }
+
+if [ -z "$ROOT" ] && [ "$(id -u)" -ne 0 ]; then
+    echo "Run as root: sudo jezodrive-restore" >&2
+    exit 1
+fi
+if ! rc listremotes 2>/dev/null | grep -qx "${REMOTE}:"; then
+    echo "No rclone remote '${REMOTE}'. Set it up first: sudo bash /opt/jezodrive/deploy/install.sh --reconfigure-backup" >&2
+    exit 1
+fi
+
+if [ "${1:-}" = "--list" ]; then
+    echo "State archives (one per night):"
+    rc lsf --files-only "$SRC/state/" 2>/dev/null | sort | sed 's/^/  /' || true
+    echo "Older full archives:"
+    rc lsf --files-only --max-depth 1 "$SRC/" --include "jezodrive-*.tar.gz" 2>/dev/null | sort | sed 's/^/  /' || true
+    echo "Mirror size:"
+    rc size "$SRC/mirror/" 2>/dev/null | sed 's/^/  /' || echo "  (no mirror yet)"
+    exit 0
+fi
+
+# Pick the archive: the state archive of the night asked for, else the
+# newest one, else the newest full archive from the old backup.
+want=${1:-}
+state=$(rc lsf --files-only "$SRC/state/" 2>/dev/null | grep -E '^jezodrive-state-.*\.tar\.gz$' | sort | { if [ -n "$want" ]; then grep -F "$want"; else cat; fi; } | tail -1 || true)
+full=""
+if [ -n "$state" ]; then
+    archive="state/$state"
+else
+    [ -z "$want" ] || { echo "No state archive for '$want'. See: sudo jezodrive-restore --list" >&2; exit 1; }
+    full=$(rc lsf --files-only --max-depth 1 "$SRC/" --include "jezodrive-*.tar.gz" 2>/dev/null | sort | tail -1 || true)
+    [ -n "$full" ] || { echo "No backup found on MEGA." >&2; exit 1; }
+    archive="$full"
+fi
+echo "Restoring from $archive${full:+ (old full backup)}"
+
+tmp=$(mktemp -d /var/tmp/jezodrive-restore.XXXXXX)
+trap 'rm -rf "$tmp"' EXIT
+rc copy "$SRC/$archive" "$tmp/" --retries 5
+file="$tmp/$(basename "$archive")"
+
+# shellcheck disable=SC2086
+[ -z "$SERVICES" ] || systemctl stop $SERVICES || true
+
+aside=""
+if [ -d "$DATA" ] && [ -n "$(ls -A "$DATA" 2>/dev/null)" ]; then
+    aside="$DATA.before-restore-$(date -u +%Y%m%dT%H%M%SZ)"
+    mv "$DATA" "$aside"
+    echo "Current data moved to $aside"
+fi
+if [ -d "$CONN" ] && [ -n "$(ls -A "$CONN" 2>/dev/null)" ]; then
+    mv "$CONN" "$CONN.before-restore-$(date -u +%Y%m%dT%H%M%SZ)"
+fi
+
+# Only the data: code, config and secrets come from the repo and install.sh.
+tar -xzf "$file" -C "${ROOT:-/}" var/lib/jezodrive var/lib/jezodrive-connector 2>/dev/null \
+    || tar -xzf "$file" -C "${ROOT:-/}" var/lib/jezodrive
+echo "Restored logins, pins and settings from $(basename "$archive")"
+
+if [ -z "$full" ]; then
+    for d in datastore blob data/archive; do
+        if rc lsf --max-depth 1 "$SRC/mirror/$d/" >/dev/null 2>&1; then
+            echo "Downloading $d ..."
+            mkdir -p "$DATA/$d"
+            rc copy "$SRC/mirror/$d" "$DATA/$d" --retries 10 --transfers 4 \
+                --stats-one-line --stats 30s
+        fi
+    done
+fi
+
+if [ -z "$ROOT" ]; then
+    chown -R cryptpad:cryptpad "$DATA"
+    if [ -d "$CONN" ] && id -u jdconnector >/dev/null 2>&1; then
+        chown -R jdconnector:jdconnector "$CONN"
+    fi
+fi
+# shellcheck disable=SC2086
+[ -z "$SERVICES" ] || systemctl start $SERVICES
+echo "Done. Open the site and log in to check."
+[ -z "$aside" ] || echo "When all is well: sudo rm -rf $aside"

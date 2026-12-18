@@ -45,6 +45,9 @@ error here the day it happens: what broke, why, the fix, how to avoid it.
 | **(owner)** Deploy "Load key: error in libcrypto" | Secret pasted without BEGIN/END lines, or with extra spaces | Workflow rebuilds the key from the base64 body | Parse pasted secrets defensively, log only lengths |
 | Port 3010 taken | CryptPad workers use it | Connector on 3100 | Check ports CryptPad uses before picking one |
 | EADDRINUSE on restart | Old process still exiting | Kill by cwd, wait for the free port | Wait for the port, not a fixed sleep |
+| Backup would stop at about 1.4 GB of data | 14 full nightly archives on a 20 GB free MEGA account | Mirror + dated changes folders + small daily archive (`jezodrive-backup`), restore helper | Multiply retention by data size before choosing a backup scheme |
+| Closing registration could lock out the first admin | `RESTRICT_REGISTRATION` also blocks the `/install/` sign-up | Deploy writes the decree only once an `ADD_ADMIN_KEY` line exists, and only once | Check bootstrap paths before closing a door |
+| Fonts downloaded twice after mapping the loading screen to our fonts | LESS adds `?ver=` to font URLs, plain CSS does not, so the browser sees two URLs | No @font-face in pre-loading.css; system font for "Loading..." | Count font requests after any font change |
 
 ## Loading bug (CryptPad upstream)
 
@@ -92,6 +95,7 @@ error here the day it happens: what broke, why, the fix, how to avoid it.
 | Save after PDF edit showed "Leave page?" | pdf.js keeps `_hasChanges` true | beforeunload stopper after a save | Test the whole save-reload cycle |
 | Access button in Share closed the dialog but Access never opened | `common-modal.js` blocks new dialogs until a tab button's onClose runs; `closeModal()` skips it | Close through the tab's Cancel button with a swapped `opts.onClose` | Open a dialog from a dialog through its own close path |
 | Share/Access dialogs had uppercase, square buttons and a grey "Cancel" | The secure iframe (`app-secure.less`) never loaded the Studio rules | `.font_main()` in `app-secure.less`; Cancel colour in studio.less | Check dialogs too, not only pages |
+| Settings: double hairlines between rows | Row bottom border plus the next row's inset line | `border-width: 0 1px`, bottom border only on the last row | Zoom screenshots at 2x when drawing lists |
 
 ## Tests and tooling
 
@@ -103,3 +107,4 @@ error here the day it happens: what broke, why, the fix, how to avoid it.
 | ICO small sizes empty | Renders ran in parallel on one page | Render one at a time, `img.decode()` | |
 | Office apps "disabled" locally | Server started before OnlyOffice was installed | Restart the server | Restart after installing parts |
 | `node --test test/` MODULE_NOT_FOUND | Directory argument | `test/*.test.js` | |
+| Screenshots showed the wrong Settings category | `goto` with only a new `#hash` does not reload the page | `about:blank` before each category | Reload between hash-routed screenshots |

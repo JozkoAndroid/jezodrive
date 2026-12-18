@@ -28,7 +28,10 @@ module.exports = {
     // nginx allows request bodies up to 150 MB (deploy/nginx).
     maxUploadSize: 100 * 1024 * 1024,
     premiumUploadSize: undefined,
-    defaultStorageLimit: 10 * 1024 * 1024 * 1024,
+    // No quotas: 1 TB per account is "unlimited" here. The server disk fills
+    // long before that; the site check warns at 85% (docs/STORAGE.md).
+    // The storage line then shows only "X used" (common-ui-elements.js).
+    defaultStorageLimit: 1024 * 1024 * 1024 * 1024,
     // No "Donate" button under the storage bar (it opens CryptPad's donation
     // page, which confuses students; credit stays in the About page).
     removeDonateButton: true,
