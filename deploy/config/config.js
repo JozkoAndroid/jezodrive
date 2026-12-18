@@ -29,6 +29,9 @@ module.exports = {
     maxUploadSize: 100 * 1024 * 1024,
     premiumUploadSize: undefined,
     defaultStorageLimit: 10 * 1024 * 1024 * 1024,
+    // No "Donate" button under the storage bar (it opens CryptPad's donation
+    // page, which confuses students; credit stays in the About page).
+    removeDonateButton: true,
 
     filePath: DATA + '/datastore/',
     archivePath: DATA + '/data/archive',

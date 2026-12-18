@@ -1,0 +1,156 @@
+/*
+ * SPDX-FileCopyrightText: 2026 JezoDrive contributors
+ *
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+
+// Studio rules shared by every app (DESIGN.md). Called from .font_main(),
+// which every CryptPad app runs. App-specific restyles live next to the app.
+@import (reference) "./colortheme-all.less";
+
+.studio_main () {
+    --LessLoader_require: LessLoader_currentFile();
+    -webkit-font-smoothing: antialiased;
+
+    ::selection {
+        background: @jd_hi;
+        color: @jd_on-hi;
+    }
+    :focus-visible {
+        outline: 2px solid @jd_focus;
+        outline-offset: 2px;
+    }
+    // Buttons: pills, sentence case, ink for the one primary action
+    button.btn, a.btn {
+        text-transform: none;
+        border-radius: 999px;
+        font-weight: 600;
+        padding: 8px 16px;
+        transition: transform .16s cubic-bezier(.23, 1, .32, 1), background-color .16s;
+        &:active { transform: scale(.97); }
+        &.btn-primary, &.primary {
+            background-color: @jd_ink;
+            border-color: @jd_ink;
+            color: @jd_on-ink;
+        }
+        &.small { padding: 4px 10px; }
+    }
+    .alertify .dialog nav button, .alertify .dialog nav .btn {
+        text-transform: none;
+        border-radius: 999px;
+    }
+
+    // Top bar of every app (DESIGN.md, "Slide editor, desktop")
+    .cp-toolbar-container .cp-toolbar {
+        font-family: @colortheme_font;
+        .cp-toolbar-top {
+            height: 56px;
+            align-items: center;
+            border-bottom: 1px solid @jd_border;
+            .cp-toolbar-top-filler { height: 56px; }
+            .cp-toolbar-link {
+                width: 56px;
+                height: 56px;
+                a.cp-toolbar-link-logo {
+                    position: static;
+                    width: 40px;
+                    height: 40px;
+                    align-items: center;
+                    justify-content: center;
+                    border-radius: 999px;
+                    color: @jd_muted;
+                    &:hover { background: @jd_hover; color: @jd_text; }
+                    svg { width: 22px; height: 22px; }
+                    .lucide * { stroke-width: 2; }
+                }
+            }
+            .cp-toolbar-title {
+                flex-flow: row;
+                align-items: center;
+                justify-content: flex-start;
+                gap: 10px;
+                margin: 0 4px;
+                height: 56px;
+                .cp-toolbar-title-hoverable { display: inline-flex; align-items: center; height: auto; }
+                .cp-toolbar-title-value, .cp-toolbar-title-value-page {
+                    font-family: @jd_font_head;
+                    font-size: 20px;
+                    font-weight: 650;
+                    letter-spacing: -0.02em;
+                    line-height: 32px;
+                    border-radius: 8px;
+                }
+                .cp-toolbar-title-readonly { font-size: 14px; font-style: normal; color: @jd_muted; }
+                .cp-toolbar-spinner {
+                    width: auto;
+                    font-size: 13px;
+                    color: @jd_muted;
+                }
+            }
+            .cp-toolbar-user {
+                height: 56px;
+                display: inline-flex;
+                align-items: center;
+                gap: 4px;
+                padding-right: 12px;
+                > .cp-dropdown-container { height: 40px; width: auto; display: inline-flex; }
+                button {
+                    width: 40px;
+                    height: 40px;
+                    padding: 0;
+                    border-radius: 999px;
+                    display: inline-flex;
+                    align-items: center;
+                    justify-content: center;
+                    &:hover { background: @jd_hover; }
+                }
+                button.cp-notifications-bell svg { width: 20px; height: 20px; }
+                .cp-avatar-default, media-tag {
+                    width: 32px;
+                    height: 32px;
+                    font-size: 13px;
+                    line-height: 32px;
+                    border-radius: 999px;
+                    background: @jd_sunk;
+                    color: @jd_text;
+                }
+            }
+        }
+        .cp-toolbar-bottom {
+            padding: 8px 12px;
+            gap: 6px;
+            border-bottom: 1px solid @jd_border;
+            button {
+                height: 32px;
+                padding: 0 12px;
+                border-radius: 999px;
+                border: 1px solid transparent;
+                background: transparent;
+                color: @jd_text;
+                font-weight: 500;
+                transition: transform .16s cubic-bezier(.23, 1, .32, 1), background-color .16s;
+                &:hover { background: @jd_hover; border-color: transparent; color: @jd_text; }
+                &:active { transform: scale(.97); }
+                &.cp-toolbar-button-active {
+                    background: @jd_sunk;
+                    border-color: @jd_border;
+                    font-weight: 600;
+                }
+                &.cp-toolbar-button-primary {
+                    background: @jd_raise;
+                    border-color: @jd_border;
+                    color: @jd_text;
+                    &:hover { background: @jd_hover; border-color: @jd_border; color: @jd_text; }
+                }
+            }
+            .cp-dropdown-container button { border-radius: 999px; }
+        }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        *, *::before, *::after {
+            transition: none !important;
+            animation: none !important;
+        }
+    }
+}
