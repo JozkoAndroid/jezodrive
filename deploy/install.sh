@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# JezoDrive server installer for Ubuntu 24.04 (Oracle Cloud Always Free, arm64).
+# JezoDrive server installer for Ubuntu 24.04 (Oracle Cloud Always Free:
+# VM.Standard.A1.Flex on arm64, or the small VM.Standard.E2.1.Micro on x86_64).
 # Normally started by deploy/bootstrap.sh. Runs as root and is safe to run
 # again: every step checks what is already done.
 #
@@ -112,6 +113,8 @@ EMBED_DOMAIN=$EMBED_DOMAIN
 DUCKDNS_SUBNAMES=$DUCKDNS_SUBNAMES
 USE_FALLBACK_NAMES=$USE_FALLBACK_NAMES
 OFFICE=$OFFICE
+# Claude connector slide previews (headless Chromium). off below 2 GB RAM.
+JD_RENDER=$JD_RENDER
 EOF
     chmod 644 "$ETC/jezodrive.env.new"
     mv "$ETC/jezodrive.env.new" "$ETC/jezodrive.env"
@@ -119,17 +122,23 @@ EOF
 
 USE_FALLBACK_NAMES=$(get_env USE_FALLBACK_NAMES no)
 OFFICE=$(get_env OFFICE "")
+MEM_MB=$(awk '/^MemTotal:/ {print int($2/1024)}' /proc/meminfo)
+# The micro server has 1 GB: no room for Chromium next to CryptPad.
+if [ "$MEM_MB" -lt 2000 ]; then JD_RENDER=$(get_env JD_RENDER off); else JD_RENDER=$(get_env JD_RENDER on); fi
 compute_domains
+write_env
 
 say "JezoDrive installer: https://$MAIN_DOMAIN"
 
 # --------------------------------------------------------------------- swap
-# 4 GB RAM is enough to run, but npm and the build can spike. A small swap
-# file avoids the out-of-memory killer during deploys.
+# 4 GB RAM is enough to run, but npm and the build can spike. A swap file
+# avoids the out-of-memory killer during deploys; the 1 GB micro gets 3 GB.
+SWAP_GB=2
+[ "$MEM_MB" -lt 2000 ] && SWAP_GB=3
 if [ -z "$(swapon --show --noheadings)" ]; then
-    say "Adding a 2 GB swap file"
+    say "Adding a $SWAP_GB GB swap file"
     if [ ! -f /swapfile ]; then
-        fallocate -l 2G /swapfile
+        fallocate -l "${SWAP_GB}G" /swapfile
         chmod 600 /swapfile
         mkswap /swapfile >/dev/null
     fi

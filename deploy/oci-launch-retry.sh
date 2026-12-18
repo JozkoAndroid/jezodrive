@@ -9,14 +9,18 @@
 # Safe to run again: it reuses what already exists.
 #
 # GitHub Actions runs it as: oci-launch-retry.sh --minutes 8 'ssh-ed25519 ...'
-# which gives up after about 8 minutes. Exit codes: 0 the server exists (last
+# which gives up after about 8 minutes. With --micro it creates the small
+# server instead (VM.Standard.E2.1.Micro, see below). Exit codes: 0 the server exists (last
 # line JEZODRIVE_IP=...), 3 no room yet, 1 an error a person has to look at.
 #
 # What it makes (all Always Free / free of charge):
 #   - network jezodrive-net with an internet gateway and a public subnet,
 #     firewall open for SSH (22), HTTP (80) and HTTPS (443)
-#   - server jezodrive: VM.Standard.A1.Flex, 2 OCPU, 4 GB, Ubuntu 24.04,
+#   - server jezodrive: VM.Standard.A1.Flex, 1 OCPU, 4 GB, Ubuntu 24.04,
 #     default boot volume, public IP
+#   - or, with --micro, server jezodrive-micro: VM.Standard.E2.1.Micro (AMD,
+#     1/8 OCPU, 1 GB), Ubuntu 24.04 x86. Oracle offers this shape in one
+#     availability domain only; the script finds it.
 
 NAME=jezodrive
 VCN_NAME=jezodrive-net
@@ -158,11 +162,22 @@ show_ip() { # show_ip instance-ocid   (waits until RUNNING, then prints the publ
 
 main() {
     set -euo pipefail
-    local minutes=0
-    if [ "${1:-}" = --minutes ]; then
-        minutes="${2:-}"
-        case "$minutes" in ''|*[!0-9]*) echo "--minutes needs a whole number" >&2; exit 1 ;; esac
-        shift 2
+    local minutes=0 micro=0
+    while [ $# -gt 0 ]; do
+        case "$1" in
+            --minutes)
+                minutes="${2:-}"
+                case "$minutes" in ''|*[!0-9]*) echo "--minutes needs a whole number" >&2; exit 1 ;; esac
+                shift 2 ;;
+            --micro) micro=1; shift ;;
+            *) break ;;
+        esac
+    done
+    local shape_args=(--shape-config "{\"ocpus\": $OCPUS, \"memoryInGBs\": $MEMORY_GB}")
+    if [ "$micro" = 1 ]; then
+        NAME=jezodrive-micro
+        SHAPE=VM.Standard.E2.1.Micro
+        shape_args=()
     fi
     local pubkey="${1:-}"
     case "$pubkey" in
@@ -206,6 +221,22 @@ main() {
 
     local ads
     ads=$(ocij iam availability-domain list --compartment-id "$TENANCY" | json 'print("\n".join(a["name"] for a in d["data"]))')
+    if [ "$micro" = 1 ]; then
+        # Only the availability domain(s) that offer the micro shape
+        local ad_ok="" a
+        while read -r a; do
+            [ -n "$a" ] || continue
+            if ocij compute shape list --compartment-id "$TENANCY" --availability-domain "$a" --all \
+                    | json 'sys.exit(0 if any(s["shape"] == "'"$SHAPE"'" for s in d["data"]) else 1)'; then
+                ad_ok="$ad_ok$a"$'\n'
+            fi
+        done <<< "$ads"
+        if [ -z "$ad_ok" ]; then
+            echo "No availability domain offers $SHAPE in this region." >&2
+            exit 1
+        fi
+        ads="$ad_ok"
+    fi
     echo "==> Availability domains: $(echo "$ads" | tr '\n' ' ')"
     if [ "$minutes" = 0 ]; then
         echo "==> Trying every ${WAIT_SECONDS}s until one has room. Keep this tab open; Ctrl+C stops."
@@ -226,7 +257,7 @@ main() {
                     --compartment-id "$TENANCY" \
                     --availability-domain "$ad" \
                     --shape "$SHAPE" \
-                    --shape-config "{\"ocpus\": $OCPUS, \"memoryInGBs\": $MEMORY_GB}" \
+                    "${shape_args[@]}" \
                     --image-id "$image" \
                     --subnet-id "$SUBNET" \
                     --assign-public-ip true \

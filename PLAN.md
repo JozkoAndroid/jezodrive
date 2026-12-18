@@ -15,7 +15,8 @@ A fork of CryptPad (AGPL-3.0) with a new outer design, better MD slides, PDF edi
 - The share button gives an edit link by default. A view-only link is one click away.
 - Server: Oracle Cloud Always Free, home region Frankfurt. Ampere A1 limit since 2026-06-15: 2 OCPU, 12 GB RAM, 200 GB disk in total.
   - Only create resources marked "Always Free-eligible". Never upgrade the account.
-  - Idle reclamation: an instance counts as idle when CPU p95, network and memory are all under 20% for 7 days. Size the VM so normal memory use stays above 20%.
+  - Idle reclamation: an instance counts as idle when CPU p95 and network (and memory, A1 only) are all under 20% for 7 days. Oracle emails a warning, then stops it. `.github/workflows/server-watchdog.yml` starts a stopped `jezodrive*` server within 15 minutes.
+  - 2026-12-18: A1 still out of capacity after days of retries, so the owner chose the small `VM.Standard.E2.1.Micro` (x86_64, 1/8 OCPU, 1 GB, 50 Mbps to the internet) for now: enough for 10-15 people at once with gzip in nginx, 3 GB swap and no Chromium previews (`JD_RENDER=off`). The A1 retry keeps running; moving over is a backup and restore (`deploy/README.md`, "Moving to the A1 server later").
 - Domains (free, DuckDNS): `jezodrive.duckdns.org` (main), `sandbox.jezodrive.duckdns.org` (CryptPad sandbox), `embed.jezodrive.duckdns.org` (slide embeds). HTTPS from Let's Encrypt. deSEC dedyn.io registration is suspended (banner on desec.io, seen 2026-12-16).
   - DuckDNS sub-subdomains share the parent's records (per the DuckDNS spec). Test this once the server exists. Fallback: separate names (`jezodrive-sandbox`, `jezodrive-embed`; 5 free per account).
   - duckdns.org is on the Public Suffix List, so Let's Encrypt rate limits apply per name.
@@ -118,5 +119,5 @@ A fork of CryptPad (AGPL-3.0) with a new outer design, better MD slides, PDF edi
 - [x] GitHub account, connected to Claude; repo `jezodrive` created (private)
 - [x] Separate MEGA account for backups
 - [x] Error stack trace and Incognito test
-- [ ] Make the repo Public before running `deploy/bootstrap.sh` (the server downloads the code without a login)
+- [x] Make the repo Public before running `deploy/bootstrap.sh` (the server downloads the code without a login)
 - [ ] Oracle VCN security list: allow TCP 80 and 443 (and 22) from 0.0.0.0/0

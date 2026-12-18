@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# GitHub Actions only: writes ~/.oci from the secrets OCI_CONFIG and
+# OCI_API_KEY, hides the account identifiers in the public log and exports
+# OCI_TENANCY for the next steps.
+set -euo pipefail
+if [ -z "${OCI_CONFIG:-}" ] || [ -z "${OCI_API_KEY:-}" ]; then
+    echo "The secrets OCI_CONFIG and OCI_API_KEY are not set (see deploy/README.md)." >&2
+    exit 1
+fi
+mkdir -p ~/.oci
+printf '%s\n' "$OCI_API_KEY" | tr -d '\r' > ~/.oci/key.pem
+# The console's config preview ends with a key_file placeholder.
+printf '%s\n' "$OCI_CONFIG" | tr -d '\r' | sed '/^key_file/d' > ~/.oci/config
+echo "key_file=$HOME/.oci/key.pem" >> ~/.oci/config
+chmod 600 ~/.oci/key.pem ~/.oci/config
+sed -n -E 's/^(user|tenancy|fingerprint)[[:space:]]*=[[:space:]]*//p' ~/.oci/config \
+    | while read -r v; do echo "::add-mask::$v"; done
+echo "OCI_TENANCY=$(sed -n -E 's/^tenancy[[:space:]]*=[[:space:]]*//p' ~/.oci/config)" >> "$GITHUB_ENV"

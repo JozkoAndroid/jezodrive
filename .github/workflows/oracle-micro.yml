@@ -1,0 +1,82 @@
+# Creates the small Always Free server (VM.Standard.E2.1.Micro: 1/8 OCPU,
+# 1 GB) named jezodrive-micro. Press "Run workflow" once. Each run tries for
+# 15 minutes and, while Oracle has no room, starts the next run itself (at
+# most 100 runs). When the server exists it opens an issue with its IP.
+# Same secrets as oracle-launch.yml; the retry for the big A1 server there
+# keeps running on its own.
+name: Create small Oracle server
+
+on:
+  workflow_dispatch:
+    inputs:
+      round:
+        description: 'Run number in the chain (leave at 1)'
+        default: '1'
+
+permissions:
+  contents: read
+  issues: write
+  actions: write
+
+concurrency:
+  group: oracle-micro
+  cancel-in-progress: false
+
+jobs:
+  launch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      OCI_CONFIG: ${{ secrets.OCI_CONFIG }}
+      OCI_API_KEY: ${{ secrets.OCI_API_KEY }}
+      OCI_CLI_SUPPRESS_FILE_PERMISSIONS_WARNING: 'True'
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install the OCI CLI
+        run: pipx install oci-cli >/dev/null && oci --version
+
+      - name: Write the OCI config
+        run: bash deploy/bin/ci-oci-config
+
+      - name: Try to create the server
+        id: launch
+        run: |
+          set +e
+          bash deploy/oci-launch-retry.sh --micro --minutes 15 "$(cat deploy/owner-ssh.pub)" 2>&1 | tee run.log
+          rc=${PIPESTATUS[0]}
+          echo "rc=$rc" >> "$GITHUB_OUTPUT"
+          echo "ip=$(sed -n 's/^JEZODRIVE_IP=//p' run.log | tail -n 1)" >> "$GITHUB_OUTPUT"
+          [ "$rc" = 0 ] || [ "$rc" = 3 ]
+
+      - name: Report the new server
+        if: steps.launch.outputs.rc == '0'
+        run: |
+          gh issue create --repo "$GITHUB_REPOSITORY" \
+            --title "Small Oracle server is ready: ${{ steps.launch.outputs.ip }}" \
+            --body "@${{ github.repository_owner }} the small Oracle server **jezodrive-micro** exists.
+
+          Public IP: \`${{ steps.launch.outputs.ip }}\`
+
+          Next step: tell Claude. Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+
+      - name: Report an error
+        if: failure() && steps.launch.outputs.rc == '1'
+        run: |
+          gh issue create --repo "$GITHUB_REPOSITORY" \
+            --title "Small Oracle server: creating it failed" \
+            --body "@${{ github.repository_owner }} Oracle returned an error that retrying will not fix. Send this link to Claude:
+          ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+
+      - name: Start the next try
+        if: steps.launch.outputs.rc == '3'
+        env:
+          ROUND: ${{ inputs.round || '1' }}
+        run: |
+          next=$((ROUND + 1))
+          if [ "$next" -gt 100 ]; then
+            echo "Stopped after 100 runs. Press Run workflow to start again."
+            exit 0
+          fi
+          gh workflow run oracle-micro.yml --repo "$GITHUB_REPOSITORY" --ref main -f round="$next"

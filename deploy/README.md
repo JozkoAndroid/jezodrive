@@ -1,8 +1,10 @@
 # Server setup and deploys
 
 Everything needed to run JezoDrive on one Ubuntu 24.04 server: made for
-Oracle Cloud Always Free (VM.Standard.A1.Flex, arm64, 1 OCPU / 4 GB) with
-free DuckDNS names, but nothing in it is Oracle-only except the iptables note.
+Oracle Cloud Always Free with free DuckDNS names: the small
+VM.Standard.E2.1.Micro (x86_64, 1/8 OCPU, 1 GB) or, when Oracle has room, the
+VM.Standard.A1.Flex (arm64, 1 OCPU / 4 GB). Nothing in it is Oracle-only
+except the iptables note and the two Oracle workflows.
 
 ## Creating the Oracle server
 
@@ -19,6 +21,27 @@ to run it:
   the workflow opens an issue with its IP and switches itself off; on an error
   that retrying cannot fix it opens an issue with a link to the log.
 - **Cloud Shell:** see the top of `oci-launch-retry.sh`.
+- **Small server now:** the workflow `oracle-micro.yml` ("Create small Oracle
+  server", same secrets) creates `jezodrive-micro`. Press Run workflow once.
+  On the micro, `install.sh` adds 3 GB swap and sets `JD_RENDER=off` (no
+  Chromium slide previews for Claude: no room in 1 GB).
+
+### Keeping it running
+
+Oracle stops Always Free servers that stay idle for 7 days (under 20% CPU and
+network), after a warning email. `server-watchdog.yml` ("Keep server running")
+checks every 15 minutes and starts any stopped `jezodrive*` server, then opens
+an issue. To stop a server on purpose, disable that workflow first.
+
+### Moving to the A1 server later
+
+1. Let `oracle-launch.yml` create `jezodrive` (A1), or run it again.
+2. On the old server, so it stops claiming the names:
+   `sudo jezodrive-backup && sudo systemctl disable --now jezodrive-duckdns.timer`.
+3. On the new one: run `bootstrap.sh` (First install), then the Restore steps
+   below. DuckDNS points the names at the new IP by itself.
+4. Update the three deploy secrets it prints, disable "Keep server running",
+   terminate `jezodrive-micro` in the Oracle console, enable it again.
 
 The SSH public key the server trusts is `owner-ssh.pub`.
 

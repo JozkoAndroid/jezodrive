@@ -1,0 +1,79 @@
+# Keeps the JezoDrive server running. Oracle stops Always Free servers it
+# finds idle for 7 days (it emails a warning first). Every 15 minutes this
+# job looks at every Oracle server whose name starts with "jezodrive" and
+# starts any that is stopped, then opens an issue saying so.
+#
+# To stop a server on purpose (for example after moving to a new one),
+# disable this workflow first: Actions > Keep server running > ... > Disable.
+#
+# GitHub turns off scheduled workflows in a repository with no commits for
+# 60 days. Each run re-enables this workflow through the API and, when the
+# newest commit on main is older than 50 days, pushes an empty commit.
+name: Keep server running
+
+on:
+  schedule:
+    - cron: '7,22,37,52 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+  actions: write
+
+concurrency:
+  group: server-watchdog
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      OCI_CONFIG: ${{ secrets.OCI_CONFIG }}
+      OCI_API_KEY: ${{ secrets.OCI_API_KEY }}
+      OCI_CLI_SUPPRESS_FILE_PERMISSIONS_WARNING: 'True'
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Install the OCI CLI
+        run: pipx install oci-cli >/dev/null && oci --version
+
+      - name: Write the OCI config
+        run: bash deploy/bin/ci-oci-config
+
+      - name: Start stopped servers
+        run: |
+          set -euo pipefail
+          oci compute instance list --compartment-id "$OCI_TENANCY" --all --output json \
+            | jq -r '.data[]? | select(."display-name" | startswith("jezodrive"))
+                     | select(."lifecycle-state" != "TERMINATED" and ."lifecycle-state" != "TERMINATING")
+                     | [.id, ."display-name", ."lifecycle-state"] | @tsv' > servers.tsv
+          if [ ! -s servers.tsv ]; then
+            echo "No JezoDrive server exists yet."
+            exit 0
+          fi
+          while IFS=$'\t' read -r id name state; do
+            echo "$name: $state"
+            [ "$state" = STOPPED ] || continue
+            echo "Starting $name"
+            oci compute instance action --instance-id "$id" --action START >/dev/null
+            gh issue create --repo "$GITHUB_REPOSITORY" \
+              --title "Server $name was stopped and has been started again" \
+              --body "@${{ github.repository_owner }} Oracle (or someone) stopped **$name**. This watchdog started it again; the site is back a few minutes later. Nothing to do. Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          done < servers.tsv
+
+      - name: Keep this schedule alive
+        if: always()
+        run: |
+          gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/server-watchdog.yml/enable" || true
+          last=$(git log -1 --format=%ct)
+          if [ $(( $(date +%s) - last )) -gt $(( 50 * 86400 )) ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit --allow-empty -m "Keep the server watchdog schedule active"
+            git push origin HEAD:main
+          fi
