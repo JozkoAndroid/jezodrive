@@ -80,8 +80,8 @@ pub struct FileMeta {
 /// Reads the file paths in command-line arguments (Explorer passes one path per
 /// launch; the single-instance plugin forwards later launches here).
 /// Returns the problems to show to the user.
-pub fn accept_args<R: Runtime>(
-    app: &AppHandle<R>,
+pub fn accept_args(
+    app: &AppHandle,
     args: impl IntoIterator<Item = String>,
     cwd: Option<&Path>,
 ) -> Vec<String> {
@@ -142,8 +142,8 @@ pub fn read_file(path: &Path) -> Result<NativeFile, ReadError> {
 
 /// Tells the page that files are waiting: the drive takes them at once, any
 /// other JezoDrive page is replaced by the drive, the start page goes there by itself.
-pub fn notify_page<R: Runtime>(app: &AppHandle<R>) {
-    let Some(window) = app.get_webview_window("main") else { return };
+pub fn notify_page(app: &AppHandle) {
+    let Some(window) = crate::desktop::main_window(app) else { return };
     let _ = window.unminimize();
     let _ = window.show();
     let _ = window.set_focus();

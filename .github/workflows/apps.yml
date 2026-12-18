@@ -209,6 +209,10 @@ jobs:
           done
           exit 1
 
+      - name: Unit tests (Kotlin)
+        working-directory: apps/tauri/src-tauri/gen/android
+        run: ./gradlew --no-daemon :app:testUniversalDebugUnitTest
+
       - name: Inspect the APK (package, SDK levels, permissions, intent filters)
         run: |
           apk=$(find src-tauri/gen/android/app/build/outputs/apk -name '*.apk' | head -1)

@@ -20,7 +20,8 @@ Code: `apps/tauri/` (Tauri 2). Builds and releases: `.github/workflows/apps.yml`
   "Saved to Downloads".
 - Links to other websites open in the normal browser.
 - Windows: a JezoDrive page opened in a new tab opens in a new app window.
-- Android: Back goes back inside the app and leaves the app on the first page;
+- Android: Back goes back inside the app; on the first page it puts the app in the
+  background (it stays signed in and loaded). The app
   works on phones and tablets, portrait and landscape, split screen, light and dark.
 - Export as PDF on Android uses the system print dialog: choose "Save as PDF".
 
@@ -167,6 +168,7 @@ npm ci
 npx tauri build --bundles nsis                          # Windows
 npx tauri android build --apk --target aarch64          # Android (ANDROID_HOME, NDK_HOME set)
 cd src-tauri && cargo test --lib                        # unit tests (any OS)
+cd gen/android && ./gradlew :app:testUniversalDebugUnitTest  # Android unit tests, after a build
 ```
 
 On Linux, a debug build can prove the bridge against the live site:

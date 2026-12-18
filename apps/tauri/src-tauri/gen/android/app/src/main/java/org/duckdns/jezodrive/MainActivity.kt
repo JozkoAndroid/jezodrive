@@ -60,16 +60,15 @@ class MainActivity : TauriActivity() {
       window.isStatusBarContrastEnforced = false
     }
     bridge = JezoBridge(this)
-    if (Build.VERSION.SDK_INT < 31) {
-      // Android 12+ moves the app to the background on Back at the root by itself
-      // (Tauri leaves Back to the system there). Older versions would close it.
-      onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
-        override fun handleOnBackPressed() {
-          val view = webView
-          if (view != null && view.canGoBack()) view.goBack() else moveTaskToBack(true)
-        }
-      })
-    }
+    // Back: the page history first; on the first page the app goes to the background
+    // (it stays loaded, like a browser tab). Without this, Android would close the
+    // activity when the app was opened through "Open with" or on Android 11 and older.
+    onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+      override fun handleOnBackPressed() {
+        val view = webView
+        if (view != null && view.canGoBack()) view.goBack() else moveTaskToBack(true)
+      }
+    })
     if (savedInstanceState == null) handleIntent(intent)
     UpdateCheck.maybeCheck(this)
   }
@@ -79,7 +78,6 @@ class MainActivity : TauriActivity() {
     this.webView = webView
     bridge.attach(webView)
     webView.setDownloadListener(JezoDownloads(this))
-    webView.isVerticalScrollBarEnabled = false
   }
 
   /**

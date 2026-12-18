@@ -29,7 +29,7 @@ pub fn with_plugins(builder: tauri::Builder<Wry>) -> tauri::Builder<Wry> {
             // take its files and bring the running app to the front.
             let problems = files::accept_args(app, argv.into_iter().skip(1), Some(&PathBuf::from(cwd)));
             show_problems(app, problems);
-            if let Some(window) = app.get_webview_window("main") {
+            if let Some(window) = main_window(app) {
                 let _ = window.unminimize();
                 let _ = window.show();
                 let _ = window.set_focus();
@@ -62,12 +62,7 @@ pub fn with_plugins(builder: tauri::Builder<Wry>) -> tauri::Builder<Wry> {
 
 pub fn setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
     let handle = app.handle().clone();
-    window_builder(&handle, "main", WebviewUrl::App("index.html".into()))
-        .inner_size(1280.0, 820.0)
-        .min_inner_size(380.0, 480.0)
-        .center()
-        .build()
-        .map(|w| watch_failed_loads(&w))?;
+    main_window(&handle).ok_or("could not open the JezoDrive window")?;
 
     let problems = files::accept_args(&handle, std::env::args().skip(1), std::env::current_dir().ok().as_deref());
     show_problems(&handle, problems);
@@ -75,6 +70,23 @@ pub fn setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
     #[cfg(windows)]
     tauri::async_runtime::spawn(update_loop(handle.clone()));
     Ok(())
+}
+
+/// The main window; opened again (start page, then the drive) if the user closed
+/// it while other JezoDrive windows stayed open.
+pub fn main_window(app: &AppHandle) -> Option<WebviewWindow> {
+    if let Some(window) = app.get_webview_window("main") {
+        return Some(window);
+    }
+    let window = window_builder(app, "main", WebviewUrl::App("index.html".into()))
+        .inner_size(1280.0, 820.0)
+        .min_inner_size(380.0, 480.0)
+        .center()
+        .build()
+        .map_err(|err| eprintln!("JezoDrive: could not open the window: {err}"))
+        .ok()?;
+    watch_failed_loads(&window);
+    Some(window)
 }
 
 fn show_problems<R: Runtime>(app: &AppHandle<R>, problems: Vec<String>) {
