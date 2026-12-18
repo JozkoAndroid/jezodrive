@@ -77,6 +77,14 @@ server {
         add_header Cache-Control "no-cache" always;
     }
 
+    # App downloads (Settings > Apps): the newest GitHub release.
+    location = /download/windows {
+        return 302 https://github.com/JozkoAndroid/jezodrive/releases/latest/download/JezoDrive-Setup.exe;
+    }
+    location = /download/android {
+        return 302 https://github.com/JozkoAndroid/jezodrive/releases/latest/download/JezoDrive.apk;
+    }
+
     # Disk and backup status for the site check (deploy/bin/jezodrive-status):
     # percentages and times only.
     location = /jd-status.json {

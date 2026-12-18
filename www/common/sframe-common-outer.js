@@ -844,12 +844,15 @@ define([
                         enableSF: localStorage.CryptPad_SF === "1", // TODO to remove when enabled by default
                         devMode: localStorage.CryptPad_dev === "1",
                         fromFileData: Cryptpad.fromFileData ? (isOO ? Cryptpad.fromFileData : {
-                            title: Cryptpad.fromFileData.title
+                            title: Cryptpad.fromFileData.title,
+                            jdOpen: Cryptpad.fromFileData.jdOpen // JezoDrive: no creation screen
                         }) : undefined,
                         fromContent: Cryptpad.fromContent,
                         burnAfterReading: burnAfterReading,
                         storeInTeam: Cryptpad.initialTeam || (Cryptpad.initialPath ? -1 : undefined),
                         supportsWasm: Utils.Util.supportsWasm(),
+                        // JezoDrive: 'windows' or 'android' inside our apps (apps/README.md)
+                        jdNativePlatform: window.JezoNative ? String(window.JezoNative.platform) : undefined,
                     };
                     if (window.CryptPad_newSharedFolder) {
                         additionalPriv.newSharedFolder = window.CryptPad_newSharedFolder;
@@ -1178,6 +1181,11 @@ define([
 
                 var openURL = function (url) {
                     if (!url) { return; }
+                    // JezoDrive: the Android app has one window; Back returns.
+                    if (window.JezoNative && window.JezoNative.platform === 'android') {
+                        window.location.href = url;
+                        return;
+                    }
                     var a = window.open(url);
                     if (!a) {
                         sframeChan.event('EV_POPUP_BLOCKED');
@@ -1189,6 +1197,32 @@ define([
                     openURL(url);
                 });
                 sframeChan.on('EV_OPEN_URL', openURL);
+
+                // JezoDrive: downloads and printing in the Android app
+                // (sframe-common.js sends them; window.JezoNative does them).
+                sframeChan.on('Q_JD_NATIVE_SAVE', function (data, cb) {
+                    if (!window.JezoNative || !data) { return void cb({ ok: false }); }
+                    window.JezoNative.saveFile(data).then(function (res) {
+                        cb(res || { ok: false });
+                    }, function () { cb({ ok: false }); });
+                });
+                sframeChan.on('EV_JD_NATIVE_PRINT', function (data) {
+                    if (!window.JezoNative) { return; }
+                    // Only the editor frame goes on paper, at the height of
+                    // what it prints (screen layout stays untouched).
+                    var h = Math.max(Number(data && data.height) || 0, window.innerHeight);
+                    var style = document.getElementById('jd-native-print');
+                    if (!style) {
+                        style = document.createElement('style');
+                        style.id = 'jd-native-print';
+                        document.head.appendChild(style);
+                    }
+                    style.textContent = '@media print { html, body { height: auto !important; overflow: visible !important; } ' +
+                        'body > *:not(#sbox-iframe) { display: none !important; } ' +
+                        '#sbox-iframe { position: static !important; display: block !important; width: 100% !important; ' +
+                        'height: ' + Math.ceil(h) + 'px !important; } }';
+                    window.JezoNative.print();
+                });
                 sframeChan.on('EV_OPEN_VIEW_URL', function () {
                     if (!hashes || !hashes.viewHash) { return; }
                     var a = window.open(Utils.Hash.hashToHref(hashes.viewHash, 'form'));

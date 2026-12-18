@@ -160,6 +160,27 @@ window.addEventListener('jezo-native-file', () => JezoNative.takeFile());
 ```
 
 Waiting files stay in the app until taken (for example while the user logs in).
+
+What the website does with it (JezoDrive commits, `git grep -n JezoNative -- www customize`):
+
+- `www/drive/main.js`: once the drive is ready and someone is logged in, takes
+  every waiting file (and again on `jezo-native-file`) and hands them to the
+  drive frame. `www/common/drive-ui.js` uploads them to the open folder without
+  the upload dialog. One file opens right away: Office in its editor, PDF in the
+  PDF editor, .md/.txt in Code; several files stay in the drive.
+- `www/common/sframe-common-outer.js`: tells every app the platform
+  (`jdNativePlatform`); on Android, opening a document stays in the one window
+  and downloads (`saveAs`) and printing (`window.print`) from the editor frames
+  go through `saveFile` and `print`, which the sandbox frame cannot do itself
+  (`www/common/sframe-boot2.js`, `sframe-common.js`).
+- `customize/pre-loading.js`: `<meta name="theme-color">` for the system bars.
+- Settings > General > Apps hides the download for the platform it runs in;
+  the links are `/download/windows` and `/download/android` (nginx redirects to
+  the newest release).
+
+Tested in Chromium with a stand-in `window.JezoNative` (both platforms): .txt to
+Code, .pdf to the file page, .docx to the Document editor, two files staying in
+the drive, a download and a print from a pad. Not tested on a real phone.
 When a file arrives on a JezoDrive page other than the drive, the app opens the drive.
 On Android the status and navigation bars take the page's
 `<meta name="theme-color" content="#...">` when it has one, otherwise the app colours.

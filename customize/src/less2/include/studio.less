@@ -12,6 +12,17 @@
 .studio_main () {
     --LessLoader_require: LessLoader_currentFile();
     -webkit-font-smoothing: antialiased;
+    // Touch screens and the Android app: no grey tap flash; a pressed row
+    // darkens so every tap is felt (buttons already shrink a little).
+    -webkit-tap-highlight-color: transparent;
+    @media (hover: none) {
+        #cp-app-drive-content li:active,
+        .cp-app-drive-tree-category li .cp-app-drive-element-row:active,
+        .dropdown-menu .dropdown-item:active,
+        a.jd-settings-row:active {
+            background-color: @jd_sunk;
+        }
+    }
     .studio_drive();
 
     // New-document screen: Create is the one ink button; the chosen template

@@ -45,6 +45,29 @@ define([
 
     window.CRYPTPAD_INSIDE = true;
 
+    // JezoDrive: the Android app's WebView can neither download a blob from
+    // this sandbox frame nor print it. sframe-common.js sets jdNativeSave and
+    // jdNativePrint there, which go through the outer page to the app
+    // (window.JezoNative). Every app calls window.saveAs and window.print, so
+    // both are wrapped here, before FileSaver.js and the apps load.
+    var jdSaveAs;
+    Object.defineProperty(window, 'saveAs', {
+        configurable: true,
+        get: function () {
+            if (!jdSaveAs) { return jdSaveAs; }
+            return function (blob, name) {
+                if (window.jdNativeSave && blob) { return void window.jdNativeSave(blob, name); }
+                return jdSaveAs.apply(this, arguments);
+            };
+        },
+        set: function (f) { jdSaveAs = f; }
+    });
+    var jdPrint = window.print;
+    window.print = function () {
+        if (window.jdNativePrint) { return void window.jdNativePrint(); }
+        return jdPrint.apply(window, arguments);
+    };
+
     // This test is for keeping the testing infrastructure operating
     // until all tests have been registered.
     // This test is completed in common-interface.js

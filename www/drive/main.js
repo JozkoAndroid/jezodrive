@@ -58,6 +58,35 @@ define([
             Cryptpad.loadSharedFolder(id, data, cb);
         };
         var addRpc = function (sframeChan, Cryptpad, Utils) {
+            // JezoDrive: files opened with the Windows or Android app
+            // (apps/README.md). They wait in the app until someone is logged
+            // in; the drive frame says when it is ready, then uploads them.
+            if (window.JezoNative && Utils.LocalStore.isLoggedIn()) {
+                var busy = false;
+                var pump = function () {
+                    if (busy) { return; }
+                    busy = true;
+                    var files = [];
+                    var next = function () {
+                        window.JezoNative.takeFile().then(function (f) {
+                            if (f && f.data) {
+                                files.push(f);
+                                return void next();
+                            }
+                            busy = false;
+                            if (files.length) { sframeChan.event('EV_JD_NATIVE_FILES', files); }
+                        }, function (e) {
+                            busy = false;
+                            console.error(e);
+                        });
+                    };
+                    next();
+                };
+                sframeChan.on('EV_JD_NATIVE_READY', function () {
+                    window.addEventListener('jezo-native-file', pump);
+                    pump();
+                });
+            }
             sframeChan.on('EV_BURN_ANON_DRIVE', function () {
                 if (Utils.LocalStore.isLoggedIn()) { return; }
                 Utils.LocalStore.setFSHash('');

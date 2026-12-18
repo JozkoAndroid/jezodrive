@@ -41,6 +41,15 @@ if (!localStorage[key] && localStorage[key+'_default'] && localStorage[key+'_def
     elem.classList.add('dark-theme');
 }
 
+// The Android app colours its status and navigation bars from this tag.
+(function () {
+    if (window.top !== window || document.querySelector('meta[name="theme-color"]')) { return; }
+    var meta = document.createElement('meta');
+    meta.name = 'theme-color';
+    meta.content = elem.classList.contains('dark-theme') ? '#12100c' : '#fbfaf5';
+    document.head.appendChild(meta);
+})();
+
 var req;
 try {
     req = JSON.parse(decodeURIComponent(window.location.hash.substring(1)));

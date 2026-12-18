@@ -988,6 +988,41 @@ define([
             var privateData = ctx.metadataMgr.getPrivateData();
             funcs.addShortcuts(window, Boolean(privateData.app));
 
+            // JezoDrive: downloads and printing in the Android app
+            // (sframe-boot2.js wraps saveAs and print; the outer page hands
+            // the file or the print job to window.JezoNative).
+            if (privateData.jdNativePlatform === 'android') {
+                window.jdNativeSave = function (blob, name) {
+                    var reader = new FileReader();
+                    reader.onload = function () {
+                        ctx.sframeChan.query('Q_JD_NATIVE_SAVE', {
+                            name: name || 'download',
+                            type: blob.type || 'application/octet-stream',
+                            data: reader.result
+                        }, function (err, res) {
+                            if (err || !res || !res.ok) { UI.warn(Messages.error); }
+                        }, { timeout: 5 * 60 * 1000 });
+                    };
+                    reader.onerror = function () { UI.warn(Messages.error); };
+                    reader.readAsDataURL(blob);
+                };
+                window.jdNativePrint = function () {
+                    var height = Math.max(document.documentElement.scrollHeight,
+                        document.body ? document.body.scrollHeight : 0);
+                    // jd-print.js content is hidden on screen: measure it at
+                    // paper width (A4 is about 794 CSS pixels wide).
+                    var root = document.getElementById('jd-print-root');
+                    if (root && root.childNodes.length) {
+                        var old = root.getAttribute('style') || '';
+                        root.setAttribute('style', 'display:block !important; position:absolute; ' +
+                            'visibility:hidden; left:0; top:0; width:794px;');
+                        height = root.offsetHeight + 40;
+                        root.setAttribute('style', old);
+                    }
+                    ctx.sframeChan.event('EV_JD_NATIVE_PRINT', { height: height });
+                };
+            }
+
             var mt = Util.find(privateData, ['settings', 'general', 'mediatag-size']);
             if (MT.MediaTag && typeof(mt) === "number") {
                 var maxMtSize = mt === -1 ? Infinity : mt * 1024 * 1024;

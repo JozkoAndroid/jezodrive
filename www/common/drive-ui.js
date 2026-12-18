@@ -5866,18 +5866,74 @@ define([
             };
         }
 
+        // JezoDrive: a single file from the Windows or Android app opens in its
+        // editor right after the upload (Office: document; PDF: PDF editor;
+        // .md/.txt: Code; others: the file page).
+        var openUploaded = function (data, tries) {
+            var id = data && data.url && manager.user.userObject.getIdFromHref(data.url);
+            // The drive learns about the new file a moment after the upload
+            if (!id) {
+                tries = tries || 0;
+                if (data && data.url && tries < 40) {
+                    setTimeout(function () { openUploaded(data, tries + 1); }, 250);
+                }
+                return;
+            }
+            var ext = String(data.name || '').split('.').pop().toLowerCase();
+            var paths = manager.findFile(id);
+            if (['md', 'txt'].indexOf(ext) !== -1 && PadTypes.isAvailable('code') && paths.length) {
+                var fData = manager.getFileData(id);
+                return void openIn('code', paths[0].slice(0, -1), APP.team, {
+                    title: fData.filename || fData.title,
+                    href: fData.href || fData.roHref,
+                    fileType: fData.fileType,
+                    password: fData.password,
+                    channel: fData.channel,
+                    jdOpen: true // straight into the editor (sframe-common.js)
+                });
+            }
+            openFile(id, false, true);
+        };
         var fmConfig = {
             teamId: APP.team,
             noHandlers: true,
-            onUploaded: function () {
+            onUploaded: function (ev, data) {
                 refresh();
+                if (ev && ev.jdOpen) { openUploaded(data); }
             },
             body: $('body')
         };
         APP.FM = common.createFileManager(fmConfig);
 
+        var base64ToFile = function (f) {
+            var bin = atob(String(f.data).replace(/^data:[^,]*,/, ''));
+            var bytes = new Uint8Array(bin.length);
+            for (var i = 0; i < bin.length; i++) { bytes[i] = bin.charCodeAt(i); }
+            return new File([bytes], f.name || 'file', { type: f.type || '' });
+        };
+        if (APP.loggedIn && !APP.team) {
+            var nativeChan = common.getSframeChannel();
+            nativeChan.on('EV_JD_NATIVE_FILES', function (files) {
+                if (!Array.isArray(files) || !files.length) { return; }
+                var path = currentPath[0] === ROOT ? currentPath : [ROOT];
+                files.forEach(function (f) {
+                    try {
+                        APP.FM.handleFile(base64ToFile(f), {
+                            target: $content[0],
+                            path: path,
+                            jdOpen: files.length === 1
+                        }, { owned: true }); // no upload options dialog
+                    } catch (e) { logError(e); }
+                });
+            });
+        }
+
         refresh(function () {
             UI.removeLoadingScreen();
+            // JezoDrive: ready for files from the app (www/drive/main.js)
+            if (APP.loggedIn && !APP.team) {
+                common.getSframeChannel().event('EV_JD_NATIVE_READY');
+            }
         }, {init:true});
 
         APP.passwordModal = function (fId, data, cb) {

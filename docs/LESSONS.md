@@ -97,6 +97,21 @@ error here the day it happens: what broke, why, the fix, how to avoid it.
 | Share/Access dialogs had uppercase, square buttons and a grey "Cancel" | The secure iframe (`app-secure.less`) never loaded the Studio rules | `.font_main()` in `app-secure.less`; Cancel colour in studio.less | Check dialogs too, not only pages |
 | Settings: double hairlines between rows | Row bottom border plus the next row's inset line | `border-width: 0 1px`, bottom border only on the last row | Zoom screenshots at 2x when drawing lists |
 
+## Windows and Android apps
+
+| Error | Cause | Fix | Avoid |
+| --- | --- | --- | --- |
+| `BOOL` not found (windows crate 0.62) | Moved to `windows::core::BOOL` | Import from there | Read the crate changelog when bumping |
+| Maven Central HTTP 429 in CI | Rate limit on GitHub runners | Gradle cache, 3 retries | Cache dependencies in CI |
+| Windows MSVC cross-check failed on Linux | `ring` needs an MSVC compiler | Check with `x86_64-pc-windows-gnu` | |
+| APK check grep failed | Newer apksigner prints "V2 Signer: certificate DN" | Match loosely | Don't grep exact tool output formats |
+| Android got a second, looser set of "Open with" filters | Tauri adds `fileAssociations` filters on Android too | Empty list in `tauri.android.conf.json` | Read the merged manifest |
+| No Slovak installer text | Tauri's NSIS has no Slovak | Own `Slovak.nsh` | |
+| Native file upload stopped silently | `handleFile` waits for the upload options dialog | Pass default options `{ owned: true }` | Know which calls open a dialog |
+| Uploaded file not found right after upload | The drive learns of it a moment later | Retry the lookup for up to 10 s | Don't assume the drive is updated in the callback |
+| .md/.txt from the app showed the creation screen | Outer passes only `title` of `fromFileData` to non-Office apps | Pass `jdOpen` too | Check what crosses the outer/inner boundary |
+| Android: downloads and print from editors do nothing (by design of WebView) | Blob URLs belong to the sandbox origin; WebView has no `window.print` | Route both through the outer page to `JezoNative` | Test every export path in the app shell |
+
 ## Tests and tooling
 
 | Error | Cause | Fix | Avoid |

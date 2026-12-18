@@ -282,12 +282,12 @@ define([
         platform: 'windows',
         icon: 'jd-monitor',
         text: Messages.jd_downloadWindows,
-        href: 'https://github.com/JozkoAndroid/jezodrive/releases/latest/download/JezoDrive-Setup.exe'
+        href: '/download/windows' // nginx: newest GitHub release
     }, {
         platform: 'android',
         icon: 'jd-smartphone',
         text: Messages.jd_downloadAndroid,
-        href: 'https://github.com/JozkoAndroid/jezodrive/releases/latest/download/JezoDrive.apk'
+        href: '/download/android' // nginx: newest GitHub release
     }];
     var linkRow = function (icon, text, href, external) {
         var a = h('a.jd-settings-row', {
@@ -312,7 +312,7 @@ define([
         var rows = APP_DOWNLOADS.filter(function (d) {
             return d.platform !== native;
         }).map(function (d) {
-            return linkRow(d.icon, d.text, d.href, true);
+            return linkRow(d.icon, d.text, privateData.origin + d.href, true);
         });
         if (!rows.length) { return; }
         return h('div.cp-settings-jd-apps.cp-sidebarlayout-element.jd-settings-rows', [
