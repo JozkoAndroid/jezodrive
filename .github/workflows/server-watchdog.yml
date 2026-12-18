@@ -1,4 +1,6 @@
-# Keeps the JezoDrive server running. Every 15 minutes:
+# Keeps the JezoDrive server running. Every 15 minutes (each run starts the
+# next one itself, see the job "next"; the schedule and the A1 chain only
+# restart this chain when it has died):
 # - watch: Oracle stops Always Free servers it finds idle for 7 days (it
 #   emails a warning first). This job starts any stopped "jezodrive*" server
 #   and opens an issue saying so. It also restarts the "Create Oracle server"
@@ -121,3 +123,31 @@ jobs:
 
       - name: Check the site
         run: bash deploy/bin/ci-site-check
+
+  # GitHub's schedule is not reliable: after the change to every 15 minutes
+  # it ran once in 3 hours (2026-12-18). So each run starts the next one 15
+  # minutes after it began. A run waiting in the queue means another chain
+  # is already going; then this one ends.
+  next:
+    needs: [watch, site]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Start the next check 15 minutes after this one began
+        run: |
+          set -euo pipefail
+          api="repos/$GITHUB_REPOSITORY/actions"
+          state=$(gh api "$api/workflows/server-watchdog.yml" --jq .state)
+          [ "$state" = active ] || { echo "This workflow is $state: no next run."; exit 0; }
+          started=$(gh api "$api/runs/$GITHUB_RUN_ID" --jq .run_started_at)
+          wait=$(( $(date -d "$started" +%s) + 900 - $(date +%s) ))
+          if [ "$wait" -gt 0 ]; then sleep "$wait"; fi
+          for s in queued pending waiting; do
+            n=$(gh api "$api/workflows/server-watchdog.yml/runs?status=$s" --jq .total_count)
+            if [ "$n" != 0 ]; then echo "A run is already $s."; exit 0; fi
+          done
+          gh api -X POST "$api/workflows/server-watchdog.yml/dispatches" -f ref=main
+          echo "Next check started."

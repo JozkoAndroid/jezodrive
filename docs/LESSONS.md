@@ -43,6 +43,7 @@ error here the day it happens: what broke, why, the fix, how to avoid it.
 | **(owner)** No first-admin link printed | Printed after the installer looked | Owner found it in journalctl | Wait for the server before reading its output |
 | **(owner)** /admin/: "LESS variable @cp_shadow-color is undefined" | Variables through a nested `@import` inside a selector in our wrapper | Concatenate the files instead | Compile every app stylesheet after LESS changes |
 | **(owner)** Deploy "Load key: error in libcrypto" | Secret pasted without BEGIN/END lines, or with extra spaces | Workflow rebuilds the key from the base64 body | Parse pasted secrets defensively, log only lengths |
+| Site check ran once in 3 hours although set to every 15 minutes (2026-12-18) | GitHub's schedule skips runs, more so for new or changed crons | Site check starts its own next run (like the A1 chain); the A1 chain and the schedule restart it when it dies | Never rely on GitHub's schedule alone for monitoring; check the run list after adding a cron |
 | Port 3010 taken | CryptPad workers use it | Connector on 3100 | Check ports CryptPad uses before picking one |
 | EADDRINUSE on restart | Old process still exiting | Kill by cwd, wait for the free port | Wait for the port, not a fixed sleep |
 | Backup would stop at about 1.4 GB of data | 14 full nightly archives on a 20 GB free MEGA account | Mirror + dated changes folders + small daily archive (`jezodrive-backup`), restore helper | Multiply retention by data size before choosing a backup scheme |
