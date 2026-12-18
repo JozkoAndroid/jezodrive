@@ -58,8 +58,8 @@ data. Those old archives age out by themselves.
 ## Space: what happens near 10 GB
 
 Disk: the small Oracle server has a 45 GB disk. System, app and office
-editors take about 8 GB: 37 GB were free on 18 Dec 2026 (every deploy log
-shows the current number under "disk").
+editors take about 8 GB. On 18 Dec 2026: 1.3 MB of data, 37 GB free.
+Every deploy log shows the current numbers ("data size", "disk").
 
 | Your data | Server disk | MEGA (20 GB free) | What to do |
 | --- | --- | --- | --- |
@@ -97,13 +97,15 @@ nginx allows 150 MB per request).
 
 ## First visit: compression
 
-Measured on the live site, empty browser cache, page `/`:
+Measured on the live site with an empty browser cache (18 Dec 2026):
 
-| | Before | After this change |
+| Page | Before | After |
 | --- | --- | --- |
-| Requests | 65 | see below |
-| Over the wire | 751 KB | see below |
-| Unpacked | 1817 KB | |
+| `/` (home) | 65 requests, 751 KB | 63 requests, 599 KB (-20%) |
+| `/login/` | | 101 requests, 844 KB |
+| `/drive/` (not logged in) | | 109 requests, 780 KB |
+
+Unpacked, the home page is about 1.8 MB: compression saves about 60%.
 
 - HTML, JS, CSS, JSON and SVG are gzip-compressed by nginx (about 59% less).
 - `.less` files were sent uncompressed: now gzipped too.
