@@ -87,6 +87,7 @@ A fork of CryptPad (AGPL-3.0) with a new outer design, better MD slides, PDF edi
 ### Design
 - Anti-slop rules apply DURING the build.
 - 3 static mockups first (drive plus slide editor, desktop plus phone). The chosen one becomes `DESIGN.md`.
+  - Done 2026-12-18: direction C "Studio" (slides first, highlighter yellow for "you are here"). Spec in `DESIGN.md`.
 - Restyle the drive and toolbars through theming (`customize/`, LESS). Write new home and login pages. Rebuild drive structure only where a mockup or pain point justifies it.
   - Code: `www/common/drive-ui.js` (5,832 lines), `www/common/toolbar.js`.
 - Light and dark themes, following the system setting, with a manual switch.
