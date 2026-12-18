@@ -824,6 +824,36 @@ define([
 
     Messages.share_QRCategory = "QR"; // NEXT
 
+    // JezoDrive: "Access" (owners, password, expiry, destroy) is opened from
+    // inside the Share dialog; the toolbar has no Access button any more.
+    var addAccessButton = function (modal, opts) {
+        if (!modal || typeof(opts.onAccess) !== 'function') { return; }
+        var $modal = $(modal);
+        var btn = h('button.btn.jd-share-access', {
+            type: 'button',
+            title: Messages.accessButton
+        }, [
+            Icons.get('access'),
+            h('span', Messages.accessButton)
+        ]);
+        $(btn).on('click', function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+            // Close through a tab's Cancel button so common-modal.js unblocks
+            // the next dialog, then open Access instead of hiding the frame.
+            var $cancel = $modal.find('nav button.cancel').filter(':visible').first();
+            if (!$cancel.length) { $cancel = $modal.find('nav button.cancel').first(); }
+            var onClose = opts.onClose;
+            opts.onClose = function () {
+                opts.onClose = onClose;
+                opts.onAccess();
+            };
+            if ($cancel.length) { return void $cancel.click(); }
+            opts.onClose = onClose;
+        });
+        $modal.find('.alertify-tabs-titles').first().after(h('div.jd-share-access-row', btn));
+    };
+
     // In the share modal, tabs need to share data between themselves.
     // To do so we're using "opts" to store data and functions
     Share.getShareModal = function (common, opts, cb) {
@@ -911,6 +941,8 @@ define([
                     UI.setHTML(h('span'), Messages.share_versionHash)
                 ]));
             }
+
+            addAccessButton(modal, opts);
 
             // callback
             cb(err, modal);
@@ -1101,7 +1133,10 @@ define([
             });
         }
 
-        Modal.getModal(common, opts, tabs, cb);
+        Modal.getModal(common, opts, tabs, function (err, modal) {
+            if (!err) { addAccessButton(modal, opts); }
+            cb(err, modal);
+        });
     };
 
     return Share;

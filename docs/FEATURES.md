@@ -75,3 +75,7 @@ printer. The office apps make the PDF themselves and download it.
   One credit remains on purpose: About shows "Based on CryptPad", which the
   AGPL licence notice and honesty call for. Link previews use our picture
   (`customize/images/opengraph_preview/og-default.png`).
+- No Access button in any bar; the Share dialog has one (apps, file page,
+  drive right-click > Share). It closes Share and opens the Access dialog.
+  Code: `addAccessButton` in `www/common/inner/share.js`, `onAccess` in
+  `www/secureiframe/inner.js` and `www/common/drive-ui.js`.

@@ -181,6 +181,11 @@ define([
                     auditorHash: data.auditorHash,
                     versionHash: data.versionHash,
                     friends: friends,
+                    // JezoDrive: Access button inside Share (current pad or file
+                    // only; shares of other items pass their own hashes)
+                    onAccess: data.hashes ? undefined : function () {
+                        create['access']({ title: data.title });
+                    },
                     onClose: function () {
                         hideIframe();
                     },

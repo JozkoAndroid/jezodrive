@@ -105,8 +105,7 @@ define([
         var Title = common.createTitle({});
         var displayed = ['useradmin', 'newpad', 'limit', 'upgrade', 'notifications', 'pageTitle'];
         if (!uploadMode) {
-            displayed.push('fileshare');
-            displayed.push('access');
+            displayed.push('fileshare'); // JezoDrive: Access is inside Share
         }
         var configTb = {
             displayed: displayed,

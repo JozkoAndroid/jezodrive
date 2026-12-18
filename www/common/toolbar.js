@@ -1469,7 +1469,8 @@ MessengerUI, Messages, Pages, PadTypes, Icons) {
                 'chat',
                 'collapse',
                 'userlist', 'title', 'useradmin', 'spinner',
-                'newpad', 'share', 'access', 'limit',
+                // JezoDrive: Access lives inside the Share dialog, not in the bar
+                'newpad', 'share', 'limit',
                 'notifications'
             ], {});
         };

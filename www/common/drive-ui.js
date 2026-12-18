@@ -5451,7 +5451,16 @@ define([
                         title: data.title || data.name,
                         sharedFolder: sf,
                         static: data.static ? data.href : undefined,
-                        common: common
+                        common: common,
+                        // JezoDrive: Access button inside the Share dialog
+                        onAccess: anonDrive ? undefined : function () {
+                            APP.getAccess(el, function (e) {
+                                if (e) {
+                                    UI.warn(Messages.error);
+                                    return void logError(e);
+                                }
+                            });
+                        }
                     };
                     if (padType === 'file') {
                         return void Share.getFileShareModal(common, padData, function (err) {

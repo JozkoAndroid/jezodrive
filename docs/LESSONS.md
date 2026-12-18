@@ -90,6 +90,8 @@ error here the day it happens: what broke, why, the fix, how to avoid it.
 | Reverted my own uncommitted handler | `git checkout` on a file with other edits | Re-added it | See rule 2 |
 | pdf.js release download 403 | Proxy blocks the GitHub release asset | Build from a git clone (`scripts/build-pdfjs.sh`) | Prefer git clones over release downloads here |
 | Save after PDF edit showed "Leave page?" | pdf.js keeps `_hasChanges` true | beforeunload stopper after a save | Test the whole save-reload cycle |
+| Access button in Share closed the dialog but Access never opened | `common-modal.js` blocks new dialogs until a tab button's onClose runs; `closeModal()` skips it | Close through the tab's Cancel button with a swapped `opts.onClose` | Open a dialog from a dialog through its own close path |
+| Share/Access dialogs had uppercase, square buttons and a grey "Cancel" | The secure iframe (`app-secure.less`) never loaded the Studio rules | `.font_main()` in `app-secure.less`; Cancel colour in studio.less | Check dialogs too, not only pages |
 
 ## Tests and tooling
 

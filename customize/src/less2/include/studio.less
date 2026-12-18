@@ -101,6 +101,31 @@
     .alertify .dialog nav button, .alertify .dialog nav .btn {
         text-transform: none;
         border-radius: 999px;
+        // CryptPad greys out Cancel until it looks disabled
+        &.cancel {
+            color: @jd_text;
+            border-color: @jd_border;
+            background-color: transparent;
+            &:hover { background-color: @jd_hover; }
+        }
+    }
+    // Share dialog: "Access" button under the tabs (www/common/inner/share.js)
+    .jd-share-access-row {
+        display: flex;
+        justify-content: flex-end;
+        margin: -2px 0 10px;
+        padding: 0 12px;
+        button.btn.jd-share-access {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            min-height: 40px;
+            padding: 6px 16px;
+            border: 1px solid @jd_border;
+            background-color: @jd_raise;
+            color: @jd_text;
+            &:hover { background-color: @jd_hover; }
+        }
     }
 
     // Top bar of every app (DESIGN.md, "Slide editor, desktop")
