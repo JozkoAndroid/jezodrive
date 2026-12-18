@@ -105,6 +105,8 @@ English, German (du, like CryptPad's German) and Slovak (vy, like CryptPad's Slo
 - Drive top bar, covers and list: `www/common/drive-ui.js` and `drive.less`. Toolbar: `www/common/toolbar.js` and `toolbar.less`.
 - Slide editor layout, filmstrip, phone mode: `www/slide/` (`inner.js`, `slide.js`, `app-slide.less`).
 - New home and login pages: `customize/pages/`.
+- Logo: `python3 scripts/jezodrive-logo.py` draws every SVG into `customize/logo/` (icon filled and outline, wordmark, favicon, 16 px favicon, tab icon) and copies the wordmark into `customize/loading.js`, `customize/pre-loading.js` and `customize/CryptPad_logo_grey.svg`. Then `node scripts/jezodrive-favicons.js` renders the PNG/ICO tab icons (`customize/favicon/`, one icon for every app) and the 180 px iPhone icon. Top bar: CSS masks in `studio.less` (outline drawing + name; filled drawing fades in on hover; drawing only below 600 px). Tab icon: `customize/pre-loading.js` adds the SVG (follows light/dark) and keeps the ICO as fallback.
 
 ## Open
-- Logo: none yet. The wordmark "JezoDrive" in Bricolage Grotesque 700 stands in until the owner provides one.
+- Logo outline: the figures' outline is 6 units, the drive's 8. At the drive's thickness the figures are nearly solid at 32-40 px, so the hover (outline to filled) would show no change.
+- PNG/ICO tab icons use the light-mode ink; only the SVG tab icon follows dark mode.

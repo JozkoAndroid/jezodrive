@@ -56,6 +56,8 @@ anything new:
 | `docs/example.nginx.conf` | `deploy/nginx/jezodrive.conf.template` |
 | `docs/cryptpad.service` | `deploy/systemd/cryptpad.service` |
 | `customize.dist/application_config.js` | `customize/application_config.js` |
+| `customize.dist/loading.js` | `customize/loading.js` (logo) |
+| `customize.dist/pre-loading.js` | `customize/pre-loading.js` (logo, tab icon) |
 
-`git diff <old-upstream-commit> upstream -- config/ docs/ customize.dist/application_config.js`
+`git diff <old-upstream-commit> upstream -- config/ docs/ customize.dist/application_config.js customize.dist/loading.js customize.dist/pre-loading.js`
 shows what changed. Push `main` to deploy.

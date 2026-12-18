@@ -14,6 +14,23 @@
     -webkit-font-smoothing: antialiased;
     .studio_drive();
 
+    // CryptPad's grey logo is our wordmark (customize/CryptPad_logo_grey.svg,
+    // name included), so its "CryptPad" text next to it goes
+    #cp-creation-logo {
+        img { height: 56px; max-height: none; width: auto; }
+        & > span { display: none; }
+    }
+    .cp-user-menu-logo {
+        img { width: auto !important; height: 22px; }
+        .cp-user-menu-logo-text { display: none; }
+    }
+
+    // In the drive the title repeats the name the logo already shows
+    // (desktop; on phones the logo is the drawing only, so the title stays)
+    &.cp-app-drive .cp-toolbar-container .cp-toolbar .cp-toolbar-top .cp-toolbar-title {
+        @media (min-width: 601px) { visibility: hidden; }
+    }
+
     ::selection {
         background: @jd_hi;
         color: @jd_on-hi;
@@ -50,20 +67,57 @@
             align-items: center;
             border-bottom: 1px solid @jd_border;
             .cp-toolbar-top-filler { height: 56px; }
+            // Logo (customize/logo/, scripts/jezodrive-logo.py): outline drawing
+            // and name; the filled drawing fades in on hover. Icon only on phones.
             .cp-toolbar-link {
-                width: 56px;
+                width: auto;
                 height: 56px;
+                padding: 0 10px 0 14px;
                 a.cp-toolbar-link-logo {
-                    position: static;
-                    width: 40px;
-                    height: 40px;
-                    align-items: center;
-                    justify-content: center;
-                    border-radius: 999px;
-                    color: @jd_muted;
-                    &:hover { background: @jd_hover; color: @jd_text; }
-                    svg { width: 22px; height: 22px; }
-                    .lucide * { stroke-width: 2; }
+                    position: relative;
+                    display: block;
+                    width: 183px;
+                    height: 36px;
+                    border-radius: 8px;
+                    color: @jd_text;
+                    & > * { display: none !important; } // CryptPad's app and home icons
+                    &::before, &::after {
+                        content: "";
+                        position: absolute;
+                        inset: 0;
+                        background-color: currentColor;
+                        -webkit-mask-repeat: no-repeat;
+                        mask-repeat: no-repeat;
+                        -webkit-mask-position: left center;
+                        mask-position: left center;
+                        -webkit-mask-size: contain;
+                        mask-size: contain;
+                        -webkit-mask-image: url('/customize/logo/wordmark-outline.svg');
+                        mask-image: url('/customize/logo/wordmark-outline.svg');
+                    }
+                    &::after {
+                        -webkit-mask-image: url('/customize/logo/wordmark.svg');
+                        mask-image: url('/customize/logo/wordmark.svg');
+                        opacity: 0;
+                        transition: opacity 0.18s ease-out;
+                    }
+                    &:hover, &:focus-visible { background: transparent; color: @jd_text; }
+                    &:hover::after, &:focus-visible::after { opacity: 1; }
+                    &:focus-visible { outline: 2px solid @jd_focus; outline-offset: 4px; }
+                    @media (prefers-reduced-motion: reduce) {
+                        &::after { transition: none; }
+                    }
+                    @media (max-width: 600px) {
+                        width: 58px;
+                        &::before {
+                            -webkit-mask-image: url('/customize/logo/icon-outline.svg');
+                            mask-image: url('/customize/logo/icon-outline.svg');
+                        }
+                        &::after {
+                            -webkit-mask-image: url('/customize/logo/icon-filled.svg');
+                            mask-image: url('/customize/logo/icon-filled.svg');
+                        }
+                    }
                 }
             }
             .cp-toolbar-title {
