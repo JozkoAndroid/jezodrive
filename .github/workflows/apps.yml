@@ -265,7 +265,7 @@ jobs:
           jq -n --arg v "$VERSION" --arg d "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --arg s "$(cat "$sig")" --arg u "$url" \
             '{version: $v, notes: ("JezoDrive " + $v), pub_date: $d,
               platforms: {"windows-x86_64": {signature: $s, url: $u}, "windows-x86_64-nsis": {signature: $s, url: $u}}}' > latest.json
-          cat latest.json | jq '.platforms."windows-x86_64".url, .version'
+          jq '.platforms."windows-x86_64".url, .version' latest.json
           cp "$setup" JezoDrive-Setup.exe
           cp "JezoDrive_${VERSION}.apk" JezoDrive.apk
       - name: Publish the release

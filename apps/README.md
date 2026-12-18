@@ -107,7 +107,7 @@ there is no backup; that is the price of never exposing the keys.
    git push origin app-v1.0.0
    ```
 
-3. The **Apps** workflow builds Windows and Android (about 20 minutes) and publishes
+3. The **Apps** workflow builds Windows and Android (about 10 minutes) and publishes
    the release "JezoDrive app 1.0.0" with `JezoDrive-Setup.exe`, `JezoDrive.apk`,
    the versioned files and `latest.json` (for the Windows updater). The links
    `.../releases/latest/download/JezoDrive-Setup.exe` and `.../JezoDrive.apk` always
