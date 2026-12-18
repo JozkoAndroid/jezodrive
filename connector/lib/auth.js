@@ -51,6 +51,10 @@ const checkPassword = (pw, stored) => {
 
 // ---------- sign-in page ----------
 
+// The form posts here and the answer redirects to Claude: browsers check
+// form-action on that redirect too, so Claude's origin must be allowed.
+const pageCsp = (redirectUri) => `default-src 'none'; style-src 'unsafe-inline'; form-action 'self' ${new URL(redirectUri).origin}; frame-ancestors 'none'; base-uri 'none'`;
+
 const esc = (s) => String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 const page = ({ action, pending, client, redirectHost, error }) => `<!DOCTYPE html>
@@ -147,7 +151,7 @@ class Provider {
         const id = random();
         this.pending.set(id, { clientId: client.client_id, params, exp: now() + PENDING_TTL });
         res.setHeader('Cache-Control', 'no-store');
-        res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
+        res.setHeader('Content-Security-Policy', pageCsp(params.redirectUri));
         res.setHeader('X-Frame-Options', 'DENY');
         res.type('html').send(page({
             action: this.loginPath, pending: id,
@@ -162,7 +166,7 @@ class Provider {
         const { pending: id, password } = req.body || {};
         const p = id && this.pending.get(String(id));
         res.setHeader('Cache-Control', 'no-store');
-        res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
+        res.setHeader('Content-Security-Policy', p ? pageCsp(p.params.redirectUri) : "default-src 'none'");
         if (!p) { return void res.status(400).type('text').send('This sign-in page has expired. Start connecting again from Claude.'); }
         const client = this.state.clients[p.clientId];
         if (!client) { return void res.status(400).type('text').send('Unknown client. Start connecting again from Claude.'); }

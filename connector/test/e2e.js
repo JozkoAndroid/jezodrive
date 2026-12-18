@@ -54,7 +54,10 @@ const form = (o) => new URLSearchParams(o).toString();
         const url = new URL(asm.authorization_endpoint);
         Object.entries({ response_type: 'code', client_id: client.client_id, redirect_uri: REDIRECT, code_challenge: challenge,
             code_challenge_method: 'S256', state: 'st8', resource: prm.resource }).forEach(([k, v]) => url.searchParams.set(k, v));
-        const page = await (await fetch(url)).text();
+        const pageRes = await fetch(url);
+        // browsers check form-action on the redirect back to the client
+        assert.ok(pageRes.headers.get('content-security-policy').includes(`form-action 'self' ${new URL(REDIRECT).origin}`));
+        const page = await pageRes.text();
         assert.match(page, /E2E test/);
         assert.match(page, /127\.0\.0\.1:33418/);
         const pending = /name="pending" value="([^"]+)"/.exec(page)[1];
