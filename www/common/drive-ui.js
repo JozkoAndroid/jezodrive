@@ -2839,31 +2839,9 @@ define([
         var createInfoBox = function (path) {
             if (APP.readOnly || $content.data('readOnlyFolder')) { return; }
             var $box = $('<div>', {'class': 'cp-app-drive-content-info-box'});
+            // JezoDrive: no tip boxes ("Create as many nested folders..."),
+            // only the warnings below (shared folder history, guests).
             var msg;
-            switch (path[0]) {
-                case ROOT:
-                    msg = Messages.fm_info_root;
-                    break;
-                case TEMPLATE:
-                    msg = Messages.fm_info_template;
-                    break;
-                case TRASH:
-                    msg = Messages.fm_info_trash;
-                    break;
-                case FILES_DATA:
-                    msg = Messages.fm_info_allFiles;
-                    break;
-                case RECENT:
-                    msg = Messages.fm_info_recent;
-                    break;
-                case OWNED:
-                    msg = Messages.fm_info_owned;
-                    break;
-                case TAGS:
-                    break;
-                default:
-                    msg = undefined;
-            }
             if (history.isHistoryMode && history.sfId) {
                 // Shared folder history: always display the warning
                 var sfName = (manager.getSharedFolderData(history.sfId) || {}).title || Messages.fm_sharedFolderName;

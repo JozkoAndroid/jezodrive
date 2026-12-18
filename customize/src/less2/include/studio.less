@@ -14,6 +14,30 @@
     -webkit-font-smoothing: antialiased;
     .studio_drive();
 
+    // New-document screen: Create is the one ink button; the chosen template
+    // is marked like the selected drive folder (CryptPad's mixed colours were
+    // unreadable in dark mode)
+    #cp-creation .cp-creation-create button {
+        background: @jd_ink;
+        color: @jd_on-ink;
+        border-radius: 999px;
+        padding: 8px 28px;
+        font-size: 16px;
+        font-weight: 600;
+        text-transform: none;
+        &:hover, &:focus-visible { background: @jd_ink; color: @jd_on-ink; opacity: .88; }
+    }
+    #cp-creation #cp-creation-form .cp-creation-template-container .cp-creation-template-element {
+        &.cp-creation-template-selected, &:hover {
+            background-color: @jd_hi;
+            color: @jd_on-hi;
+            svg, .cp-creation-template-element-name { color: @jd_on-hi; }
+        }
+    }
+
+    // CryptPad's help banner only points to CryptPad's documentation
+    .cp-help-container, button.cp-toolbar-icon-help { display: none !important; }
+
     // CryptPad's grey logo is our wordmark (customize/CryptPad_logo_grey.svg,
     // name included), so its "CryptPad" text next to it goes
     #cp-creation-logo {
@@ -200,6 +224,14 @@
                 }
             }
             .cp-dropdown-container button { border-radius: 999px; }
+            // Phones: tighter buttons, so rows like the calendar's fit in 360 px
+            @media (max-width: 600px) {
+                padding: 8px;
+                gap: 4px;
+                button { padding: 0 9px; margin-right: 3px; }
+                .cp-toolbar-bottom-right > :last-child,
+                .cp-toolbar-bottom-right > :last-child button { margin-right: 0; }
+            }
             // "+ New" is the drive's primary action (DESIGN.md, "New button")
             button.cp-app-drive-toolbar-new {
                 background: @jd_ink;
