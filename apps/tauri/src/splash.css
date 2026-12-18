@@ -1,0 +1,92 @@
+/* JezoDrive app start page: logo, then the drive; offline screen when the site cannot be reached. */
+:root {
+  --bg: #fbfaf5;
+  --ink: #1b1810;
+  --muted: rgba(27, 24, 16, 0.68);
+  --accent: #f9df5c;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #12100c;
+    --ink: #edebe5;
+    --muted: rgba(237, 235, 229, 0.7);
+  }
+}
+* { box-sizing: border-box; }
+html, body {
+  margin: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--ink);
+  font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
+}
+main {
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 28px;
+  padding: max(24px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right))
+    max(24px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left));
+  text-align: center;
+}
+.logo {
+  width: 160px;
+  max-width: 50vw;
+  height: auto;
+  color: var(--ink);
+  flex: none;
+}
+section {
+  max-width: 340px;
+  animation: rise 220ms ease-out both;
+}
+h1 {
+  margin: 0 0 8px;
+  font-size: 21px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+p {
+  margin: 0 0 22px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+button {
+  min-height: 48px;
+  min-width: 160px;
+  padding: 0 24px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--ink);
+  color: var(--bg);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 120ms ease, opacity 120ms ease;
+}
+button:active { transform: scale(0.97); opacity: 0.85; }
+button:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+button:disabled { opacity: 0.55; cursor: default; transform: none; }
+.busy { display: flex; gap: 8px; height: 10px; }
+.busy span {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ink);
+  opacity: 0.25;
+  animation: pulse 1s ease-in-out infinite;
+}
+.busy span:nth-child(2) { animation-delay: 0.15s; }
+.busy span:nth-child(3) { animation-delay: 0.3s; }
+[hidden] { display: none !important; }
+@keyframes pulse { 50% { opacity: 0.8; } }
+@keyframes rise { from { opacity: 0; transform: translateY(6px); } }
+@media (prefers-reduced-motion: reduce) {
+  section, .busy span { animation: none; }
+}

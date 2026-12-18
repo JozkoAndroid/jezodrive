@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-jezo-open-external"
+description = "Enables the jezo_open_external command without any pre-configured scope."
+commands.allow = ["jezo_open_external"]
+
+[[permission]]
+identifier = "deny-jezo-open-external"
+description = "Denies the jezo_open_external command without any pre-configured scope."
+commands.deny = ["jezo_open_external"]

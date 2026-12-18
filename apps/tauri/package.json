@@ -1,0 +1,13 @@
+{
+  "name": "jezodrive-apps",
+  "private": true,
+  "version": "0.1.0",
+  "description": "JezoDrive Windows and Android apps (Tauri shell around https://jezodrive.duckdns.org)",
+  "license": "AGPL-3.0-or-later",
+  "scripts": {
+    "tauri": "tauri"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "2.13.1"
+  }
+}

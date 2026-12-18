@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-jezo-save-end"
+description = "Enables the jezo_save_end command without any pre-configured scope."
+commands.allow = ["jezo_save_end"]
+
+[[permission]]
+identifier = "deny-jezo-save-end"
+description = "Denies the jezo_save_end command without any pre-configured scope."
+commands.deny = ["jezo_save_end"]

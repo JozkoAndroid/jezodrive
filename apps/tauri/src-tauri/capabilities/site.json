@@ -1,0 +1,19 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "jezodrive-site",
+  "description": "Pages of https://jezodrive.duckdns.org may call the JezoNative commands and nothing else. The sandbox origin gets nothing.",
+  "windows": ["*"],
+  "remote": {
+    "urls": ["https://jezodrive.duckdns.org/*"]
+  },
+  "platforms": ["windows", "linux", "macOS"],
+  "permissions": [
+    "allow-jezo-take-file",
+    "allow-jezo-file-chunk",
+    "allow-jezo-save-begin",
+    "allow-jezo-save-chunk",
+    "allow-jezo-save-end",
+    "allow-jezo-open-external",
+    "allow-jezo-selftest-report"
+  ]
+}

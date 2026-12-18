@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-jezo-take-file"
+description = "Enables the jezo_take_file command without any pre-configured scope."
+commands.allow = ["jezo_take_file"]
+
+[[permission]]
+identifier = "deny-jezo-take-file"
+description = "Denies the jezo_take_file command without any pre-configured scope."
+commands.deny = ["jezo_take_file"]
