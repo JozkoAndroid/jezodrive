@@ -2497,9 +2497,7 @@ APP.recurrenceRule = {
             APP.numberCalendars = obj.length;
             if (empty && !privateData.calendarHash) {
                 if (!privateData.loggedIn) {
-                    return void UI.errorLoadingScreen(Messages.mustLogin, false, function () {
-                        common.setLoginRedirect('login');
-                    });
+                    return void common.showMustLogin(); // JezoDrive: Log in button
                 }
                 // No calendar yet, create one
                 newCalendar({

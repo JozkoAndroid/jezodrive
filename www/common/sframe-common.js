@@ -511,10 +511,18 @@ define([
             }));
         }
     };
+    // JezoDrive: the "must log in" screen offers a Log in button instead of being a dead end.
+    funcs.showMustLogin = function () {
+        var login = h('button.btn.btn-primary', Messages.login_login);
+        $(login).click(function () { funcs.setLoginRedirect('login'); });
+        UI.errorLoadingScreen(h('div', [ h('p', Messages.mustLogin), login ]), false, function () {
+            funcs.setLoginRedirect('login');
+        });
+    };
     funcs.createPad = function (cfg, cb) {
         //var priv = ctx.metadataMgr.getPrivateData();
         if (AppConfig.disableAnonymousPadCreation && !funcs.isLoggedIn()) {
-            return void UI.errorLoadingScreen(Messages.mustLogin);
+            return void funcs.showMustLogin();
         }
         ctx.sframeChan.query("Q_CREATE_PAD", {
             owned: cfg.owned,
