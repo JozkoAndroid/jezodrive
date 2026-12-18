@@ -234,7 +234,8 @@ define([
             }
 
             // ANON_SHARED_FOLDER
-            var pageTitle = (!APP.loggedIn && APP.newSharedFolder) ? SHARED_FOLDER_NAME : Messages.type.drive;
+            // JezoDrive: no "Drive" title next to the logo, only a shared folder's name
+            var pageTitle = (!APP.loggedIn && APP.newSharedFolder) ? SHARED_FOLDER_NAME : '';
 
             var configTb = {
                 displayed: ['useradmin', 'pageTitle', 'newpad', 'limit', 'notifications'],

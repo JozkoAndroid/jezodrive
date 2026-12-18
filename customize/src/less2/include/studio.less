@@ -49,10 +49,20 @@
         .cp-user-menu-logo-text { display: none; }
     }
 
-    // In the drive the title repeats the name the logo already shows
-    // (desktop; on phones the logo is the drawing only, so the title stays)
-    &.cp-app-drive .cp-toolbar-container .cp-toolbar .cp-toolbar-top .cp-toolbar-title {
-        @media (min-width: 601px) { visibility: hidden; }
+    // Phones show the logo drawing only, to leave room for the document title.
+    // A top bar without a title (the drive) keeps the full logo.
+    .cp-toolbar-container .cp-toolbar .cp-toolbar-top:not(:has(.cp-toolbar-title)) .cp-toolbar-link a.cp-toolbar-link-logo {
+        @media (max-width: 600px) {
+            width: 150px;
+            &::before {
+                -webkit-mask-image: url('/customize/logo/wordmark-outline.svg');
+                mask-image: url('/customize/logo/wordmark-outline.svg');
+            }
+            &::after {
+                -webkit-mask-image: url('/customize/logo/wordmark.svg');
+                mask-image: url('/customize/logo/wordmark.svg');
+            }
+        }
     }
 
     ::selection {

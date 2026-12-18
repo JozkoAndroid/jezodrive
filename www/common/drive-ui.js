@@ -694,6 +694,19 @@ define([
 
         // UI containers
         var $tree = APP.$tree = $("#cp-app-drive-tree");
+        // JezoDrive: on phones the folder column starts closed ("Files" opens it)
+        // and closes once a place is picked, so the file list gets the screen.
+        var isPhone = function () { return window.matchMedia('(max-width: 600px)').matches; };
+        if (isPhone()) { $tree.hide(); }
+        $tree[0].addEventListener('click', function (e) { // capture: rows stop propagation
+            var $t = $(e.target);
+            if (!isPhone() || !$t.closest('.cp-app-drive-element-row').length ||
+                $t.closest('.cp-app-drive-icon-expcol').length) { return; }
+            setTimeout(function () {
+                $tree.hide();
+                if (APP.$collapseButton) { APP.$collapseButton.removeClass('cp-toolbar-button-active'); }
+            });
+        }, true);
         var $content = APP.$content = $("#cp-app-drive-content");
         var $contentContainer = $("#cp-app-drive-content-container");
         var $appContainer = $(".cp-app-drive-container");
@@ -2757,10 +2770,8 @@ define([
         var createTitle = function ($container, path, noStyle) {
             if (!path || path.length === 0) { return; }
             var isTrash = manager.isPathIn(path, [TRASH]);
-            // we assume that users viewing shared folders may want to see the "bread-crumb"
-            if (!APP.newSharedFolder && APP.mobile() && !noStyle) { // noStyle means title in search result
-                return $container;
-            }
+            // JezoDrive: phones show the bread-crumb too: with the folder column
+            // closed it is the only way to see where you are and go up.
             var isVirtual = virtualCategories.indexOf(path[0]) !== -1;
             var el = isVirtual ? undefined : manager.find(path);
             path = path[0] === SEARCH ? path.slice(0,1) : path;
