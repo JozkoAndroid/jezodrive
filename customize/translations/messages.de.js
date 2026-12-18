@@ -20,6 +20,8 @@ define(['/common/translations/messages.de.js'], function (Messages) {
     Messages.jd_layout_columns = "Spalten";
     Messages.jd_layout_image_left = "Bild links";
     Messages.jd_layout_image_right = "Bild rechts";
+    Messages.jd_slideFilmstrip = "Folien";
+    Messages.jd_slideN = "Folie {0}";
 
     // Studio drive
     Messages.jd_drive_continue = "Mach weiter, wo du aufgehört hast";

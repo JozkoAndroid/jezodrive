@@ -289,6 +289,28 @@ define([
             callback: open
         });
         framework._.toolbar.$theme.prepend(UIElements.getEntryFromButton($button));
+
+        // JezoDrive Studio theme chip: the deck's theme at a glance, opens
+        // the same dialog (DESIGN.md, "Theme chip")
+        var chipSwatch = h('span.cp-jd-design.jd-chip-swatch');
+        var chipName = h('span.jd-chip-name');
+        var chip = h('button.jd-theme-chip', {
+            type: 'button',
+            title: Messages.jd_slideTheme
+        }, [ chipSwatch, chipName ]);
+        $(chip).on('click', open);
+        var drawChip = function (theme) {
+            theme = Slide.THEMES.indexOf(theme) === -1 ? 'default' : theme;
+            $(chipSwatch).empty().append(h('span.cp-jd-swatch.cp-jd-swatch-' + theme, [h('b', 'Aa'), h('i')]));
+            $(chipName).text(Messages['jd_theme_' + theme]);
+            $(chip).attr('aria-label', Messages.jd_slideTheme + ': ' + Messages['jd_theme_' + theme]);
+        };
+        drawChip(Slide.theme);
+        Slide.onTheme(drawChip);
+        framework._.toolbar.$bottomM.prepend(chip);
+        framework.onEditableChange(function () {
+            $(chip).toggle(!framework.isLocked() && !framework.isReadOnly());
+        });
         // Themes bring their own colours: hide the colour pickers meanwhile
         Slide.onTheme(function (theme) {
             framework._.toolbar.$theme.find('#' + SLIDE_COLOR_ID + ', #' + SLIDE_BACKCOLOR_ID)
@@ -626,6 +648,114 @@ define([
     /////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 
+    // JezoDrive Studio (DESIGN.md, "Slide editor, desktop"): the preview
+    // follows the cursor, the current slide's source lines are highlighted
+    // and a filmstrip under the preview shows every slide.
+    var SLIDE_SEPARATOR = /^\s*---\s*$/;
+    // Line ranges of the slides, split like slide.js does: "---" lines
+    var slideRanges = function (editor) {
+        var last = editor.lineCount() - 1;
+        var ranges = [{ start: 0, end: last }];
+        for (var i = 1; i <= last; i++) {
+            if (!SLIDE_SEPARATOR.test(editor.getLine(i))) { continue; }
+            ranges[ranges.length - 1].end = i - 1;
+            ranges.push({ start: i + 1, end: last });
+        }
+        return ranges;
+    };
+    var mkStudioEditor = function (framework, editor) {
+        var $viewer = $('#cp-app-slide-editor .cp-app-slide-viewer');
+        var strip = h('nav.jd-filmstrip', { 'aria-label': Messages.jd_slideFilmstrip });
+        var $strip = $(strip).appendTo($viewer);
+        // Space and arrows on a thumbnail must not also move the preview
+        $strip.on('keyup', function (e) { e.stopPropagation(); });
+
+        var marked = [];
+        var highlight = function (range) {
+            editor.operation(function () {
+                marked.forEach(function (handle) {
+                    editor.removeLineClass(handle, 'background', 'jd-cm-slide');
+                });
+                marked = [];
+                if (!range) { return; }
+                for (var i = range.start; i <= range.end; i++) {
+                    marked.push(editor.addLineClass(i, 'background', 'jd-cm-slide'));
+                }
+            });
+        };
+
+        var markStrip = function () {
+            var $items = $strip.children();
+            $items.attr('aria-current', 'false');
+            var $cur = $items.eq(Slide.index || 0).attr('aria-current', 'true');
+            if ($cur[0] && $cur[0].scrollIntoView) {
+                $cur[0].scrollIntoView({ block: 'nearest', inline: 'nearest' });
+            }
+        };
+
+        var current = -1;
+        var sync = function () {
+            var ranges = slideRanges(editor);
+            var cur = editor.getCursor().line;
+            var idx = 0;
+            ranges.forEach(function (r, i) { if (i && r.start - 1 <= cur) { idx = i; } });
+            highlight(ranges.length > 1 ? ranges[idx] : null);
+            if (idx === current || Slide.shown) { return; }
+            current = idx;
+            if (idx < Slide.getNumberOfSlides() && idx !== Slide.index) {
+                Slide.lastIndex = Slide.index;
+                Slide.goTo(idx);
+            }
+            markStrip();
+        };
+        var syncSoon = Util.throttle(sync, 120);
+        editor.on('cursorActivity', syncSoon);
+        editor.on('change', syncSoon);
+
+        var goToSlide = function (i) {
+            var range = slideRanges(editor)[i];
+            Slide.lastIndex = Slide.index;
+            Slide.goTo(i);
+            if (!range) { return void markStrip(); }
+            var pos = { line: Math.min(range.start, editor.lineCount() - 1), ch: 0 };
+            editor.setCursor(pos);
+            editor.scrollIntoView(pos, 80);
+        };
+
+        var built = null;
+        var buildStrip = function () {
+            var $frames = $('#cp-app-slide-modal-content .cp-app-slide-frame');
+            var key = Slide.content + '|' + $frames.length;
+            if (key === built) { return void markStrip(); }
+            built = key;
+            var items = $frames.toArray().map(function (frame, i) {
+                var copy = frame.cloneNode(true);
+                // Live parts (interactive embeds, video) stay in the big slide
+                $(copy).find('iframe, video, audio, object').replaceWith(function () {
+                    return h('span.jd-strip-embed');
+                });
+                var title = $(frame).find('h1, h2, h3, h4, h5, h6').first().text().trim();
+                var label = Messages._getKey('jd_slideN', [i + 1]);
+                var item = h('button.jd-strip-item', {
+                    type: 'button',
+                    title: title || label,
+                    'aria-label': title ? label + ': ' + title : label
+                }, [
+                    h('span.jd-strip-thumb', { 'aria-hidden': 'true' }, copy),
+                    h('span.jd-strip-label', [ h('b', String(i + 1)), title ])
+                ]);
+                $(item).on('click', function () { goToSlide(i); });
+                return item;
+            });
+            $strip.empty().append(items);
+            markStrip();
+        };
+        Slide.onChange(function () {
+            if (Slide.shown) { return; }
+            buildStrip();
+        });
+    };
+
     var andThen2 = function (editor, CodeMirror, framework, isPresentMode) {
 
         var common = framework._.sfCommon;
@@ -650,6 +780,7 @@ define([
         mkDesignButton(framework, editor);
         mkFilePicker(framework, editor);
         mkSlidePreviewPane(framework, $contentContainer);
+        mkStudioEditor(framework, editor);
 
         // JezoDrive auto-fit: tell the editor which slides are too full even
         // after shrinking their text (see Slide.fitSlides).
@@ -755,7 +886,8 @@ define([
 
         var enterPresentationMode = function () { Slide.show(true, editor.getValue()); };
         framework._.toolbar.$bottomM.append(
-            framework._.sfCommon.createButton('present', true).click(enterPresentationMode)
+            framework._.sfCommon.createButton('present', true).addClass('jd-present')
+                .click(enterPresentationMode)
         );
         if (isPresentMode) { enterPresentationMode(); }
 

@@ -213,7 +213,7 @@ define([
             setIndentation(
                 typeof(indentUnit) === 'number'? indentUnit : 2,
                 typeof(useTabs) === 'boolean'? useTabs : false,
-                typeof(fontSize) === 'number' ? fontSize : 12,
+                typeof(fontSize) === 'number' ? fontSize : 14, // JezoDrive: 14 (DESIGN.md)
                 typeof(spellcheck) === 'boolean' ? spellcheck : false,
                 typeof(brackets) === 'boolean' ? brackets : true);
         };

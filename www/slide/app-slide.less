@@ -126,53 +126,79 @@
                 transform: translateX(-50%);
                 z-index: 9002; // above #cp-app-slide-modal (9001)
                 max-width: 90%;
-                padding: 4px 10px;
-                border-radius: 4px;
-                background: #fdecea;
-                color: #8e1c1c;
+                padding: 6px 14px;
+                border-radius: 12px;
+                background: @jd_raise;
+                color: @jd_text;
+                box-shadow: @jd_shadow, inset 3px 0 0 #c62828;
                 font-size: 13px;
                 line-height: 1.4;
             }
         }
+        // JezoDrive Studio (DESIGN.md, "Slide editor, desktop"): Markdown
+        // left (40%), the slide on the sunk background right, the filmstrip
+        // under it. The frame is sized from the pane with container units;
+        // slide.js sets the text to 11.25% of the frame width.
+        #cp-app-slide-editor-container {
+            flex: 0 0 40%;
+            width: 40%;
+            max-width: 40%;
+            border-right: 1px solid @jd_border;
+        }
         .cp-app-slide-viewer {
-            width: 50vw;
+            flex: 1;
+            min-width: 0;
+            width: auto;
             overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            padding: 24px 24px 12px;
+            box-sizing: border-box;
+            background: @jd_sunk;
             div#cp-app-slide-modal:not(.cp-app-slide-shown) {
                 position: relative;
                 top: auto;
                 left: auto;
                 width: auto;
+                height: auto;
+                flex: 1;
+                min-height: 0;
                 display: block;
-                height: 100%;
+                container-type: size;
+                background-color: transparent !important;
                 #cp-app-slide-modal-content {
+                    height: 100%;
+                    overflow: hidden;
                     .cp-app-slide-container {
                         position: relative;
+                        width: 100%;
                         &> media-tag {
                             position: absolute;
                             top:0; right: 0; bottom: 0; left: 0;
                             z-index: -1;
-                            &> img {
-                                width: 50vw;
-                                height: 28.125vw;
-                                max-height: ~"calc(100vh - 96px)" !important;
-                                max-width: ~"calc(16 / 9 * (100vh - 96px))";
+                            &> img {
+                                width: ~"min(100cqw, 177.78cqh)";
+                                height: ~"min(56.25cqw, 100cqh)";
                                 position: absolute;
                                 left: 0;
                                 right: 0;
                                 top: 0;
                                 bottom: 0;
                                 margin: auto;
+                                border-radius: 12px;
                             }
                         }
                     }
-                    .cp-app-slide-container {
-                        width: 100%;
-                    }
                     .cp-app-slide-frame {
-                        width: 50vw;
-                        height: 28.125vw; // height:width ratio = 9/16 = .5625
-                        max-height: ~"calc(100vh - 96px)";
-                        max-width: ~"calc(16 / 9 * (100vh - 96px))";
+                        width: ~"min(100cqw, 177.78cqh)";
+                        height: ~"min(56.25cqw, 100cqh)";
+                        max-width: none;
+                        max-height: none;
+                        border-radius: 12px;
+                        border-color: transparent;
+                        background-color: @slide-default-bg;
+                        box-shadow: @jd_shadow;
                     }
                 }
                 #cp-app-slide-modal-exit {
@@ -180,6 +206,7 @@
                 }
             }
         }
+        .jd-filmstrip { display: flex; }
         .CodeMirror {
             flex: 1;
         }
@@ -378,7 +405,7 @@
     }
 
     /* Slide content */
-    div#cp-app-slide-modal #cp-app-slide-modal-content, #cp-app-slide-print {
+    div#cp-app-slide-modal #cp-app-slide-modal-content, #cp-app-slide-print, .jd-filmstrip {
         .cp-app-slide-frame {
             * {
                 .size(2.75);
@@ -565,7 +592,7 @@
             #cp-app-slide-modal {
                 background-color: @bg !important;
             }
-            div#cp-app-slide-modal #cp-app-slide-modal-content, #cp-app-slide-print {
+            div#cp-app-slide-modal #cp-app-slide-modal-content, #cp-app-slide-print, .jd-filmstrip {
                 .cp-app-slide-frame {
                     background-color: @bg !important;
                     color: @fg !important;
@@ -608,7 +635,7 @@
     .jd-theme(chalk; #23392f; #f3f1e7; #f2d16b; #bfcbbf; #2e4a3d; inherit; 700);
     .jd-theme(bold; #ffffff; #121212; #2346d8; #5b5f6b; #eef1fb; inherit; 800);
     .cp-app-slide-viewer.cp-jd-theme-chalk {
-        div#cp-app-slide-modal #cp-app-slide-modal-content, #cp-app-slide-print {
+        div#cp-app-slide-modal #cp-app-slide-modal-content, #cp-app-slide-print, .jd-filmstrip {
             .cp-app-slide-frame {
                 h1, h2, h3 { color: #f2d16b; }
             }
@@ -616,7 +643,7 @@
     }
     // Bold: left aligned, an accent bar on the left, title slides in the accent colour
     .cp-app-slide-viewer.cp-jd-theme-bold {
-        div#cp-app-slide-modal #cp-app-slide-modal-content, #cp-app-slide-print {
+        div#cp-app-slide-modal #cp-app-slide-modal-content, #cp-app-slide-print, .jd-filmstrip {
             .cp-app-slide-frame {
                 box-shadow: inset 0.08em 0 0 #2346d8;
                 h1, h2, h3, h4, h5, h6 {
@@ -755,6 +782,122 @@
         }
         .cp-jd-schema-image-right i:nth-child(1) { grid-column: 2; }
         .cp-jd-schema-image-right i:nth-child(2), .cp-jd-schema-image-right i:nth-child(3) { grid-column: 1; grid-row: auto; }
+    }
+
+    // JezoDrive Studio filmstrip (inner.js mkStudioEditor): every slide as a
+    // small copy, number and title under it; the current one has the ring.
+    .jd-filmstrip {
+        display: none;
+        flex: none;
+        gap: 12px;
+        overflow-x: auto;
+        overflow-y: hidden;
+        padding: 4px 4px 8px;
+        scrollbar-width: thin;
+    }
+    button.jd-strip-item {
+        appearance: none;
+        flex: none;
+        width: 132px;
+        padding: 0;
+        margin: 0;
+        border: 0;
+        background: none;
+        color: @jd_text;
+        font: inherit;
+        text-align: left;
+        text-transform: none;
+        cursor: pointer;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        &:focus-visible { outline: none; .jd-strip-thumb { outline: 2px solid @jd_focus; outline-offset: 2px; } }
+        @media (hover: hover) and (pointer: fine) {
+            &:hover .jd-strip-thumb { box-shadow: 0 0 0 1px @jd_muted; }
+        }
+        &[aria-current="true"] {
+            .jd-strip-thumb { box-shadow: 0 0 0 3px @jd_hi, 0 0 0 4px @jd_on-hi; }
+            .jd-strip-label { color: @jd_text; font-weight: 600; }
+        }
+    }
+    .jd-strip-thumb {
+        position: relative;
+        display: block;
+        width: 132px;
+        height: 74.25px;
+        border-radius: 6px;
+        overflow: hidden;
+        background: @slide-default-bg;
+        box-shadow: 0 0 0 1px @jd_border;
+        // 11.25% of the thumbnail width, like the big slide
+        font-size: 14.85px;
+        line-height: normal;
+        text-align: center;
+        white-space: normal;
+        pointer-events: none;
+        .cp-app-slide-frame {
+            display: flex;
+            flex-flow: column;
+            box-sizing: border-box;
+            width: 100%;
+            height: 100%;
+            padding: 0.5em;
+            overflow: hidden;
+            border: 0;
+            white-space: normal;
+        }
+        .jd-strip-embed {
+            display: block;
+            flex: 1;
+            min-height: 1em;
+            border-radius: 0.1em;
+            background: fade(@jd_muted, 25%);
+        }
+    }
+    .jd-strip-label {
+        font-size: 12px;
+        color: @jd_muted;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        b { font-weight: 600; margin-right: 4px; font-variant-numeric: tabular-nums; }
+    }
+    .CodeMirror .jd-cm-slide { background: @jd_code-hi; }
+    // Editor text: Red Hat Mono (DESIGN.md, "Type"); the size is the
+    // user's code font setting (default 14)
+    .CodeMirror {
+        font-family: @jd_font_mono;
+        line-height: 1.6;
+    }
+    // Present is the one primary action of the editor bar
+    .cp-toolbar-container .cp-toolbar .cp-toolbar-bottom button.jd-present {
+        background: @jd_ink;
+        border-color: @jd_ink;
+        color: @jd_on-ink;
+        font-weight: 600;
+        &:hover { background: @jd_ink; border-color: @jd_ink; color: @jd_on-ink; opacity: .88; }
+    }
+    // Theme chip: swatch and name of the deck's theme
+    .cp-toolbar-container .cp-toolbar .cp-toolbar-bottom button.jd-theme-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 0 12px 0 6px;
+        background: @jd_raise;
+        border-color: @jd_border;
+        color: @jd_text;
+        font-weight: 500;
+        &:hover { background: @jd_hover; border-color: @jd_border; }
+        .jd-chip-swatch .cp-jd-swatch {
+            width: 32px;
+            border-radius: 999px;
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            b { font-size: 9px; line-height: 1; position: static; }
+            i { display: none; }
+        }
     }
 
     pre.cp-slide-css-error {

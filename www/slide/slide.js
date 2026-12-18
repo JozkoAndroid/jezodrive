@@ -47,6 +47,13 @@ define([
         var wbase = 20;
         var vh = 20;
         var $elem = $(window);
+        // JezoDrive Studio: in the editor the preview frame is sized by CSS
+        // (app-slide.less); text is 11.25% of its width, as when presenting.
+        var frame = !Slide.shown && $content.find('.' + slideClass)[0];
+        if (frame && frame.offsetWidth) {
+            $content.css('font-size', (frame.offsetWidth * 0.1125) + 'px');
+            return;
+        }
         if (!Slide.shown) {
             wbase = 10;
             vh *= $content.height()/$(window).height();
@@ -519,6 +526,10 @@ define([
         addEvent();
         addSwipeEvents();
         $(window).resize(updateFontSizeAndFit);
+        // The preview also changes size when side panels open or close
+        if (window.ResizeObserver) {
+            new ResizeObserver(function () { updateFontSizeAndFit(); }).observe($m[0]);
+        }
         // Images and diagrams finish after draw(): fit again when they do.
         $content[0].addEventListener('load', scheduleFit, true);
         new MutationObserver(scheduleFit).observe($content[0], { childList: true, subtree: true });
