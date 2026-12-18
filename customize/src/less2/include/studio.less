@@ -268,6 +268,20 @@
                 gap: 6px;
                 &:hover { background: @jd_ink; border-color: @jd_ink; color: @jd_on-ink; opacity: .88; }
             }
+            // Upload, next to New: a secondary pill
+            button.cp-app-drive-toolbar-upload {
+                background: @jd_raise;
+                border-color: @jd_border;
+                gap: 6px;
+                padding: 0 14px 0 10px;
+                &:hover { background: @jd_hover; border-color: @jd_border; }
+            }
+            // Small phones: Filter and Upload as icons, so the row fits 360 px
+            @media (max-width: 440px) {
+                button.cp-app-drive-toolbar-filter .cp-button-name,
+                button.cp-app-drive-toolbar-upload .cp-button-name { display: none; }
+                button.cp-app-drive-toolbar-upload { padding: 0; width: 40px; gap: 0; justify-content: center; }
+            }
             // PDF editor: Save is the primary action, muted until there are edits
             button.jd-pdf-save {
                 background: @jd_ink;

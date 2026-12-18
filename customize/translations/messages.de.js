@@ -32,5 +32,15 @@ define(['/common/translations/messages.de.js'], function (Messages) {
     Messages.jd_drive_recentFiles = "Zuletzt verwendet";
     Messages.fm_rootName = "Meine Dateien";
 
+    Messages.jd_basedOn = "Basiert auf {0}";
+    Messages.jd_aboutOffice = "Die Office-Editoren basieren auf {0}, das auf {1} basiert. Lizenzen: {2}.";
+    Messages.jd_officeSource = "Quellcode der Office-Editoren";
+
+    Messages.jd_upload = "Hochladen";
+
+    // Every app: the File menu entry for PDF (customize/jd-print.js)
+    Messages.printText = "Als PDF speichern oder drucken";
+    Messages.jd_savePdf = "Als PDF speichern";
+
     return Messages;
 });

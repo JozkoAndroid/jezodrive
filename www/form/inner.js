@@ -5997,6 +5997,22 @@ define([
             return parsed;
         });
 
+        // JezoDrive: "Save as PDF or print": the questions without the edit controls
+        require(['/customize/jd-print.js'], function (Print) {
+            Print.addButton(framework, function () {
+                var md = framework._.cpNfInner.metadataMgr.getMetadataLazy();
+                var $root = $('<div>').append($('<h1>').text(md.title || md.defaultTitle || ''));
+                $('.cp-form-creator-content .cp-form-block, .cp-form-page .cp-form-block').each(function (i, block) {
+                    var $b = $(block).clone();
+                    $b.find('.cp-form-edit-buttons-container, .cp-form-block-type, .cp-form-edit-block, ' +
+                        '.cp-form-block-drag-handle, .cp-form-creator-add-inline, .cp-form-required-radio, button').remove();
+                    $b.css({ 'break-inside': 'avoid', margin: '0 0 12pt', border: '0', 'box-shadow': 'none' });
+                    $root.append($b);
+                });
+                return $root[0];
+            }, 'PRINT_FORM');
+        });
+
         framework.setFileExporter(['.json'], function(cb, ext) {
             Exporter.main(content, cb, ext);
         }, true);

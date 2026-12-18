@@ -480,6 +480,15 @@ define([
             setEditable(!locked);
         });
 
+        // JezoDrive: "Save as PDF or print": the drawing as one picture
+        require(['/customize/jd-print.js'], function (Print) {
+            Print.addButton(framework, function () {
+                var md = framework._.cpNfInner.metadataMgr.getMetadataLazy();
+                return Print.image(canvas.toDataURL({ format: 'png', multiplier: 2 }),
+                    md.title || md.defaultTitle);
+            }, 'PRINT_WHITEBOARD');
+        });
+
         framework.setFileExporter('.png', function (cb) {
             $canvas[0].toBlob(function (blob) {
                 cb(blob);

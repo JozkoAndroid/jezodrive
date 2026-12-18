@@ -33,6 +33,18 @@ var swap = function (s, o) {
 
 var Messages = require("../www/common/translations/messages.json");
 
+// JezoDrive: our name in page titles, link previews and the noscript text,
+// like customize/messages.js does in the browser.
+var brand = (o) => {
+    Object.keys(o).forEach(k => {
+        if (typeof(o[k]) === 'string') {
+            o[k] = o[k].replace(/CryptDrive/g, 'JezoDrive').replace(/CryptPad/g, 'JezoDrive');
+        } else if (o[k] && typeof(o[k]) === 'object') { brand(o[k]); }
+    });
+    return o;
+};
+brand(Messages);
+
 var types = Messages.type;
 [ 'calendar', 'notifications', ].forEach(k => { types[k] = Messages[k]; });
 
@@ -58,7 +70,7 @@ translations.forEach(name => {
     var path = `./www/common/translations/${name}`;
     var content;
     try {
-        content = JSON.parse(Fs.readFileSync(path, 'utf-8'));
+        content = brand(JSON.parse(Fs.readFileSync(path, 'utf-8'))); // JezoDrive
     } catch (err) {
         return void console.error(`Failed to parse ${path}`);
     }
@@ -169,6 +181,7 @@ var versionString = String(+new Date());
 
 var processPage = (src) => {
     return src
+        .replace(/<title>CryptPad[^<]*<\/title>/, '<title>JezoDrive</title>') // JezoDrive
         .replace(/(\s*)<noscript>([\s\S]*)<\/noscript>/, (all, space /*, content */) => {
             var indent = space.split('\n').filter(Boolean);
             if (indent && indent[0]) {
@@ -219,7 +232,7 @@ appIndexesToBuild.forEach(function (app) {
     var built = processPage(src.replace(patt, (current) => {
         return current + swap(ogData, {
             url: new URL(`/${app}/`, infra.public.origin).href,
-            title: type && `Encrypted ${type}` || 'CryptPad',
+            title: type && `Encrypted ${type}` || 'JezoDrive', // JezoDrive
             image: appImagePath(app),
             description: Messages.og_default,
         });
@@ -288,7 +301,7 @@ try {
     var built = processPage(src.replace(patt, (current) => {
         return current + swap(ogData, {
             url: href,
-            title: obj.title || "CryptPad",
+            title: obj.title || "JezoDrive", // JezoDrive
             image: new URL(imagePath + 'og-default.png', infra.public.origin).href,
             description: Messages.og_default,
         });

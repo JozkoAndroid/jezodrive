@@ -16,6 +16,7 @@ define([
     'less!/customize/src/less2/pages/page-404.less',
 ], function ($, Config, h, LocalStore, Messages) {
     var urlArgs = Config.requireConf.urlArgs;
+    document.title = 'JezoDrive';
     var img = h('img#cp-logo', {
         src: '/customize/CryptPad_logo_grey.svg?' + urlArgs,
         alt: 'JezoDrive'

@@ -91,10 +91,30 @@ define([
             postMessageToDrawio({action: 'status', message: '', modified: false});
         };
 
+        // JezoDrive: "Save as PDF or print": draw.io draws the diagram as SVG
+        var jdExportCb;
         var drawioHandlers = {
             init: onDrawioInit,
             autosave: onDrawioAutosave,
+            export: function (data) {
+                if (jdExportCb) { jdExportCb(data && data.data); }
+                jdExportCb = undefined;
+            },
         };
+        require(['/customize/jd-print.js'], function (Print) {
+            Print.addButton(framework, function () {
+                return new Promise(function (resolve) {
+                    jdExportCb = function (src) {
+                        var md = framework._.cpNfInner.metadataMgr.getMetadataLazy();
+                        resolve(src ? Print.image(src, md.title || md.defaultTitle) : null);
+                    };
+                    postMessageToDrawio({ action: 'export', format: 'svg' });
+                    setTimeout(function () {
+                        if (jdExportCb) { jdExportCb(); }
+                    }, 10000);
+                });
+            }, 'PRINT_DIAGRAM');
+        });
 
         APP.loadImage = DiagramUtil.loadImage;
         APP.addImage = function() {

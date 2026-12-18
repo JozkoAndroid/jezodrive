@@ -2074,8 +2074,9 @@ define([
 
         var eo = h('a', { href: 'https://github.com/Euro-Office', target: '_blank' }, 'Euro-Office').outerHTML;
         var oo = h('a', { href: 'https://github.com/ONLYOFFICE', target: '_blank' }, 'OnlyOffice').outerHTML;
-        var scr = h('a', { href: 'https://github.com/cryptpad/cryptpad/tree/main/www/common/onlyoffice/README.md', target: '_blank' }, 'source code repository').outerHTML;
-        var officeLine = UI.setHTML(h('p'), `CryptPad office applications are based on ${eo} which is itself based on ${oo}, for full licensing information please see our ${scr}.`);
+        var scr = h('a', { href: 'https://github.com/cryptpad/cryptpad/tree/main/www/common/onlyoffice/README.md', target: '_blank' }, Messages.jd_officeSource).outerHTML; // JezoDrive: translated
+        // JezoDrive: the office editors' credit, in the reader's language
+        var officeLine = UI.setHTML(h('p'), Messages._getKey('jd_aboutOffice', [eo, oo, scr]));
 
         var content = h('div.cp-info-menu-container', [
                 h('div.logo-block', [
@@ -2083,8 +2084,10 @@ define([
                         src: '/customize/CryptPad_logo.svg?' + urlArgs,
                         alt: Messages.label_logo
                     }),
-                h('h6', "JezoDrive"), // JezoDrive: our name, CryptPad's version below
-                h('span', 'CryptPad ' + Pages.versionString)
+                h('h6', "JezoDrive"), // JezoDrive: our name, then the credit to CryptPad
+                UI.setHTML(h('span'), Messages._getKey('jd_basedOn', [
+                    h('a', { href: 'https://cryptpad.org', target: '_blank' }, 'CryptPad ' + Pages.versionString).outerHTML
+                ]))
             ]),
             h('hr'),
             h('p', Pages.hostDescription),
@@ -2132,7 +2135,7 @@ define([
                     src: '/customize/CryptPad_logo_grey.svg',
                     "aria-hidden": true,
                 }),
-                h('span.cp-user-menu-logo-text', "CryptPad")
+                h('span.cp-user-menu-logo-text', "JezoDrive") // JezoDrive
             ]),
         });
         if (config.displayNameCls) {

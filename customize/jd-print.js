@@ -1,0 +1,92 @@
+// SPDX-FileCopyrightText: 2026 JezoDrive contributors
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+// JezoDrive: "Save as PDF or print" for the apps that had no print (kanban,
+// whiteboard, form, diagram). The browser's print window offers "Save as
+// PDF". Only the node given is printed: the rest of the page is hidden while
+// printing and the node is removed afterwards.
+define([
+    'jquery',
+    '/common/common-ui-elements.js',
+    '/common/common-interface.js',
+    '/customize/messages.js',
+], function ($, UIElements, UI, Messages) {
+    var Print = {};
+
+    var css = [
+        '@media screen { #jd-print-root { display: none !important; } }',
+        '@media print {',
+        '  html, body { height: auto !important; min-height: 0 !important; overflow: visible !important; background: #fff !important; }',
+        '  body > *:not(#jd-print-root) { display: none !important; }',
+        '  #jd-print-root { display: block !important; color: #000; font: 11pt/1.4 system-ui, sans-serif; }',
+        '  #jd-print-root h1 { font-size: 18pt; margin: 0 0 12pt; }',
+        '  #jd-print-root img.jd-print-image { display: block; max-width: 100%; max-height: 95vh; margin: 0 auto; object-fit: contain; }',
+        '  #jd-print-root .jd-print-columns { display: flex; flex-wrap: wrap; gap: 10pt; align-items: flex-start; }',
+        '  #jd-print-root .jd-print-column { flex: 1 1 30%; min-width: 30%; border: 1px solid #999; border-radius: 6pt; padding: 8pt; break-inside: avoid; }',
+        '  #jd-print-root .jd-print-column h2 { font-size: 12pt; margin: 0 0 6pt; }',
+        '  #jd-print-root .jd-print-card { border: 1px solid #ccc; border-radius: 4pt; padding: 5pt 6pt; margin: 0 0 5pt; break-inside: avoid; }',
+        '  #jd-print-root .jd-print-card p { margin: 0; }',
+        '  #jd-print-root button, #jd-print-root .cp-form-edit-buttons-container, #jd-print-root .cp-form-creator-control { display: none !important; }',
+        '}'
+    ].join('\n');
+
+    var getRoot = function () {
+        var $root = $('#jd-print-root');
+        if ($root.length) { return $root; }
+        $('<style>', { id: 'jd-print-style' }).text(css).appendTo('head');
+        return $('<div>', { id: 'jd-print-root' }).appendTo('body');
+    };
+
+    // node: a DOM node (or a promise of one) built for paper
+    Print.print = function (node) {
+        Promise.resolve(node).then(function (n) {
+            if (!n) { return void UI.warn(Messages.error); }
+            var $root = getRoot().empty().append(n);
+            var clean = function () {
+                window.removeEventListener('afterprint', clean);
+                $root.empty();
+            };
+            window.addEventListener('afterprint', clean);
+            // Images must be decoded before the print copy is made
+            var imgs = $root.find('img').toArray().map(function (img) {
+                return img.decode ? img.decode().catch(function () {}) : Promise.resolve();
+            });
+            Promise.all(imgs).then(function () {
+                window.focus();
+                window.print();
+            });
+        }, function (err) {
+            console.error(err);
+            UI.warn(Messages.error);
+        });
+    };
+
+    Print.image = function (src, title) {
+        var div = document.createElement('div');
+        if (title) {
+            var h = document.createElement('h1');
+            h.textContent = title;
+            div.appendChild(h);
+        }
+        var img = document.createElement('img');
+        img.className = 'jd-print-image';
+        img.src = src;
+        div.appendChild(img);
+        return div;
+    };
+
+    // Adds "Save as PDF or print" to the File menu; getNode returns the node
+    // (or a promise of it) to print.
+    Print.addButton = function (framework, getNode, feedback) {
+        var $button = framework._.sfCommon.createButton('print', true);
+        $button.click(function () {
+            Print.print(getNode());
+            if (feedback) { framework.feedback(feedback); }
+            UI.clearTooltipsDelay();
+        });
+        framework._.toolbar.$drawer.append(UIElements.getEntryFromButton($button));
+    };
+
+    return Print;
+});

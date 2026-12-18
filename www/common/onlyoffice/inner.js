@@ -2902,12 +2902,13 @@ Uncaught TypeError: Cannot read property 'calculatedType' of null
             var title = md.title || md.defaultTitle || type;
             var text = getContent(title);
             var suggestion = Title.suggestTitle(Title.defaultTitle);
-            var ext = ['.xlsx', '.ods', '.bin', '.pdf'];
+            // JezoDrive: no ".bin" (CryptPad's internal format) in the list
+            var ext = ['.xlsx', '.ods', '.pdf'];
             var warning = '';
             if (type==="presentation") {
-                ext = ['.pptx', '.odp', '.bin', '.pdf'];
+                ext = ['.pptx', '.odp', '.pdf'];
             } else if (type==="doc") {
-                ext = ['.docx', '.odt', '.bin', '.pdf'];
+                ext = ['.docx', '.odt', '.pdf'];
             }
 
             if (!supportsXLSX()) {
@@ -3608,6 +3609,25 @@ Uncaught TypeError: Cannot read property 'calculatedType' of null
             var $exportXLSXButton = common.createButton('export', true, {}, exportXLSXFile);
             var $exportXLSX = UIElements.getEntryFromButton($exportXLSXButton);
             $exportXLSX.appendTo(toolbar.$drawer);
+
+            // JezoDrive: "Save as PDF" downloads a PDF file in one click
+            if (supportsXLSX()) {
+                var $pdfButton = common.createButton('print', true);
+                $pdfButton.click(function () {
+                    var md = common.getMetadataMgr().getMetadataLazy();
+                    var title = md.title || md.defaultTitle || privateData.ooType;
+                    UI.openCustomModal(UI.dialog.customModal(h('div.cp-oo-x2tXls', [
+                        Icons.get('loading'),
+                        h('span', Messages.oo_exportInProgress)
+                    ]), {buttons: []}));
+                    setTimeout(function () {
+                        x2tSaveAndConvertData(null, 'filename.bin', 'pdf', Util.fixFileName(title) + '.pdf');
+                    }, 100);
+                });
+                $pdfButton.attr('title', Messages.jd_savePdf);
+                $pdfButton.find('span').last().text(Messages.jd_savePdf);
+                UIElements.getEntryFromButton($pdfButton).appendTo(toolbar.$drawer);
+            }
 
             var type = privateData.ooType;
             var accept = [".bin", ".ods", ".xlsx"];

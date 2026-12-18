@@ -154,8 +154,8 @@ define([
         }
 
         return h('footer.cp-footer', [
-            // JezoDrive: our name and home; CryptPad is credited with its version,
-            // and the button leads to our source code.
+            // JezoDrive: our name and home; the version and the button lead to
+            // our source code. CryptPad is credited in the About dialog.
             h('div.cp-footer-left', [
                 h('a', {href:"/", role: 'button'}, [
                     h('div.cp-logo-foot', [
@@ -167,8 +167,8 @@ define([
                         h('span.logo-font', 'JezoDrive')
                     ])
                 ]),
-                h('a.cp-footer-version', {href: 'https://cryptpad.org', target: '_blank', rel: 'noopener noreferrer'},
-                    'CryptPad v' + Pages.versionString)
+                h('a.cp-footer-version', {href: customURLs.source || 'https://github.com/JozkoAndroid/jezodrive', target: '_blank', rel: 'noopener noreferrer'},
+                    'v' + Pages.versionString)
             ]),
             h('div.cp-footer-center', [
                 h('div.cp-logo-btns', [

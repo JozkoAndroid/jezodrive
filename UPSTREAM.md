@@ -66,9 +66,10 @@ anything new:
 `git diff <old-upstream-commit> upstream -- config/ docs/ customize.dist/application_config.js customize.dist/loading.js customize.dist/pre-loading.js customize.dist/messages.js customize.dist/four-oh-four.js customize.dist/src/less2/include/font.less customize.dist/src/less2/pages/page-404.less`
 shows what changed. Push `main` to deploy.
 
-Small edits inside CryptPad's own files (`www/`, `customize.dist/pages.js`)
+Small edits inside CryptPad's own files (`www/`, `customize.dist/pages.js`,
+`scripts/build.js`)
 carry a `JezoDrive` comment; `git merge upstream` reports conflicts there.
-`git grep -n JezoDrive -- www customize.dist` lists them.
+`git grep -n JezoDrive -- www customize.dist scripts` lists them.
 
 `www/lib/pdfjs/modern` is not CryptPad's copy: it is pdf.js 6.5.438 (the PDF
 editor), built by `scripts/build-pdfjs.sh`, plus `web/jd-viewer.js`. Rebuild

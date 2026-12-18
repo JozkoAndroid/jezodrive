@@ -34,5 +34,16 @@ define(['/common/translations/messages.js'], function (Messages) {
     Messages.jd_drive_recentFiles = "Recent files";
     Messages.fm_rootName = "My files";
 
+    // About dialog (www/common/common-ui-elements.js)
+    Messages.jd_basedOn = "Based on {0}";
+    Messages.jd_aboutOffice = "The office editors are based on {0}, which is based on {1}. Licenses: {2}.";
+    Messages.jd_officeSource = "source code of the office editors";
+
+    Messages.jd_upload = "Upload";
+
+    // Every app: the File menu entry for PDF (customize/jd-print.js)
+    Messages.printText = "Save as PDF or print";
+    Messages.jd_savePdf = "Save as PDF";
+
     return Messages;
 });

@@ -1405,6 +1405,30 @@ define([
             return { content: parsed };
         });
 
+        // JezoDrive: "Save as PDF or print": the boards as columns on paper
+        require(['/customize/jd-print.js'], function (Print) {
+            Print.addButton(framework, function () {
+                var md = framework._.cpNfInner.metadataMgr.getMetadataLazy();
+                var $root = $('<div>').append($('<h1>').text(md.title || md.defaultTitle || ''));
+                var $cols = $('<div class="jd-print-columns">').appendTo($root);
+                $('#cp-app-kanban-content .kanban-board').each(function (i, board) {
+                    var $b = $(board);
+                    var $col = $('<div class="jd-print-column">').appendTo($cols);
+                    $('<h2>').text($b.find('.kanban-title-board').first().text()).appendTo($col);
+                    $b.find('.kanban-item').each(function (j, item) {
+                        var $i = $(item);
+                        var $card = $('<div class="jd-print-card">').appendTo($col);
+                        $('<p>').text($i.find('.kanban-item-text').first().text()).appendTo($card);
+                        var $body = $i.find('.kanban-item-body').first();
+                        if ($body.text().trim()) { $card.append($body.clone()); }
+                        var tags = $i.find('.kanban-item-tags').first().text().trim();
+                        if (tags) { $('<p>').text(tags).appendTo($card); }
+                    });
+                });
+                return $root[0];
+            }, 'PRINT_KANBAN');
+        });
+
         framework.setFileExporter('.json', function () {
             var content = kanban.getBoardsJSON();
             cleanData(content);

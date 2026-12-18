@@ -8,6 +8,9 @@
 // jd-wordmark markers is written by scripts/jezodrive-logo.py.
 (function () {
 
+// Pages whose HTML scripts/build.js does not rewrite still say CryptPad.
+if (/CryptPad/.test(document.title)) { document.title = 'JezoDrive'; }
+
 var elem = document.createElement('div');
 elem.setAttribute('id', 'placeholder');
 elem.innerHTML = `

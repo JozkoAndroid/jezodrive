@@ -3315,7 +3315,10 @@ define([
             if (!manager.isPathIn(currentPath, [ROOT, 'hrefArray'])) { return; }
 
             // Create dropdown
-            var options = getNewPadOptions(isInRoot).map(function (obj) {
+            // JezoDrive: "Upload files" is its own button next to New (below)
+            var options = getNewPadOptions(isInRoot).filter(function (obj) {
+                return !obj.class || obj.class.indexOf('cp-app-drive-new-fileupload') === -1;
+            }).map(function (obj) {
                 if (obj.separator) {
                     return { tag: 'hr', };
                 }
@@ -3353,6 +3356,20 @@ define([
             addNewPadHandlers($block, isInRoot);
 
             $container.append($block);
+
+            // JezoDrive: Upload sits next to New, one click away
+            if (isInRoot) {
+                var upload = h('button.btn.cp-app-drive-toolbar-upload', {
+                    type: 'button',
+                    title: Messages.uploadButton,
+                    'aria-label': Messages.uploadButton
+                }, [
+                    Icons.get('drive-upload-file'),
+                    h('span.cp-button-name', Messages.jd_upload)
+                ]);
+                $(upload).on('click', function () { showUploadFilesModal(); });
+                $container.append(upload);
+            }
         };
         var createFilterButton = function (isTemplate, $container) {
             if (!APP.loggedIn) { return; }
@@ -3439,6 +3456,9 @@ define([
                 );
             }
             var $block = UIElements.createDropdown(dropdownConfig);
+            // JezoDrive: named so phones can show it as an icon only
+            $block.find('button').addClass('cp-app-drive-toolbar-filter')
+                .attr('aria-label', Messages.fm_filterBy);
 
             // Add style
             if (APP.store[FILTER_BY]) {

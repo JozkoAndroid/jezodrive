@@ -1,0 +1,77 @@
+# Feature audit (2026-12-19)
+
+Every app and every button, where the same feature exists more than once,
+whether the results match, and one example each. Checked on the local test
+server with a script that opens every app and reads every toolbar button and
+menu (desktop, English); PDF export was clicked in every app.
+
+## The bar every document shares
+
+| Button | What it does |
+| --- | --- |
+| Logo | Back to My files |
+| Title (pencil) | Rename the document |
+| File | Menu below |
+| Share | Link for others: edit or view only, with or without an account. **Access** inside it (owners, password, delete, history size) |
+| Chat | Chat with the people in the document |
+| People (1 0) | Who is here: editors and viewers |
+| ^ | Hide the bar for more room |
+| Bell, initials | Notifications, account menu (Profile, Teams, Calendar, Contacts, Settings, Help, About, Log out) |
+
+**File menu** (same order in every app): New, Snapshots, Save as template,
+History, Tags, Import a template, Import, Make a copy, Export, **Save as PDF**
+(office) or **Save as PDF or print** (all others), Move to trash,
+Properties, Help.
+
+## Apps and their own buttons
+
+| App | Own buttons | Export formats | PDF |
+| --- | --- | --- | --- |
+| Markdown slides | Theme (Design, Options, colours), Insert, Tools, Preview, Present | .md | Print window, one 16:9 page per slide |
+| Document (Word) | OnlyOffice toolbar | .docx .odt .pdf | PDF file, one click |
+| Sheet (Excel) | OnlyOffice toolbar | .xlsx .ods .pdf | PDF file, one click |
+| Presentation (PowerPoint) | OnlyOffice toolbar | .pptx .odp .pdf | PDF file, one click |
+| Rich text | Insert, Tools (comments, word count) | .html .md .doc | Print window |
+| Code / Markdown | Theme (colours, language), Insert, Tools, Preview | file type of the language | Print window (the preview) |
+| Kanban | Boards, cards, tags | .json | Print window: boards as columns |
+| Whiteboard | Insert, Save as image | .png .svg | Print window: the drawing |
+| Diagram (draw.io) | Theme (Sketch, Simple, Classic) | .drawio | Print window: the diagram |
+| Form | Responses, Preview form, Copy public link, Form settings | .json, answers .csv | Print window: the questions |
+| Calendar | New event, Today, Day/Week/Month | .ics | (not a document) |
+| PDF file | PDF editor: text, drawing, highlight, image, signature, forms, pages; Save | the PDF | it is one |
+| Other uploaded files | Preview, Download | the file | (as uploaded) |
+
+"Print window": the browser's print dialog, where "Save as PDF" is a
+printer. The office apps make the PDF themselves and download it.
+
+## The same feature in several places
+
+| Feature | Where | Same result? | Difference | Example |
+| --- | --- | --- | --- | --- |
+| Upload a file | Drive: **Upload** button (new, next to New); drag and drop onto the drive or a folder; right-click empty space > Upload | Yes | Drag and drop puts it in the folder you drop on; the button and right-click use the open folder | Drop `Report.docx` on the folder "School": it lands in School |
+| Upload inside a document | Insert in rich text, slides, whiteboard, diagram | No | The file is placed in the document (and stored in your drive); drive upload only stores it | Insert > Upload `photo.jpg` in slides: the picture appears on the slide |
+| Create a document | Drive **New**; the big + card on the drive; File > New in any app | Yes, same editors | From the drive it goes in the open folder; File > New puts it in My files | New > Document in "School": the document lives in School |
+| Word, Excel, PowerPoint | New > Document/Sheet/Presentation; opening an uploaded .docx/.xlsx/.pptx (or .odt/.ods/.odp, .xls, .ppt) | **Yes: the same editor** (OnlyOffice in the Document, Sheet or Presentation app) | The upload becomes a document in the same folder, keeps its name and the original goes to the trash. `.doc` (Word 97) stays a file: its conversion fails | Upload `Talk.pptx`, open it: the Presentation editor shows "Talk" |
+| Open an uploaded file in an app | Opening it (office types); right-click > Open in Document/Sheet/Presentation/Code | Yes for office | Right-click works for any compatible file, opening only for the office types | Right-click `notes.md` > Open in Code |
+| Share | Share in the bar; right-click > Share in the drive; share icon on shared folders | Yes, same dialog | none | Share > View only > Copy link |
+| Access (owners, password, delete) | Inside Share (new); right-click > Access in the drive | Yes, same dialog | Not in the bar any more (moved into Share) | Share > Access > Password |
+| Export | File > Export; right-click > Download in the drive | Yes for files | Drive Download saves documents in their app format without asking; Export asks for name and format | Right-click a kanban > Download: `.json` |
+| PDF | File > Save as PDF (or print) in every app; office Export > .pdf | Yes | Office: a PDF file at once; others: the print window | Sheet > File > Save as PDF |
+| Versions | File > History (every change, scroll back); File > Snapshots (named versions you save) | No | History is automatic, snapshots are on purpose | Snapshot "Before exam" |
+| Copies | File > Make a copy; right-click > Make a copy; Save as template | Copies yes | A template shows up when you create a new document of that type | Save a slide deck as template "Lesson" |
+| Delete | File > Move to trash; right-click > Move to trash; Access > Delete (owners: for everyone) | No | Trash only removes it from your drive; Access > Delete destroys it for everybody | Move to trash, then empty the trash |
+| Tags | File > Tags; right-click > Tags | Yes | none | Tag `#school`, then search `#school` |
+| Properties | File > Properties; right-click > Properties | Yes | none | Shows size, owners, dates |
+| Rename | Title in the bar; right-click > Rename | Yes | none | |
+| Import | File > Import (replaces the content); uploading an office file (new document); File > Import a template | No | Import overwrites the open document | Import `old.md` into slides |
+| Preview | Preview in code and slides; Present in slides | No | Preview shows it next to the text; Present is full screen | |
+
+## Checks that must stay true
+
+- New > Document and an uploaded .docx open the same editor (also Sheet and
+  Presentation): `scripts/qa/check.js` checks it on every run.
+- Every document app has a PDF entry in the File menu: same script.
+- No "CryptPad" or "CryptDrive" on screen, in page titles or link previews.
+  One credit remains on purpose: About shows "Based on CryptPad", which the
+  AGPL licence notice and honesty call for. Link previews use our picture
+  (`customize/images/opengraph_preview/og-default.png`).

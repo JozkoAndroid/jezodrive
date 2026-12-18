@@ -33,5 +33,15 @@ define(['/common/translations/messages.sk.js'], function (Messages) {
     Messages.jd_drive_recentFiles = "Nedávne súbory";
     Messages.fm_rootName = "Moje súbory";
 
+    Messages.jd_basedOn = "Založené na {0}";
+    Messages.jd_aboutOffice = "Kancelárske editory sú založené na {0}, ktorý je založený na {1}. Licencie: {2}.";
+    Messages.jd_officeSource = "zdrojový kód kancelárskych editorov";
+
+    Messages.jd_upload = "Nahrať";
+
+    // Every app: the File menu entry for PDF (customize/jd-print.js)
+    Messages.printText = "Uložiť ako PDF alebo vytlačiť";
+    Messages.jd_savePdf = "Uložiť ako PDF";
+
     return Messages;
 });
