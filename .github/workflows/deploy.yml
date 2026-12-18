@@ -51,15 +51,24 @@ jobs:
           python3 - > ~/.ssh/deploy_key <<'PY'
           import os, re, sys
           t = os.environ["DEPLOY_SSH_KEY"].replace("\r", "")
+          print("key secret: %d characters, BEGIN line %s, END line %s"
+                % (len(t), "BEGIN" in t, "END" in t), file=sys.stderr)
           m = re.search(r"-----\s*BEGIN ([A-Z ]+?)\s*-----(.*?)-----\s*END \1\s*-----", t, re.S)
-          if not m:
-              sys.exit("DEPLOY_SSH_KEY: the -----BEGIN ... and -----END ... lines are missing. Copy everything from BEGIN to END, both lines included.")
-          body = re.sub(r"\s+", "", m.group(2))
+          if m:
+              label, body = m.group(1), m.group(2)
+          else:
+              # No usable BEGIN/END lines: an OpenSSH key body starts with
+              # "openssh-key-v1" in base64; take the base64 from there.
+              i = t.find("b3BlbnNzaC1rZXktdjE")
+              if i < 0:
+                  sys.exit("DEPLOY_SSH_KEY: no private key found. On the server run: sudo cat /etc/jezodrive/deploy_key and paste everything from -----BEGIN to the END line.")
+              label, body = "OPENSSH PRIVATE KEY", re.match(r"[A-Za-z0-9+/=\s]*", t[i:]).group(0)
+          body = re.sub(r"\s+", "", body)
           print("key: %d base64 characters" % len(body), file=sys.stderr)
-          print("-----BEGIN %s-----" % m.group(1))
+          print("-----BEGIN %s-----" % label)
           for i in range(0, len(body), 70):
               print(body[i:i + 70])
-          print("-----END %s-----" % m.group(1))
+          print("-----END %s-----" % label)
           PY
           if ! ssh-keygen -y -f ~/.ssh/deploy_key > /dev/null; then
             echo "::error::DEPLOY_SSH_KEY is not a complete private key. On the server run: sudo cat /etc/jezodrive/deploy_key and paste all of it again."
