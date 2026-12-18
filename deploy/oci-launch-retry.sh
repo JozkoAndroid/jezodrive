@@ -22,7 +22,7 @@ NAME=jezodrive
 VCN_NAME=jezodrive-net
 SUBNET_NAME=jezodrive-public
 SHAPE=VM.Standard.A1.Flex
-OCPUS=2
+OCPUS=1      # 1 fits on more hosts than 2; resize later when Oracle has room
 MEMORY_GB=4
 WAIT_SECONDS=120      # between rounds; Oracle rate-limits faster loops
 

@@ -1,7 +1,7 @@
 # Server setup and deploys
 
 Everything needed to run JezoDrive on one Ubuntu 24.04 server: made for
-Oracle Cloud Always Free (VM.Standard.A1.Flex, arm64, 2 OCPU / 4 GB) with
+Oracle Cloud Always Free (VM.Standard.A1.Flex, arm64, 1 OCPU / 4 GB) with
 free DuckDNS names, but nothing in it is Oracle-only except the iptables note.
 
 ## Creating the Oracle server
