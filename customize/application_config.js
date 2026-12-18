@@ -17,6 +17,10 @@ const factory = (AppConfig) => {
     // create new ones. Uploads are already limited to registered users.
     AppConfig.disableAnonymousPadCreation = true;
 
+    // "Source code" link (About box, page footers): our modified code, as the
+    // AGPL asks for a changed version used over a network.
+    AppConfig.source = 'https://github.com/JozkoAndroid/jezodrive';
+
     return AppConfig;
 };
 

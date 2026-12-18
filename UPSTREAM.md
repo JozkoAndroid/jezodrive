@@ -58,6 +58,14 @@ anything new:
 | `customize.dist/application_config.js` | `customize/application_config.js` |
 | `customize.dist/loading.js` | `customize/loading.js` (logo) |
 | `customize.dist/pre-loading.js` | `customize/pre-loading.js` (logo, tab icon) |
+| `customize.dist/messages.js` | `customize/messages.js` (Slovak, name) |
+| `customize.dist/four-oh-four.js` | `customize/four-oh-four.js` (404/500 page) |
+| `customize.dist/src/less2/include/font.less` | `customize/src/less2/include/font.less` (fonts) |
+| `customize.dist/src/less2/pages/page-404.less` | `customize/src/less2/pages/page-404.less` |
 
-`git diff <old-upstream-commit> upstream -- config/ docs/ customize.dist/application_config.js customize.dist/loading.js customize.dist/pre-loading.js`
+`git diff <old-upstream-commit> upstream -- config/ docs/ customize.dist/application_config.js customize.dist/loading.js customize.dist/pre-loading.js customize.dist/messages.js customize.dist/four-oh-four.js customize.dist/src/less2/include/font.less customize.dist/src/less2/pages/page-404.less`
 shows what changed. Push `main` to deploy.
+
+Small edits inside CryptPad's own files (`www/`, `customize.dist/pages.js`)
+carry a `JezoDrive` comment; `git merge upstream` reports conflicts there.
+`git grep -n JezoDrive -- www customize.dist` lists them.

@@ -130,7 +130,7 @@ define([
 
         var name;
         try {
-            name = Pages.Instance.name || new URL('/', ApiConfig.httpUnsafeOrigin).host;
+            name = Pages.Instance.name || 'JezoDrive'; // JezoDrive: not the host name
         } catch (err) {
             name = 'CryptPad';
         }
@@ -154,22 +154,25 @@ define([
         }
 
         return h('footer.cp-footer', [
+            // JezoDrive: our name and home; CryptPad is credited with its version,
+            // and the button leads to our source code.
             h('div.cp-footer-left', [
-                h('a', {href:"https://cryptpad.org", role: 'button'}, [
+                h('a', {href:"/", role: 'button'}, [
                     h('div.cp-logo-foot', [
                         h('img', {
                             src: '/customize/CryptPad_logo.svg',
                             "aria-hidden": true,
                             alt: ''
                         }),
-                        h('span.logo-font', 'CryptPad')
+                        h('span.logo-font', 'JezoDrive')
                     ])
                 ]),
-                h('span.cp-footer-version', 'v' + Pages.versionString)
+                h('a.cp-footer-version', {href: 'https://cryptpad.org', target: '_blank', rel: 'noopener noreferrer'},
+                    'CryptPad v' + Pages.versionString)
             ]),
             h('div.cp-footer-center', [
                 h('div.cp-logo-btns', [
-                    footLink('https://cryptpad.org', null, Msg.footer_website, 'link'),
+                    footLink(customURLs.source, 'footer_source', null, 'link'),
                     donateButton,
                 ])
             ]),
@@ -221,23 +224,10 @@ define([
             Msg.homePage
         ]);
 
-        let pricingName = Msg.features;
-        Extensions.getExtensionsSync('PRICING_NAME').some(ext => {
-            if (!ext.name) { return; }
-            pricingName = ext.name;
-            return true;
-        });
-
         return h('nav.navbar.navbar-expand-lg',
             [
+                // JezoDrive: no links to CryptPad's plans page and documentation
                 !isHome? homeLink: undefined,
-                h('a.nav-item.nav-link', { href: '/features.html', role: 'button'}, [
-                    Icons.get('properties'),
-                    pricingName
-                ]),
-                h('a.nav-item.nav-link', { href: 'https://docs.cryptpad.org'}, [
-                    Icons.get('documentation'),
-                    Msg.docs_link]),
             ].concat(rightLinks)
         );
     };

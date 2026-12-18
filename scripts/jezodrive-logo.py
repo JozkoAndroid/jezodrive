@@ -345,6 +345,19 @@ def main():
         with open(os.path.join(ROOT, 'customize/CryptPad_logo_grey.svg'), 'w') as f:
             f.write(files['wordmark.svg'].replace('currentColor', '#949494') + '\n')
         print('updated customize/CryptPad_logo_grey.svg')
+        # The colour logos (About box, page footers, support messages, home): the
+        # drawing in ink that follows the browser's light/dark setting.
+        # width and height give the <img> an intrinsic size, which flex layouts need
+        vb = inner(files['icon-filled.svg'])[0].split()
+        icon = files['icon-filled.svg'].replace(
+            '<svg ', '<svg width="%s" height="%s" ' % (vb[2], vb[3]), 1)
+        cut = icon.index('>') + 1
+        style = ('<style>:root{color:%s}'
+                 '@media (prefers-color-scheme:dark){:root{color:%s}}</style>' % (INK, INK_DARK))
+        for name in ('CryptPad_logo.svg', 'CryptPad_logo_hero.svg'):  # hero: home page
+            with open(os.path.join(ROOT, 'customize', name), 'w') as f:
+                f.write(icon[:cut] + style + icon[cut:] + '\n')
+            print('updated customize/' + name)
         for js, cls in (('customize/loading.js', 'cp-loading-cryptofist'),
                         ('customize/pre-loading.js', 'placeholder-logo')):
             if patch(os.path.join(ROOT, js), files['wordmark.svg'], cls):

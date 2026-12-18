@@ -2083,8 +2083,8 @@ define([
                         src: '/customize/CryptPad_logo.svg?' + urlArgs,
                         alt: Messages.label_logo
                     }),
-                h('h6', "CryptPad"),
-                h('span', Pages.versionString)
+                h('h6', "JezoDrive"), // JezoDrive: our name, CryptPad's version below
+                h('span', 'CryptPad ' + Pages.versionString)
             ]),
             h('hr'),
             h('p', Pages.hostDescription),

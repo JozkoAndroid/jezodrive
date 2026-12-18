@@ -35,6 +35,16 @@
         }
     }
 
+    // Upload page: a drop area, not a giant pill button
+    #cp-app-file-upload-form button {
+        border-radius: 16px;
+        border: 2px dashed @jd_border;
+        background: @jd_sunk;
+        color: @jd_text;
+        font-size: 16px;
+        &:hover, &:focus-visible { background: @jd_hover; color: @jd_text; border-color: @jd_muted; }
+    }
+
     // CryptPad's help banner only points to CryptPad's documentation
     .cp-help-container, button.cp-toolbar-icon-help { display: none !important; }
 
@@ -175,6 +185,12 @@
                     width: auto;
                     font-size: 13px;
                     color: @jd_muted;
+                }
+                // Phones: the document name gets the room ("Saved" goes)
+                @media (max-width: 600px) {
+                    gap: 6px;
+                    .cp-toolbar-title-value, .cp-toolbar-title-value-page { font-size: 17px; }
+                    .cp-toolbar-spinner { display: none; }
                 }
             }
             .cp-toolbar-user {

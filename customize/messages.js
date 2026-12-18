@@ -5,7 +5,8 @@
 
 // JezoDrive copy of customize.dist/messages.js with two changes, marked
 // "JezoDrive": Slovak is offered (CryptPad ships it nearly complete but
-// leaves it off this list), and "CryptDrive" reads "JezoDrive" everywhere.
+// leaves it off this list), and "CryptDrive" and "CryptPad" read "JezoDrive"
+// (except texts about the CryptPad project, see keepCryptPad).
 // Keep the rest in step with customize.dist/messages.js on upstream updates.
 
 (function () {
@@ -145,11 +146,19 @@ define(req, function(AppConfig, Default, Language) {
         extend(Messages, Language);
     }
 
-    // JezoDrive: the drive is called JezoDrive in every language.
+    // JezoDrive: the drive and the service are called JezoDrive in every
+    // language. Texts about the CryptPad project itself (its funding, updates,
+    // documentation, this being a CryptPad instance) keep its name.
+    var keepCryptPad = ['home_host', 'help_genericMore', 'crowdfunding_button',
+        'crowdfunding_popup_text', 'features_f_supporter_note', 'admin_updateAvailableHint',
+        'admin_removeDonateButtonHint', 'admin_blockDailyCheckHint', 'admin_checkupHint'];
     var brand = function (o) {
         Object.keys(o).forEach(function (k) {
             var v = o[k];
-            if (typeof(v) === 'string') { o[k] = v.replace(/CryptDrive/g, 'JezoDrive'); }
+            if (typeof(v) === 'string') {
+                v = v.replace(/CryptDrive/g, 'JezoDrive');
+                o[k] = keepCryptPad.indexOf(k) === -1 ? v.replace(/CryptPad/g, 'JezoDrive') : v;
+            }
             else if (v && typeof(v) === 'object' && !Array.isArray(v)) { brand(v); }
         });
     };

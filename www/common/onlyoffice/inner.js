@@ -2364,6 +2364,7 @@ define([
                         },
                         comments: !lock && !readOnly,
                         hideRightMenu: true,
+                        features: { featuresTips: false }, // JezoDrive: no "New: ..." feature popups
                         uiTheme: window.CryptPad_theme === "dark" ? "theme-dark" : "theme-classic-light"
                     },
                     "user": {
