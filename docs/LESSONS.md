@@ -1,0 +1,103 @@
+# Lessons: errors, causes, fixes
+
+Read this at the start of every session (CLAUDE.md says so). Add every new
+error here the day it happens: what broke, why, the fix, how to avoid it.
+**(owner)** marks bugs the owner reported.
+
+## Rules that came out of these
+
+1. Reproduce first, then fix, then check the fix in a real browser (Playwright)
+   on desktop and phone. A fix that was not seen working is not done.
+2. Never `git checkout <file>` to undo one edit: it throws away every
+   uncommitted change in that file. Use Edit, or `git diff` and undo by hand.
+3. A test that matches by substring will match the wrong thing. Give test data
+   a unique per-run prefix.
+4. Check claims about prices, limits and terms against the live source before
+   repeating them. Quote only text that is on the page today.
+5. Upstream CryptPad files: change as little as possible, mark each change with
+   a `JezoDrive` comment, prefer `customize/` overrides.
+6. LESS is compiled in the browser: escape `/` (`~"1 / 2"`), and remember that
+   upstream app stylesheets load after ours (raise specificity with `html &`).
+7. Background jobs and servers in this container die at the 2-hour limit.
+   Restart them; write long outputs to files, never through `tail` or pipes.
+8. GitHub from this container: GraphQL, `gh workflow run`, secrets and
+   `gh issue list` return 403. Use `gh api repos/JozkoAndroid/jezodrive/...`.
+   Restart a workflow by pushing a change to it (oracle-launch.yml listens).
+9. GitHub's cron schedule is unreliable (runs late or not at all). Anything
+   that must keep going chains itself and has a second watcher.
+10. Secrets never in chat, repo or public Actions logs.
+
+## Server and hosting
+
+| Error | Cause | Fix | Avoid |
+| --- | --- | --- | --- |
+| Oracle retry script: `JSONDecodeError` at "Finding a public subnet" | OCI CLI prints nothing for an empty list | `ocij` wrapper, script creates the network itself | Treat empty CLI output as an empty list |
+| "TooManyRequests" from Oracle | Retrying too fast | `--no-retry`, backoff, in-run pause | Respect rate limits in every loop |
+| `--minutes 0.05` broke bash arithmetic | Bash has integers only | Validate whole minutes | Validate script arguments |
+| Oracle chain runs ended in under a minute and re-chained | "Slow down" answer ended the run | Pause inside the run (runs last ~8 min) | Make each chained run do real work |
+| **(owner)** A1 retries silently stopped (2026-12-18 19:56) | GitHub network failed in checkout; only "no room" started the next run | Any run that did not find a server or hit an Oracle error starts the next; watchdog restarts a dead chain | Chains must survive infrastructure failures |
+| nginx `ssl_prefer_server_ciphers` duplicate (emerg) | Ubuntu's nginx.conf sets it at http level | TLS settings inside the server blocks | Test configs with Ubuntu's real nginx.conf (`nginx -t`) |
+| nginx 502 | Variable `proxy_pass` with `localhost` needs a resolver | Use `127.0.0.1` | No hostnames in variable proxy_pass |
+| **(owner)** Office "y" answered as no | Uncertain (input handling) | Hardened prompts, `--reconfigure-office` | Give every installer question a reconfigure path |
+| **(owner)** DuckDNS token "can't paste" | Hidden input by design | Prints "got N characters" | Confirm hidden input by its length |
+| **(owner)** No first-admin link printed | Printed after the installer looked | Owner found it in journalctl | Wait for the server before reading its output |
+| **(owner)** /admin/: "LESS variable @cp_shadow-color is undefined" | Variables through a nested `@import` inside a selector in our wrapper | Concatenate the files instead | Compile every app stylesheet after LESS changes |
+| **(owner)** Deploy "Load key: error in libcrypto" | Secret pasted without BEGIN/END lines, or with extra spaces | Workflow rebuilds the key from the base64 body | Parse pasted secrets defensively, log only lengths |
+| Port 3010 taken | CryptPad workers use it | Connector on 3100 | Check ports CryptPad uses before picking one |
+| EADDRINUSE on restart | Old process still exiting | Kill by cwd, wait for the free port | Wait for the port, not a fixed sleep |
+
+## Loading bug (CryptPad upstream)
+
+| Error | Cause | Fix | Avoid |
+| --- | --- | --- | --- |
+| **(owner)** "Cannot read properties of undefined (reading 'keys')" 9 of 10 loads | `whenReady = waitFor(fn)` used as a message listener; extension postMessages decremented nthen's shared counter and skipped a step | Plain listener calling `waitFor()` once; guard on `!secret` | Never use a `waitFor` callback as a repeatable event handler |
+| I first said the crash was not in CryptPad code | Answered before the stack trace | Corrected | No root-cause claims without evidence |
+
+## Slides
+
+| Error | Cause | Fix | Avoid |
+| --- | --- | --- | --- |
+| Embed blocked by frame-src | Relative src resolved against the inner base URL (main origin) | Absolute `ApiConfig.httpSafeOrigin + '/slide-embed/host.html'` | Use absolute origins in the sandbox |
+| Warning hidden under the modal | z-index 9001 | 9002 | Check stacking against CryptPad's modals |
+| Embed text tiny | 6vh too small | Computed 687.5/N vh | Compare sizes numerically with the slide text |
+| Dark themes hid embed text | Body colour not passed | Pass theme colours | Test every feature in dark mode |
+| Print: images overflowed | app-print.less `* { max-height: none }` | Print `* { max-height: 100% }` | Print-preview every print change |
+| LESS broke `grid-template`/`aspect-ratio` | LESS evaluates `/` | `~"..."` | See rule 6 |
+
+## Connector (Claude)
+
+| Error | Cause | Fix | Avoid |
+| --- | --- | --- | --- |
+| **(owner)** "This sign-in page has expired" after Allow | CSP `form-action 'self'` blocked the redirect back to claude.ai; the second click found the request already used | `form-action 'self' <redirect origin>` | Test OAuth in a real browser, not only with HTTP calls |
+| UserObject add did nothing | Setter needs `outer: true, loggedIn: true`; new folder lacked root/filesData | Set both, initialise the folder | Log swallowed errors while spiking |
+| Host check failed behind nginx | `$host` has no port | Compare `req.hostname` | Test behind the real proxy |
+| Connector ignored SIGTERM with Chromium running | Playwright's own signal handlers | `handleSIGTERM: false`, own handler | Test `systemctl restart` timing |
+| Embeds "unfinished" when not taking pictures | Lazy iframes never load off screen | Scroll each slide into view | Lazy content needs to be on screen |
+
+## Drive, design, office, PDF
+
+| Error | Cause | Fix | Avoid |
+| --- | --- | --- | --- |
+| **(owner)** Logo plus a second "JezoDrive" title in the drive | Old title kept next to the new logo | Hide the drive title on desktop | Look at the whole bar after adding branding |
+| **(owner)** "CryptPad" logo/name on the creation screen and user menu | Upstream assets | Wordmark override, text hidden | Grep for CryptPad/CryptDrive after every UI change |
+| **(owner)** Dark mode: blank template and Create unreadable | Light-only colours | Yellow template, ink Create button | Rule: light and dark for every change |
+| Sidebar styles not applying | drive.less loads later with the same selectors | `html &` prefix | See rule 6 |
+| Separator still 18px | drive.less selector has an id | Scope under `#cp-app-drive-content` | Match upstream specificity |
+| Python replace hit the wrong place (count 2, or first `msg = undefined;`) | Non-unique search text | Assert count == 1 before replacing | Always assert uniqueness in scripted edits |
+| **(owner)** Phone: tap selected the file but did not open it | Desktop double-click model | One tap opens on touch | Test phone flows by tapping |
+| `.doc` upload: "Failed reading converted file" | x2t cannot convert old .doc reliably | `.doc` not auto-converted | Test every listed file type |
+| **(owner)** Safe links: address-bar link "does not provide access" for others | `NEW_USER_SETTINGS` sets `unsafeLinks: false` for every account, so the default looked like a choice | Safe links forced off, setting removed | Check where a setting's default comes from |
+| Reverted my own uncommitted handler | `git checkout` on a file with other edits | Re-added it | See rule 2 |
+| pdf.js release download 403 | Proxy blocks the GitHub release asset | Build from a git clone (`scripts/build-pdfjs.sh`) | Prefer git clones over release downloads here |
+| Save after PDF edit showed "Leave page?" | pdf.js keeps `_hasChanges` true | beforeunload stopper after a save | Test the whole save-reload cycle |
+
+## Tests and tooling
+
+| Error | Cause | Fix | Avoid |
+| --- | --- | --- | --- |
+| Lost console output | `tail` buffering plus `timeout` | Write to a file | See rule 7 |
+| Extensions not loading in Playwright | Headless shell cannot load extensions | `channel: 'chromium'` | |
+| `dragTo` did not reorder PDF pages | pdf.js uses its own pointer handling | Manual mouse down/move/up | |
+| ICO small sizes empty | Renders ran in parallel on one page | Render one at a time, `img.decode()` | |
+| Office apps "disabled" locally | Server started before OnlyOffice was installed | Restart the server | Restart after installing parts |
+| `node --test test/` MODULE_NOT_FOUND | Directory argument | `test/*.test.js` | |
