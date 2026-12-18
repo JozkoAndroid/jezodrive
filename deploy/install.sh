@@ -240,7 +240,11 @@ if [ "$RECONF_DUCKDNS" = 1 ] || [ ! -s "$ETC/duckdns.token" ]; then
         if [[ $token =~ ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$ ]]; then
             break
         fi
-        warn "That does not look like a DuckDNS token (36 characters like 1a2b3c4d-....). Try again."
+        if [ -z "$token" ]; then
+            warn "Nothing arrived. Paste with Ctrl+V or a right-click (it stays invisible), then press Enter."
+        else
+            warn "That does not look like a DuckDNS token: got ${#token} characters, it has 36 (like 1a2b3c4d-....). Try again."
+        fi
     done
     (umask 077; printf '%s\n' "$token" > "$ETC/duckdns.token")
     unset token
