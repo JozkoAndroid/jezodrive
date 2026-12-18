@@ -64,5 +64,8 @@ define(['/common/translations/messages.js'], function (Messages) {
     Messages.jd_publicProfile = "Public profile";
     Messages.jd_themeAuto = "Automatic";
 
+    // JezoDrive: invite only (deploy-steps.sh closes registration)
+    Messages.register_registrationIsClosed = "JezoDrive is invite only. Ask the person who runs it for an invitation link.";
+
     return Messages;
 });

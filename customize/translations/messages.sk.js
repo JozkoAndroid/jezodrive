@@ -62,5 +62,8 @@ define(['/common/translations/messages.sk.js'], function (Messages) {
     Messages.jd_publicProfile = "Verejný profil";
     Messages.jd_themeAuto = "Automaticky";
 
+    // JezoDrive: invite only (deploy-steps.sh closes registration)
+    Messages.register_registrationIsClosed = "JezoDrive je len na pozvánku. Požiadaj toho, kto ho spravuje, o odkaz s pozvánkou.";
+
     return Messages;
 });

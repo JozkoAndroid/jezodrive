@@ -146,6 +146,23 @@ fi
 step "Build"
 as_app npm run --silent build
 
+step "Registration"
+# Invite only: close open sign-up once an admin account exists (before that
+# the /install/ link still needs to work). New people join with an
+# invitation link from Admin > User directory. The decree file is replayed
+# when CryptPad starts, so the restart below applies it. After this first
+# time the admin's own choice in the Admin panel wins: we never write it again.
+decrees=/var/lib/jezodrive/data/decrees/decree.ndjson  # decreePath in config.js
+if grep -qs '"RESTRICT_REGISTRATION"' "$decrees"; then
+    echo "left as the admin set it"
+elif grep -qs '"ADD_ADMIN_KEY"' "$decrees"; then
+    printf '["RESTRICT_REGISTRATION",[true],"jezodrive-deploy",%s]\n' "$(date +%s000)" \
+        | as_app tee -a "$decrees" >/dev/null
+    echo "closed: invitations only"
+else
+    echo "still open: no admin account yet (use the /install/ link first)"
+fi
+
 step "Restart"
 systemctl restart cryptpad.service
 systemctl restart jezodrive-connector.service

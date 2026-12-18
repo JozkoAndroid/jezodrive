@@ -62,8 +62,11 @@ anything new:
 | `customize.dist/four-oh-four.js` | `customize/four-oh-four.js` (404/500 page) |
 | `customize.dist/src/less2/include/font.less` | `customize/src/less2/include/font.less` (fonts) |
 | `customize.dist/src/less2/pages/page-404.less` | `customize/src/less2/pages/page-404.less` |
+| `customize.dist/src/pre-loading.css` | `customize/src/pre-loading.css` (no web fonts) |
+| `customize.dist/src/less2/include/loading.less` | `customize/src/less2/include/loading.less` (no Open Sans) |
+| `customize.dist/fonts/open-sans.less` | `customize/fonts/open-sans.less` (Public Sans) |
 
-`git diff <old-upstream-commit> upstream -- config/ docs/ customize.dist/application_config.js customize.dist/loading.js customize.dist/pre-loading.js customize.dist/messages.js customize.dist/four-oh-four.js customize.dist/src/less2/include/font.less customize.dist/src/less2/pages/page-404.less`
+`git diff <old-upstream-commit> upstream -- config/ docs/ customize.dist/application_config.js customize.dist/loading.js customize.dist/pre-loading.js customize.dist/messages.js customize.dist/four-oh-four.js customize.dist/src/less2/include/font.less customize.dist/src/less2/pages/page-404.less customize.dist/src/pre-loading.css customize.dist/src/less2/include/loading.less customize.dist/fonts/open-sans.less`
 shows what changed. Push `main` to deploy.
 
 Small edits inside CryptPad's own files (`www/`, `customize.dist/pages.js`,
