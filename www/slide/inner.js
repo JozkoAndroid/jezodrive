@@ -148,9 +148,12 @@ define([
             iconCls: 'color-palette'
         });
         framework._.toolbar.$theme = $drawer.find('ul.cp-dropdown-content');
-        framework._.toolbar.$bottomL.append($drawer);
+        // JezoDrive: one theme button. The theme chip opens the Design dialog,
+        // which also offers this menu's entries: the menu is not put in the bar.
         $drawer.addClass('cp-toolbar-appmenu');
     };
+    // JezoDrive: buttons of the hidden Theme menu, shown in the Design dialog
+    var designExtras = [];
 
     var mkPrintButton = function (framework, editor, $content, $print) {
         var $printButton = framework._.sfCommon.createButton('print', true);
@@ -210,7 +213,7 @@ define([
     // JezoDrive "Design" dialog: theme of the presentation and layout of the
     // slide with the cursor. Both are saved in the Markdown as comments
     // (see slide.js), so collaborators and Claude see and edit the same thing.
-    var mkDesignButton = function (framework, editor) {
+    var mkDesignButton = function (framework, editor, CodeMirror) {
         var FENCE = /^\s*(```|~~~)/;
         var SEPARATOR = /^\s*---\s*$/;
         var directiveRe = function (kind) {
@@ -295,15 +298,51 @@ define([
                 var s = currentSlide();
                 setDirective('layout', name, s.start, s.end);
             });
+            var modal;
+            // Slide options, colours (Default theme only) and the editor's colours
+            var more = designExtras.filter(function (x) {
+                return !x.colour || theme === 'default';
+            }).map(function (x) {
+                var $icon = x.$button.find('svg,i,[data-lucide]').first();
+                var btn = h('button.btn.btn-default.cp-jd-design-more', { type: 'button' }, [
+                    $icon.length ? $icon.clone()[0] : undefined,
+                    h('span', x.$button.text())
+                ]);
+                $(btn).click(function () {
+                    $(modal).find('button.primary').click();
+                    x.$button.click();
+                });
+                return btn;
+            });
+            var $cmTheme = CodeMirror && CodeMirror.$theme;
+            if ($cmTheme && $cmTheme.$menu) {
+                var current = $cmTheme.getValue();
+                var select = h('select.cp-jd-design-select', { 'aria-label': Messages.code_editorTheme },
+                    $cmTheme.$menu.find('a[data-value]').toArray().map(function (a) {
+                        var v = String($(a).data('value'));
+                        var o = h('option', { value: v }, $(a).text() || v);
+                        if (v === current) { o.selected = true; }
+                        return o;
+                    }));
+                $(select).on('change', function () {
+                    var v = this.value;
+                    $cmTheme.$menu.find('a[data-value]').filter(function () {
+                        return String($(this).data('value')) === v;
+                    }).closest('li').click();
+                });
+                more.push(h('label.cp-jd-design-editor', [ h('span', Messages.code_editorTheme), select ]));
+            }
             var content = h('div.cp-jd-design', [
                 h('h3', Messages.jd_slideTheme),
                 themes,
                 h('p.cp-jd-design-hint', Messages.jd_slideThemeHint),
                 h('h3', Messages._getKey('jd_slideLayout', [slide.index + 1])),
                 layouts,
-                h('p.cp-jd-design-hint', Messages.jd_slideLayoutHint)
+                h('p.cp-jd-design-hint', Messages.jd_slideLayoutHint),
+                more.length ? h('h3', Messages.jd_slideMore) : undefined,
+                more.length ? h('div.cp-jd-design-extras', more) : undefined
             ]);
-            var modal = UI.dialog.customModal(content, {
+            modal = UI.dialog.customModal(content, {
                 buttons: [{
                     className: 'primary',
                     name: Messages.filePicker_close,
@@ -550,6 +589,7 @@ define([
         });
         var $options = UIElements.getEntryFromButton($optionsButton);
         framework._.toolbar.$theme.append($options);
+        designExtras.push({ $button: $optionsButton });
 
         metadataMgr.onChange(function () {
             var md = metadataMgr.getMetadata();
@@ -629,6 +669,7 @@ define([
         $check.append($foregroundPicker);
 
         framework._.toolbar.$theme.append($textButton).append($backButton);
+        designExtras.push({ $button: $text, colour: true }, { $button: $back, colour: true });
 
         metadataMgr.onChange(function () {
             var md = metadataMgr.getMetadata();
@@ -929,7 +970,7 @@ define([
         mkPrintButton(framework, editor, $content, $print);
         mkSlideOptionsButton(framework, slideOptions, $toolbarDrawer);
         var colors = mkColorConfiguration(framework, $modal, slideOptions);
-        mkDesignButton(framework, editor);
+        mkDesignButton(framework, editor, CodeMirror);
         mkFilePicker(framework, editor);
         mkDocEmbed(framework, editor);
         var $previewButton = mkSlidePreviewPane(framework, $contentContainer);

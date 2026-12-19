@@ -19,7 +19,7 @@ menu (desktop, English); PDF export was clicked in every app.
 | Bell, initials | Notifications, account menu: Settings, Administration (admins), About, Log out; **More** opens Teams, Calendar, Documentation, Home page, Log out everywhere. Contacts, Public profile and calendar reminders are at the end of Settings > Advanced |
 
 **File menu** (same order in every app): New, Snapshots, Save as template,
-History, Tags, Import a template, Import, Make a copy, Export, **Save as PDF**
+History, Import a template, Import, Make a copy, Export, **Save as PDF**
 (office) or **Save as PDF or print** (all others), Move to trash,
 Properties, Help.
 
@@ -27,7 +27,7 @@ Properties, Help.
 
 | App | Own buttons | Export formats | PDF |
 | --- | --- | --- | --- |
-| Markdown slides | Click a word on the slide to change it (the cursor jumps to it in the text; on a phone the editor opens). Pictures written into the text show as a small “image” chip. Theme (Design, Options, colours), Insert, **Embed** (show a document from the drive on the slide: rich text, code, Markdown, kanban, other slides; read only, scrolls, refreshes every 30 s), Tools, Preview, Present | .md | Print window, one 16:9 page per slide |
+| Markdown slides | Click a word on the slide to change it (the cursor jumps to it in the text; on a phone the editor opens). Pictures written into the text show as a small “image” chip. Theme chip (shows the deck's theme; opens Design: theme, layout of the slide, and under More: Options, text and background colours with the Default theme, editor theme), Insert, **Embed** (show a document from the drive on the slide: rich text, code, Markdown, kanban, other slides; read only, scrolls, refreshes every 30 s), Tools, Preview, Present | .md | Print window, one 16:9 page per slide |
 | Document (Word) | OnlyOffice toolbar | .docx .odt .pdf | PDF file, one click |
 | Sheet (Excel) | OnlyOffice toolbar | .xlsx .ods .pdf | PDF file, one click |
 | Presentation (PowerPoint) | OnlyOffice toolbar | .pptx .odp .pdf | PDF file, one click |
@@ -73,7 +73,6 @@ printer. The office apps make the PDF themselves and download it.
 | Versions | File > History (every change, scroll back); File > Snapshots (named versions you save). The drive has no history button any more: deleted files go to the trash first | No | History is automatic, snapshots are on purpose | Snapshot "Before exam" |
 | Copies | File > Make a copy; right-click > Make a copy; Save as template | Copies yes | A template shows up when you create a new document of that type | Save a slide deck as template "Lesson" |
 | Delete | File > Move to trash; right-click > Move to trash; Access > Delete (owners: for everyone) | No | Trash only removes it from your drive; Access > Delete destroys it for everybody | Move to trash, then empty the trash |
-| Tags | File > Tags; right-click > Tags | Yes | none | Tag `#school`, then search `#school` |
 | Properties | File > Properties; right-click > Properties | Yes | none | Shows size, owners, dates |
 | Rename | Title in the bar; right-click > Rename | Yes | none | |
 | Import | File > Import (replaces the content); uploading an office file (new document); File > Import a template | No | Import overwrites the open document | Import `old.md` into slides |

@@ -12,6 +12,7 @@ define(['/common/translations/messages.js'], function (Messages) {
     Messages.jd_slideThemeHint = "Default uses your text and background colours.";
     Messages.jd_slideLayout = "Layout of slide {0}";
     Messages.jd_slideLayoutHint = "Columns split where you write <!-- column -->. Image left and right put the first image on one side.";
+    Messages.jd_slideMore = "More";
     Messages.jd_theme_default = "Default";
     Messages.jd_theme_paper = "Paper";
     Messages.jd_theme_midnight = "Midnight";

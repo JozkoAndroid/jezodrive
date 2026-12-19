@@ -11,6 +11,7 @@ define(['/common/translations/messages.sk.js'], function (Messages) {
     Messages.jd_slideThemeHint = "Predvolená téma používa vaše farby textu a pozadia.";
     Messages.jd_slideLayout = "Rozloženie snímky {0}";
     Messages.jd_slideLayoutHint = "Stĺpce sa rozdelia tam, kde napíšete <!-- column -->. Obrázok vľavo a vpravo dá prvý obrázok na jednu stranu.";
+    Messages.jd_slideMore = "Ďalšie";
     Messages.jd_theme_default = "Predvolená";
     Messages.jd_theme_paper = "Papier";
     Messages.jd_theme_midnight = "Polnoc";

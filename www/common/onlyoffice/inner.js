@@ -139,6 +139,65 @@ define([
             return w.editor || w.editorCell;
         };
 
+        // JezoDrive: on touch screens the keyboard opens only when the page is
+        // tapped. Switching ribbon tabs or scrolling refocused OnlyOffice's
+        // hidden text box, which brought the keyboard up each time. The box
+        // gets inputmode="none" (focus and typing stay possible, no keyboard)
+        // until a tap on the page; when the keyboard is closed again it goes
+        // back to "none".
+        var jdKeyboardGuard = function () {
+            var w = getWindow();
+            if (!w || !w.document || w.__jdKeyboardGuard) { return; }
+            var d = w.document;
+            var box = function () { return d.getElementById('area_id'); };
+            if (!box()) { return; }
+            w.__jdKeyboardGuard = true;
+            var touch = !!UI.jdTouch;
+            var wanted = false;
+            var seenOpen = false;
+            var set = function (on) {
+                wanted = on;
+                if (!on) { seenOpen = false; }
+                var ta = box();
+                if (!ta) { return; }
+                if (on) { ta.removeAttribute('inputmode'); }
+                else { ta.setAttribute('inputmode', 'none'); }
+            };
+            if (touch) { set(false); }
+            var start;
+            d.addEventListener('pointerdown', function (e) {
+                touch = e.pointerType !== 'mouse';
+                if (!touch) { set(true); start = undefined; return; }
+                var sdk = d.getElementById('editor_sdk');
+                start = { x: e.clientX, y: e.clientY, t: Date.now(),
+                    page: !!(sdk && sdk.contains(e.target)) };
+            }, true);
+            d.addEventListener('pointerup', function (e) {
+                if (!touch || !start || !start.page || wanted) { return; }
+                var tap = Math.abs(e.clientX - start.x) < 10 && Math.abs(e.clientY - start.y) < 10 &&
+                          Date.now() - start.t < 600;
+                if (!tap) { return; }
+                set(true);
+                // Focused already (OnlyOffice focuses on press): focus again so
+                // the keyboard opens for this tap
+                setTimeout(function () {
+                    var ta = box();
+                    if (ta && d.activeElement === ta) { ta.blur(); ta.focus(); }
+                });
+            }, true);
+            // The window gets shorter while the keyboard is open (the app
+            // resizes the page for it): once it was open and is closed again,
+            // back to no keyboard
+            var full = w.innerHeight, width = w.innerWidth;
+            w.addEventListener('resize', function () {
+                if (w.innerWidth !== width) { width = w.innerWidth; full = w.innerHeight; return; }
+                full = Math.max(full, w.innerHeight);
+                if (!touch || !wanted) { return; }
+                if (w.innerHeight < full - 100) { seenOpen = true; return; }
+                if (seenOpen) { seenOpen = false; set(false); }
+            });
+        };
+
         const addOfficeJS = (version) => {
             if (typeof(version) === 'number') {
                 version = `v${version}/`;
@@ -2059,6 +2118,7 @@ define([
 
         const onAppReady = function() {
             APP.docEditor.getIframe().setAttribute('tabindex', '-1');
+            try { jdKeyboardGuard(); } catch (e) { console.error(e); }
             var css = // Old OO
                         //'#id-toolbar-full .toolbar-group:nth-child(2), #id-toolbar-full .separator:nth-child(3) { display: none; }' +
                         //'#fm-btn-save { display: none !important; }' +
@@ -2111,6 +2171,7 @@ define([
 
         const onDocumentReady = function(lock, lang, fromContent, file, force) {
             evOnSync.fire();
+            try { jdKeyboardGuard(); } catch (e) { console.error(e); }
             var onMigrateRdy = Util.mkEvent();
             onMigrateRdy.reg(function () {
                 var div = h('div.cp-oo-x2tXls', [
@@ -3671,11 +3732,8 @@ Uncaught TypeError: Cannot read property 'calculatedType' of null
                     first: first,
                 }, importXLSXFile);
                 var $importXLSX = UIElements.getEntryFromButton($importXLSXButton);
-                // tag button
-                var $hashtagButton = common.createButton('hashtag', true);
-                var $hashtag = UIElements.getEntryFromButton($hashtagButton);
+                // JezoDrive: no Tags entry in the File menu
                 $importXLSX.appendTo(toolbar.$drawer);
-                $hashtag.appendTo(toolbar.$drawer);
             }
 
             var $storeButton = common.createButton('storeindrive', true);

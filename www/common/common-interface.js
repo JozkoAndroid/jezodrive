@@ -34,6 +34,29 @@ define([
             Alertify, Tippy, h, Loading, Icons, Clipboard /*, Test */) {
     var UI = {};
 
+    // JezoDrive: touch or mouse, decided by the last press. Samsung phones and
+    // tablets that support the S Pen report a fine pointer, so taps were
+    // treated as mouse clicks (double tap to open). html.jd-touch marks touch.
+    (function () {
+        var root = document.documentElement;
+        var guess = false;
+        try {
+            guess = /Android|iPhone|iPad/i.test(navigator.userAgent) || (!!window.matchMedia &&
+                (window.matchMedia('(pointer: coarse)').matches ||
+                 !window.matchMedia('(any-pointer: fine)').matches));
+        } catch (e) {}
+        var set = function (touch) {
+            UI.jdTouch = touch;
+            if (root && root.classList) { root.classList.toggle('jd-touch', touch); }
+        };
+        set(guess);
+        if (window.addEventListener) {
+            window.addEventListener('pointerdown', function (e) {
+                if (e.pointerType) { set(e.pointerType !== 'mouse'); }
+            }, true);
+        }
+    })();
+
     /*
      *  Alertifyjs
      */
@@ -1281,7 +1304,7 @@ define([
     UI.addTooltips = function () {
         // JezoDrive: no hover tooltips on touch screens: a tap showed the
         // button's tooltip as if a mouse were over it
-        if (window.matchMedia && window.matchMedia('(hover: none)').matches) { return; }
+        if (UI.jdTouch || (window.matchMedia && window.matchMedia('(hover: none)').matches)) { return; }
         var MutationObserver = window.MutationObserver;
         var addTippy = function (i, el) {
             if (el._tippy) { return; }

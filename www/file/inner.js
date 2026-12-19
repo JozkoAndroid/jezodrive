@@ -192,10 +192,7 @@ define([
                     let $prop = common.createButton('properties', true);
                     toolbar.$drawer.append(UIElements.getEntryFromButton($forget));
                     toolbar.$drawer.append(UIElements.getEntryFromButton($prop));
-                    if (common.isLoggedIn()) {
-                        let $tags = common.createButton('hashtag', true);
-                        toolbar.$drawer.append(UIElements.getEntryFromButton($tags));
-                    }
+                    // JezoDrive: no Tags entry in the File menu
                     toolbar.$file.show();
                 }).on('error', function (err) {
                     $appContainer.css('background-color',

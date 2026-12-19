@@ -53,9 +53,10 @@ define([
     var APP = window.APP = {
         editable: false,
         online: false,
+        // JezoDrive: touch from the last press (common-interface.js): Samsung
+        // devices with S Pen support report a fine pointer and needed a double tap
         mobile: function () {
-            if (window.matchMedia) { return !window.matchMedia('(any-pointer:fine)').matches; }
-            else { return $('body').width() <= 600; }
+            return !!UI.jdTouch;
         },
         isMac: navigator.platform === "MacIntel",
         allowFolderUpload: File.prototype.hasOwnProperty("webkitRelativePath"),
@@ -1681,10 +1682,10 @@ define([
                     show = ['open', 'openfolder', 'openro', 'preview', 'openincode', 'expandall', 'collapseall',
                             'color', 'download', 'share', 'savelocal', 'rename', 'delete',
                             'makeacopy', 'openinsheet', 'openindoc', 'openinpresentation',
-                            'deleteowned', 'removesf', 'access', 'properties', 'hashtag', 'jdstar', 'jdunstar'];
+                            'deleteowned', 'removesf', 'access', 'properties', 'jdstar', 'jdunstar']; // JezoDrive: no Tags
                     break;
                 case 'default':
-                    show = ['open', 'openro', 'preview', 'openincode', 'openinsheet', 'openindoc', 'openinpresentation', 'share', 'download', 'openparent', 'delete', 'deleteowned', 'properties', 'access', 'hashtag', 'jdstar', 'jdunstar', 'makeacopy', 'savelocal', 'rename'];
+                    show = ['open', 'openro', 'preview', 'openincode', 'openinsheet', 'openindoc', 'openinpresentation', 'share', 'download', 'openparent', 'delete', 'deleteowned', 'properties', 'access', 'jdstar', 'jdunstar', 'makeacopy', 'savelocal', 'rename']; // JezoDrive: no Tags
                     break;
                 case 'trashtree': {
                     show = ['empty'];

@@ -1061,11 +1061,7 @@ define([
             toolbar.$drawer.append($forget);
 
 
-            if (common.isLoggedIn()) {
-                var $tagsButton = common.createButton('hashtag', true);
-                var $tags = UIElements.getEntryFromButton($tagsButton);
-                toolbar.$drawer.append($tags);
-            }
+            // JezoDrive: no Tags entry in the File menu (unused, the owner's call)
 
             var $propertiesButton = common.createButton('properties', true);
             var $properties = UIElements.getEntryFromButton($propertiesButton);

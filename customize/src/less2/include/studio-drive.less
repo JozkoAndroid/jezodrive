@@ -50,6 +50,13 @@
             -webkit-touch-callout: none;
         }
     }
+    // Sidebar resize handle (drive.less): none on touch screens, and with a
+    // mouse its dots show only on hover
+    #cp-app-drive-content-container .cp-splitter {
+        svg { opacity: 0; transition: opacity .15s; }
+        &:hover svg { opacity: 1; }
+    }
+    html.jd-touch & #cp-app-drive-content-container .cp-splitter { display: none; }
     .jd-deck-item {
         position: relative;
         display: flex;

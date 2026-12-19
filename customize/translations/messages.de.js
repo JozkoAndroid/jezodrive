@@ -10,6 +10,7 @@ define(['/common/translations/messages.de.js'], function (Messages) {
     Messages.jd_slideThemeHint = "Standard verwendet deine Text- und Hintergrundfarben.";
     Messages.jd_slideLayout = "Layout von Folie {0}";
     Messages.jd_slideLayoutHint = "Spalten werden dort geteilt, wo <!-- column --> steht. Bild links und rechts setzen das erste Bild auf eine Seite.";
+    Messages.jd_slideMore = "Mehr";
     Messages.jd_theme_default = "Standard";
     Messages.jd_theme_paper = "Papier";
     Messages.jd_theme_midnight = "Mitternacht";

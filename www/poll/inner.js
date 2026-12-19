@@ -1253,8 +1253,7 @@ define([
             var $importTemplateButton = common.createButton('importtemplate', true);
             $drawer.append($importTemplateButton);
 
-            var $tags = common.createButton('hashtag', true);
-            $drawer.append($tags);
+            // JezoDrive: no Tags button
         }
     };
 
