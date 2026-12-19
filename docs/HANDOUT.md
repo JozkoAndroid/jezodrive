@@ -175,23 +175,41 @@ with them by link.
 
 ## 7. Done, not done, your decisions
 
-Done (this session): feature audit and fixes, Access inside Share, new
-Settings, invite only and no quotas, backups that fit free MEGA with alerts,
-the Windows and Android apps (built by GitHub, website side tested
-locally), the quality check on every page (phone, tablet, desktop; English,
-German, Slovak; light and dark: 396 page views, no errors left; PDF in every
-File menu; uploaded Word, Excel and PowerPoint open the same editors as New),
-the site check every 15 minutes, the bug log `docs/LESSONS.md`.
+Done (18-19 December), each checked on the live site:
 
-Not done:
+- Home page: signed-in people go straight to their drive; every app has its
+  own name in English, German and Slovak; nothing covers a button; the
+  quality check now fails on duplicate names, leftover "CryptPad" words and
+  any overlap of a button.
+- Storage: everyone has their own bar and limit; all limits together stay
+  within 15 GB; Administration > Overview shows usage, limits, disk, MEGA,
+  the last backup and the last test restore.
+- Backup: every night at 03:30 to MEGA, followed by a real test restore of
+  a document (last one: worked).
+- Deleting: nothing goes for not being used; deleted documents and accounts
+  can be restored for 14 days, then they are gone everywhere, MEGA included.
+- Accounts: one sign-in design everywhere; admin page to invite, list,
+  limit, delete and restore accounts; people cannot see each other's files
+  (tested with a second account).
+- Claude: stays connected through updates; reads Office-editor documents
+  where the server has the memory (part 2).
+- Reliability: site check every 15 minutes, a second chain that restarts
+  it, the keep-alive commit, the A1 retries, alerts as GitHub issues with
+  email.
+- Share links: 10 people at once on one link, nothing lost; links open in
+  the Android app; Android home-screen widget.
+- Apps 1.1.0 published for Windows and Android.
 
-- The bigger Oracle server (A1): the job keeps trying every 8 minutes; no
-  free server yet.
-- No app release yet: waits for part 3, "Before the first install".
-- Apps not tried on a real phone or PC (only GitHub's build checks).
-- Android "+ New document" widget and Windows signing certificate: later.
-- Claude cannot read Word/Excel/PowerPoint documents made in JezoDrive yet.
+Not done, needs you:
 
-Your decisions: [QUESTIONS.md](QUESTIONS.md) (outside uptime monitor, app
-keys, the "Based on CryptPad" credit, MEGA beyond 15 GB, deleted documents
-kept forever). Each has a default that is already in place.
+- Install the 1.1.0 apps on your phone and PC once and try them: I can
+  check the builds, not a real device.
+- Windows signing certificate (paid), to stop the "Windows protected your
+  PC" warning. Optional.
+- Outside uptime monitor (free sign-up, 2 minutes). Optional.
+
+Waiting on Oracle, nothing to do: the bigger A1 server. The job keeps
+trying; when it gets one, it opens an issue with the next steps.
+
+Your decisions: [QUESTIONS.md](QUESTIONS.md), 15 points, each with the
+default already in place.
