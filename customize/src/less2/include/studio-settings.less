@@ -300,6 +300,32 @@
                     }
                 }
 
+                // Profile description: as wide as the other rows (upstream fixes
+                // it at 40rem), editor in the same colours as the text fields
+                &.cp-settings-profile-description {
+                    width: auto;
+                    .cp-markdown-toolbar {
+                        margin-top: 8px;
+                        padding: 0;
+                        background: transparent;
+                        border: 0;
+                        button { color: @jd_text; border-radius: 8px; }
+                        button:hover { background: @jd_hover; }
+                    }
+                    .CodeMirror {
+                        max-width: 100%;
+                        margin: 6px 0 12px;
+                        border: 1px solid @jd_border;
+                        background: @jd_bg !important; // the editor theme sets its own grey
+                        color: @jd_text;
+                        font-family: @jd_font_mono;
+                        font-size: 15px;
+                    }
+                    .CodeMirror-gutters { background: @jd_bg !important; border-right: 1px solid @jd_rule; }
+                    .CodeMirror-linenumber { color: @jd_muted; }
+                    .CodeMirror-cursor { border-left-color: @jd_text; }
+                }
+
                 // Link rows (apps, contacts): the whole row is the target
                 &.jd-settings-rows {
                     padding: 0;

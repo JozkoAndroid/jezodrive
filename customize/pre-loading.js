@@ -85,28 +85,33 @@ try {
 // Tab icon: an SVG that follows the browser's light/dark setting, plus the
 // iPhone home-screen icon. CryptPad's PNG link stays for desktop
 // notifications (src/common/notify.js) but no longer counts as a tab icon;
-// the ICO stays as the fallback for browsers without SVG icons.
+// the ICO stays as the fallback for browsers without SVG icons. Pages whose
+// HTML has no icon links (drive, settings, admin, ...) get them from
+// notify.js later: they are tidied the same way, and the SVG stays the last
+// icon link, or Chrome shows the black PNG, invisible on a dark tab bar.
 var setIcons = function () {
     if (window.top !== window) { return; }
     var head = document.head;
-    var png = document.getElementById('favicon');
-    var ico = document.getElementById('favicon-ico');
-    if (ico) { ico.setAttribute('sizes', '32x32'); }
-    if (png) { png.setAttribute('rel', 'jd-notification-icon'); }
     var svg = document.createElement('link');
     svg.setAttribute('rel', 'icon');
     svg.setAttribute('type', 'image/svg+xml');
     svg.setAttribute('id', 'jd-favicon-svg');
-    var sync = function () {
+    var tidy = function () {
+        var png = document.getElementById('favicon');
+        var ico = document.getElementById('favicon-ico');
+        if (ico && ico.getAttribute('sizes') !== '32x32') { ico.setAttribute('sizes', '32x32'); }
+        if (png && png.getAttribute('rel') !== 'jd-notification-icon') { png.setAttribute('rel', 'jd-notification-icon'); }
         // notify.js blinks the PNG link between main-favicon and alt-favicon
         var alert = png && /alt-favicon/.test(png.getAttribute('href') || '');
         var href = '/customize/logo/favicon-tab' + (alert ? '-alert' : '') + '.svg';
         if (svg.getAttribute('href') !== href) { svg.setAttribute('href', href); }
+        var icons = head.querySelectorAll('link[rel~="icon"]');
+        if (icons[icons.length - 1] !== svg) { head.appendChild(svg); }
     };
-    sync();
-    head.appendChild(svg);
-    if (png && window.MutationObserver) {
-        new MutationObserver(sync).observe(png, { attributes: true, attributeFilter: ['href'] });
+    tidy();
+    if (window.MutationObserver) {
+        new MutationObserver(tidy).observe(head, { childList: true, subtree: true,
+            attributes: true, attributeFilter: ['href', 'rel'] });
     }
     var touch = document.createElement('link');
     touch.setAttribute('rel', 'apple-touch-icon');
