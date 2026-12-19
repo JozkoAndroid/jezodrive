@@ -166,3 +166,6 @@ error here the day it happens: what broke, why, the fix, how to avoid it.
 | QA setup could not find the title | The toolbar exists before the creation screen | Ready = title visible and no creation screen | |
 | QA "truncated without tooltip" on titles that have one | Tippy moves `title` to `data-original-title` | Accept `data-original-title` | |
 | QA "X joined" notices covering buttons | Parallel QA sessions of one account greet each other | Notices are skipped (they fade by themselves) | |
+| Share-link test: 6 people typing at once produced jumbled lines | Everyone typed at the very end of the document at the same moment, so letters interleaved (copies were still identical, nothing lost) | Each person types in their own line, like real co-editing: 10 people, all identical | Test concurrent editing at different places; same-spot typing is not a merge bug |
+| Live test pad could not be made in the browser | Anonymous document creation is switched off (client-side) on the invite-only site | Create the throwaway document over the websocket with the connector's own code | |
+| Playwright wait for the code editor timed out on phones | The phone layout hides the editor behind the preview | Wait for `attached`, type through CodeMirror itself | |

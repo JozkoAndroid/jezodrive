@@ -29,16 +29,41 @@ Details of every button: [FEATURES.md](FEATURES.md).
 
 ## 2. Claude connector
 
+**How it works.** Claude talks to a small program on your server, the
+connector. You sign it in once with its own password; it then holds a key
+that opens only your "Claude" folder. It reads and writes documents there
+exactly like a browser does, so they stay encrypted on the server.
+
 What Claude can do with it:
 
 - Read, edit, rewrite and create slides, Markdown, code, rich text and
-  kanban boards in your shared folder "Claude" (and its sub-folders).
+  kanban boards in the folder "Claude" (and its sub-folders).
 - Read uploaded PDF, Word, PowerPoint, Excel, OpenDocument, text and image
   files there.
-- Check a slide deck and look at pictures of its slides.
+- Read Documents, Sheets and Presentations made in JezoDrive's Office
+  editor (read-only, about 15 seconds). This runs the real editor on the
+  server and needs about 700 MB of free memory: it works on the bigger
+  server and switches on by itself there. Today's 1 GB server cannot spare
+  that without risking the site, so Claude asks you instead to export the
+  document (File > Export > .docx) and upload the file to the Claude folder.
+- Check a slide deck and look at pictures of its slides (bigger server too).
 - Open any other document whose link you paste into the chat.
 - It cannot delete anything, and it sees nothing else in your drive.
-- Not yet: Word/Excel/PowerPoint documents made inside JezoDrive.
+
+**Why a separate password.** Your JezoDrive password never leaves your
+browser: that is what stops the server from reading your files, and it
+also means the server cannot check it. The connector needs a password it
+can check. Being separate also limits the risk: it opens only the Claude
+folder, and you can change or cancel it without touching your account.
+
+**Stable.** It stays signed in through updates and restarts (the sign-in
+is saved on the server, and an update restarts the connector only when its
+own code changed). If Claude ever says it is not connected: Settings >
+Connectors > JezoDrive > Connect, type the connector password.
+
+**Few tokens.** The tool list Claude loads is about 1,600 tokens; small
+changes send only the changed part (edit_document); the slide guide is
+loaded once, only for slides; answers are short ("Saved").
 
 Set up (once). The commands run on the server terminal (Oracle Cloud Shell
 or SSH, see `deploy/README.md`):
@@ -60,21 +85,24 @@ Add to Claude (claude.ai, desktop or phone app):
 Stop it: `sudo jezodrive-connector sign-out` (all Claude apps lose access).
 Never paste the password or the folder link into a chat.
 
+**Why there were several sign-in pages.** Log in, sign up with an invite,
+the first admin setup and Claude's sign-in used to look different: CryptPad
+builds each of the first three pages separately with its own layout, and
+Claude's sign-in comes from the connector, a separate program that cannot
+load the drive's styles. Now all four use the same card, fonts, colours,
+language and light or dark mode.
+
 ## 3. Windows and Android apps
 
 The apps show the website, so website changes reach them at once. The app
 itself updates from GitHub Releases.
 
-**Before the first install (once, you):** the apps need signing keys and a
-first release. Steps in `apps/README.md`, "Owner setup":
-
-1. Make a temporary GitHub token, save it as the secret `SECRETS_TOKEN`.
-2. Actions > App keys > Run workflow.
-3. Delete the token and the secret again.
-4. Ask me (or run the command in `apps/README.md`) to tag `app-v1.0.0`; the
-   Apps workflow builds and publishes both apps in about 10 minutes.
-
-Then:
+**App keys and releases, in 3 sentences.** GitHub keeps two secret keys
+that sign every app build, so phones and PCs accept each update as coming
+from you; they never change and never leave GitHub. Changing the number in
+`apps/release-version` makes GitHub build both apps, sign them and publish
+them as a new release. The apps check that release: Windows installs the
+update itself after asking, Android offers Download.
 
 - **Windows:** Settings > General > Download for Windows, open the file.
   Windows may warn "Windows protected your PC" (no paid signing
@@ -85,8 +113,29 @@ Then:
   Files, mail or chat > JezoDrive > Always.
 - Opening a file uploads it to your drive and opens the editor
   (.pdf .docx .xlsx .pptx .odt .ods .odp .xls .ppt .md .txt).
+- **Android widget:** long-press the home screen > Widgets > JezoDrive.
+  "+ Document" and "+ Slides" open a new document; the logo opens the drive.
+- **Links open in the Android app** (from 1.1.0): a JezoDrive link tapped
+  in mail or chat opens in the app. If it still opens in the browser:
+  Settings > Apps > JezoDrive > Open by default > Open supported links.
+  On Windows links open in the browser: only a Microsoft Store package can
+  take over web links, a normal installer cannot.
 
-## 4. Your admin page
+## 4. Share links
+
+- The link is the key. The part after `#` never reaches the server, so
+  anyone with the link can open the document: no account, any browser,
+  phone or computer. Edit link = can change it; view link = can only read.
+- Tested on the live site: 10 people (5 phones, 5 computers; English,
+  German, Slovak) opened one link at the same moment and typed at once.
+  All 10 copies were identical, nothing was lost; after a reload, and for
+  a new visitor, everything was still there.
+- Links do not expire (unless the owner chose an expiry date when
+  creating the document) and documents are not deleted for not being used.
+  Only the owner can delete a document, and then it can still be restored
+  for 14 days.
+
+## 5. Your admin page
 
 User menu > Administration > **Overview** (it opens first):
 
@@ -106,7 +155,7 @@ The limits together can never pass 15 GB: the page says so and saves
 nothing. People cannot see each other's files: only what someone shares
 with them by link.
 
-## 5. Storage and deleting, in plain words
+## 6. Storage and deleting, in plain words
 
 - Everybody together has 15 GB. Each person sees their own bar ("120 MB
   of 1 GB"). When it is full, they cannot upload or create more until
@@ -114,7 +163,7 @@ with them by link.
 - Nothing is ever deleted because nobody opened it for a long time.
 - When someone empties a document from the trash, or uses "Delete for
   everyone", it is kept on the server for 14 days. Within those 14 days
-  you can bring it back (part 4). After 14 days it is removed from the
+  you can bring it back (part 5). After 14 days it is removed from the
   server, and the next night from the MEGA backup too: gone for good.
 - Deleted accounts work the same way: 14 days, then gone.
 - Every night at 03:30 a copy goes to MEGA, and the backup proves it can
@@ -124,7 +173,7 @@ with them by link.
   issue and emails you. What to do then: [STORAGE.md](STORAGE.md), "When
   space runs low".
 
-## 6. Done, not done, your decisions
+## 7. Done, not done, your decisions
 
 Done (this session): feature audit and fixes, Access inside Share, new
 Settings, invite only and no quotas, backups that fit free MEGA with alerts,

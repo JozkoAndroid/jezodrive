@@ -43,3 +43,23 @@ Each has the default I went with; change it by answering.
    10 GB limit; 18 Dec removed limits; your screenshot was from before that.
    Now every account has its own limit and bar (5 GB for you). Default:
    done.
+11. **Claude reading Office-editor documents.** Built and tested (Sheet,
+   Document, Presentation read in about 8 seconds), but it runs the real
+   editor on the server and needs about 700 MB of free memory. The 1 GB
+   server has about 300 MB free, so it stays off there; Claude asks you to
+   export and upload instead. It switches on by itself on a server with
+   2 GB or more (the A1). Default: off on the small server.
+12. **Claude stays signed in.** Sign-in pages and codes survive restarts;
+   after Claude renews its key, the old key still works for 2 minutes so a
+   lost answer cannot sign you out. Default: 2 minutes.
+13. **Two watch chains.** "Keep server running" (every 15 minutes) and
+   "Watch the site check" (hourly) restart each other, so the site check
+   keeps going after the A1 job stops. Default: both on.
+14. **Links in the Android app.** All JezoDrive links open in the app except
+   /claude/ (Claude's sign-in must stay in the browser). Windows cannot do
+   this with a normal installer. Default: this.
+15. **Test traces on the live site.** The share-link test left one small
+   document "Share link test (throwaway)" on the server (in nobody's drive,
+   a few hundred bytes; it has no owner, so nobody can delete it), and the
+   sign-in test registered one test client in the connector (removed
+   automatically after 50 newer ones). Default: leave them, harmless.
