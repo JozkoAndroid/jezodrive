@@ -12,4 +12,9 @@
     <string name="update_message">JezoDrive %1$s is available. You have %2$s.</string>
     <string name="update_download">Download</string>
     <string name="update_later">Later</string>
+    <string name="widget_name">New in JezoDrive</string>
+    <string name="widget_doc">+ Document</string>
+    <string name="widget_slides">+ Slides</string>
+    <string name="widget_drive">Open your drive</string>
+    <string name="widget_description">Make a new document or slides in one tap</string>
 </resources>

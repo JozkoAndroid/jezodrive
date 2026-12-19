@@ -65,6 +65,12 @@ open window.
   to make it the default), or use **Share** > **JezoDrive**. Several files can be
   shared at once.
 
+### Home-screen widget
+
+Long-press the home screen > **Widgets** > **JezoDrive** > drag **New in JezoDrive**
+onto the screen. **+ Document** and **+ Slides** open a new document in the app; the
+logo opens your drive.
+
 ### Shared links open in the app
 
 From version 1.1.0, a JezoDrive link tapped in mail, chat or the browser opens in the
@@ -210,6 +216,5 @@ On Linux, a debug build can prove the bridge against the live site:
 
 ## Future work
 
-- Home-screen widget "+ New document" on Android.
 - Code-signing certificate for Windows, so SmartScreen stops warning.
 - Microsoft Store / Google Play listings, if wanted (Play needs an .aab build).

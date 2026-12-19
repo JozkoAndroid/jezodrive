@@ -10,4 +10,9 @@
     <string name="update_message">JezoDrive %1$s ist verfügbar. Installiert ist %2$s.</string>
     <string name="update_download">Herunterladen</string>
     <string name="update_later">Später</string>
+    <string name="widget_name">Neu in JezoDrive</string>
+    <string name="widget_doc">+ Dokument</string>
+    <string name="widget_slides">+ Folien</string>
+    <string name="widget_drive">Dein Drive öffnen</string>
+    <string name="widget_description">Neues Dokument oder neue Folien mit einem Tipp</string>
 </resources>

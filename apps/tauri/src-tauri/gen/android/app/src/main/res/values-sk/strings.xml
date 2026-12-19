@@ -10,4 +10,9 @@
     <string name="update_message">K dispozícii je JezoDrive %1$s. Máte verziu %2$s.</string>
     <string name="update_download">Stiahnuť</string>
     <string name="update_later">Neskôr</string>
+    <string name="widget_name">Nové v JezoDrive</string>
+    <string name="widget_doc">+ Dokument</string>
+    <string name="widget_slides">+ Snímky</string>
+    <string name="widget_drive">Otvoriť váš disk</string>
+    <string name="widget_description">Nový dokument alebo snímky jedným ťuknutím</string>
 </resources>
