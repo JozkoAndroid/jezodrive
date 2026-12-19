@@ -100,20 +100,16 @@ there is no backup; that is the price of never exposing the keys.
 ## Make a release
 
 1. Merge the app changes into `main`.
-2. Tag the commit with a higher version than the last release and push the tag:
-
-   ```
-   git tag app-v1.0.0
-   git push origin app-v1.0.0
-   ```
-
-3. The **Apps** workflow builds Windows and Android (about 10 minutes) and publishes
-   the release "JezoDrive app 1.0.0" with `JezoDrive-Setup.exe`, `JezoDrive.apk`,
+2. Write the new version (higher than the last release, e.g. `1.1.0`) into
+   `apps/release-version` and push to `main`. (Pushing a tag `app-v1.1.0` works too.)
+3. The **Apps** workflow builds Windows and Android (about 15 minutes) and publishes
+   the release "JezoDrive app 1.1.0" with `JezoDrive-Setup.exe`, `JezoDrive.apk`,
    the versioned files and `latest.json` (for the Windows updater). The links
    `.../releases/latest/download/JezoDrive-Setup.exe` and `.../JezoDrive.apk` always
-   point to the newest release.
+   point to the newest release. If a release exists but has no installer yet (for
+   example one made by hand on GitHub), the next push to `main` fills it in.
 
-Without the keys a tag build stops with a message pointing to the owner setup.
+Without the keys a release build stops with a message pointing to the owner setup.
 
 ## Test builds
 

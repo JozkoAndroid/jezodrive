@@ -1,7 +1,8 @@
 # Builds the JezoDrive apps (apps/tauri): Windows NSIS installer and Android APK.
 # - Pushes to apps/main that touch apps/**: test builds, downloadable as run artifacts.
-# - Tags app-vX.Y.Z: signed release on GitHub Releases (marked latest), which the
-#   Windows updater and the Android update check read.
+# - Tags app-vX.Y.Z, or a push to main that changes apps/release-version to a
+#   version whose release has no installer yet: signed release on GitHub Releases
+#   (marked latest), which the Windows updater and the Android update check read.
 # Owner setup (signing keys) and the release steps: apps/README.md.
 name: Apps
 
@@ -20,7 +21,8 @@ permissions:
 
 concurrency:
   group: apps-${{ github.ref }}
-  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+  # Never cancel main or tags: a release build may be running.
+  cancel-in-progress: ${{ github.ref == 'refs/heads/apps' }}
 
 env:
   CARGO_TERM_COLOR: always
@@ -33,13 +35,32 @@ jobs:
       version: ${{ steps.v.outputs.version }}
       release: ${{ steps.v.outputs.release }}
     steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: apps/release-version
+          sparse-checkout-cone-mode: false
       - id: v
-        name: Version from the tag
+        name: Version from the tag or apps/release-version
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
+          version=""
           if [[ "$GITHUB_REF" == refs/tags/app-v* ]]; then
             version="${GITHUB_REF#refs/tags/app-v}"
+          elif [[ "$GITHUB_REF" == refs/heads/main && -f apps/release-version ]]; then
+            # A release whose installer is missing is (re)built from main, so a release
+            # never depends on pushing a tag. An existing complete release is left alone.
+            wanted="$(tr -d '[:space:]' < apps/release-version)"
+            assets="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/app-v$wanted" --jq '[.assets[].name] | join(",")' 2>/dev/null || true)"
+            if [[ ",$assets," != *",JezoDrive-Setup.exe,"* || ",$assets," != *",JezoDrive.apk,"* ]]; then
+              version="$wanted"
+            else
+              echo "Release app-v$wanted is complete: test build only"
+            fi
+          fi
+          if [ -n "$version" ]; then
             if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-              echo "::error::Release tags look like app-v1.2.3 (got ${GITHUB_REF#refs/tags/})"
+              echo "::error::Versions look like 1.2.3 (got $version)"
               exit 1
             fi
             echo "version=$version" >> "$GITHUB_OUTPUT"
@@ -83,7 +104,7 @@ jobs:
           HAS_PUBKEY: ${{ secrets.TAURI_UPDATER_PUBKEY != '' || vars.TAURI_UPDATER_PUBKEY != '' }}
         run: |
           if [ "$HAS_KEY" != "true" ] || [ "$HAS_PUBKEY" != "true" ]; then
-            echo "::error::The update signing keys are missing. Do the one-time owner setup in apps/README.md (create SECRETS_TOKEN, run the 'App keys' workflow), then push the tag again."
+            echo "::error::The update signing keys are missing. Do the one-time owner setup in apps/README.md (create SECRETS_TOKEN, run the 'App keys' workflow), then build the release again (apps/README.md, 'Make a release')."
             exit 1
           fi
 
@@ -105,7 +126,11 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
           TAURI_UPDATER_PUBKEY: ${{ secrets.TAURI_UPDATER_PUBKEY || vars.TAURI_UPDATER_PUBKEY }}
-        run: npx tauri build --bundles nsis --config '{"bundle":{"createUpdaterArtifacts":true}}'
+        run: |
+          # The CLI checks the signing key against plugins > updater > pubkey, which is
+          # empty in the repo (the key lives only in secrets): put it in for this build.
+          config="$(node -e 'const k=(process.env.TAURI_UPDATER_PUBKEY||"").trim();process.stdout.write(JSON.stringify({bundle:{createUpdaterArtifacts:true},plugins:{updater:{pubkey:k}}}))')"
+          npx tauri build --bundles nsis --config "$config"
 
       - name: Show the file associations in the installer
         run: |
@@ -189,7 +214,7 @@ jobs:
             } > src-tauri/gen/android/keystore.properties
             echo "Signing with the release key"
           elif [ "$RELEASE" = "true" ]; then
-            echo "::error::The Android signing key is missing. Do the one-time owner setup in apps/README.md (create SECRETS_TOKEN, run the 'App keys' workflow), then push the tag again."
+            echo "::error::The Android signing key is missing. Do the one-time owner setup in apps/README.md (create SECRETS_TOKEN, run the 'App keys' workflow), then build the release again (apps/README.md, 'Make a release')."
             exit 1
           else
             echo "No release key: this test APK is signed with a throwaway debug key (uninstall it before installing a release)."
@@ -271,7 +296,7 @@ jobs:
       - name: Publish the release
         working-directory: dist
         run: |
-          notes="JezoDrive app $VERSION.
+          notes="JezoDrive app $VERSION (built from ${GITHUB_SHA::7}).
 
           Windows: download JezoDrive-Setup.exe. Android: download JezoDrive.apk.
           Installed apps update themselves (Windows) or offer the update (Android)."
@@ -280,6 +305,6 @@ jobs:
             gh release upload "$TAG" "${files[@]}" --repo "$REPO" --clobber
             gh release edit "$TAG" --repo "$REPO" --latest
           else
-            gh release create "$TAG" "${files[@]}" --repo "$REPO" --title "JezoDrive app $VERSION" --notes "$notes" --latest
+            gh release create "$TAG" "${files[@]}" --repo "$REPO" --target "$GITHUB_SHA" --title "JezoDrive app $VERSION" --notes "$notes" --latest
           fi
           echo "https://github.com/$REPO/releases/tag/$TAG"
