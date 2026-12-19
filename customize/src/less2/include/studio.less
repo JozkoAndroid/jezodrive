@@ -350,6 +350,12 @@
                 button.cp-app-drive-toolbar-filter .cp-button-name,
                 button.cp-app-drive-toolbar-upload .cp-button-name { display: none; }
                 button.cp-app-drive-toolbar-upload { padding: 0; width: 40px; gap: 0; justify-content: center; }
+                // Their icon keeps the 8 px gap meant for a label: centre it
+                button.cp-app-drive-toolbar-filter, button.cp-app-drive-toolbar-upload {
+                    justify-content: center;
+                    svg { margin: 0; }
+                }
+                button.cp-app-drive-toolbar-filter { width: 40px; padding: 0; }
             }
             // PDF editor: Save is the primary action, muted until there are edits
             button.jd-pdf-save {

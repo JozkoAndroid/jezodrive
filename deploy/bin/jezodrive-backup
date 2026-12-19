@@ -12,15 +12,16 @@
 #                       documents, removed on the server after 14 days by
 #                       jezodrive-purge-deleted) is mirrored without this, so
 #                       a purged document leaves MEGA the next night.
-#   readable/           the owner's drive as normal files (documents
-#                       exported like Settings > Download my drive, uploads
-#                       as they are), newest copy only. Made in the owner's
-#                       browser (www/common/jd-readable.js), unpacked by the
-#                       connector in /var/lib/jezodrive-connector/readable.
-#                       Only for reading: restoring uses mirror/ and state/.
+#   READ ME.txt         says what these folders are, in plain words
 #   state/jezodrive-state-<stamp>.tar.gz
 #                       everything else, small: logins (block/), pins,
 #                       decrees, the connector, config (kept KEEP_DAYS days)
+# The owner's drive as normal files goes to its own top folder,
+# "JezoDrive files/", so it is the one folder a person opens on MEGA:
+# documents exported like Settings > Download my drive, uploads as they are,
+# newest copy only. Made in the owner's browser (www/common/jd-readable.js),
+# unpacked by the connector in /var/lib/jezodrive-connector/readable.
+# Only for reading: restoring uses mirror/ and state/.
 # One copy of the big data plus a little per day, instead of a full archive
 # every night (14 full copies filled MEGA's free 20 GB at about 1.4 GB).
 #
@@ -30,6 +31,7 @@ set -euo pipefail
 
 REMOTE="jezodrive-mega"
 DEST="${REMOTE}:jezodrive-backups"
+FILES_DEST="${REMOTE}:JezoDrive files"
 KEEP_DAYS=14
 RCLONE_CONF=${RCLONE_CONF:-/root/.config/rclone/rclone.conf}
 ROOT=${JD_ROOT:-}                       # tests run against a fake root
@@ -126,16 +128,35 @@ if [ -d "$CONN/readable" ]; then
         mv "$CONN/readable-changed.txt" "$tmp/readable-changed.txt"
         cat "$tmp/readable-changed.txt" >> "$sending"
     fi
-    rc sync "$CONN/readable" "$DEST/readable" \
+    rc sync "$CONN/readable" "$FILES_DEST" \
         --size-only --retries 3 --transfers 4 --stats-one-line --stats 0
     if [ -s "$sending" ]; then
         sort -u "$sending" > "$tmp/readable-send.txt"
-        rc copy "$CONN/readable" "$DEST/readable" --files-from-raw "$tmp/readable-send.txt" \
+        rc copy "$CONN/readable" "$FILES_DEST" --files-from-raw "$tmp/readable-send.txt" \
             --ignore-times --no-traverse --retries 3 --stats-one-line --stats 0
     fi
     rm -f "$sending"
-    echo "Readable copy updated: readable/"
+    echo "Readable copy updated: JezoDrive files/"
 fi
+
+# 2c. A note for whoever opens the backup folder on MEGA.
+cat > "$tmp/READ ME.txt" <<'NOTE'
+This folder is JezoDrive's server backup. Do not change anything in it.
+
+The files are stored the way the server keeps them: encrypted, with
+technical names. That is how JezoDrive works (documents are encrypted in
+the browser), and it is what lets the whole server, with every account,
+link and version, come back after a failure.
+
+  mirror/    all documents and uploaded files, encrypted
+  changes/   older versions from the last 14 nights
+  state/     logins, settings and the Claude connector, one file per night
+
+Your own documents as normal files you can open are in the folder
+"JezoDrive files" next to this one.
+NOTE
+rc copyto "$tmp/READ ME.txt" "$DEST/READ ME.txt" --retries 3 || true
+rc purge "$DEST/readable" 2>/dev/null || true   # old place of JezoDrive files
 
 # 3. Forget what is older than KEEP_DAYS. Folders and archives are dated by
 #    name, so this does not depend on MEGA's timestamps.

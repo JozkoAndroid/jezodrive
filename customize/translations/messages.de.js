@@ -28,7 +28,8 @@ define(['/common/translations/messages.de.js'], function (Messages) {
     Messages.jd_slideN = "Folie {0}";
 
     // Studio drive
-    Messages.jd_drive_continue = "Mach weiter, wo du aufgehört hast";
+    Messages.jd_drive_starred = "Mit Stern";
+    Messages.jd_drive_starHint = "Noch nichts mit Stern. Damit ein Dokument hier bleibt, öffne sein Menü (Rechtsklick oder auf dem Handy lange drücken) und wähle „Mit Stern markieren“.";
     Messages.jd_more = "Mehr"; // user menu: rarely used entries
     Messages.jd_star = "Mit Stern markieren";
     Messages.jd_unstar = "Stern entfernen";
@@ -50,7 +51,7 @@ define(['/common/translations/messages.de.js'], function (Messages) {
     Messages.jd_embed_noView = "Dieses Dokument hat keinen Nur-Lesen-Link und kann nicht in Folien gezeigt werden.";
     Messages.jd_embed_empty = "Dieses Dokument ist leer.";
     Messages.jd_readable_title = "Lesbare Kopie für die Sicherung";
-    Messages.jd_readable_hint = "Einmal am Tag, wenn du JezoDrive am Computer öffnest, wird eine lesbare Kopie deines Drives (wie der Download oben) auf dem Server gespeichert. Die nächtliche Sicherung legt sie auf MEGA in den Ordner jezodrive-backups/readable, wo sich jede Datei normal öffnen lässt. Nur die neueste Kopie wird behalten.";
+    Messages.jd_readable_hint = "Einmal am Tag, wenn du JezoDrive am Computer öffnest, wird eine lesbare Kopie deines Drives (wie der Download oben) auf dem Server gespeichert. Die nächtliche Sicherung legt sie auf MEGA in den Ordner „JezoDrive files“, wo sich jede Datei normal öffnen lässt. Nur die neueste Kopie wird behalten.";
     Messages.jd_readable_last = "Letzte Kopie: {0}";
     Messages.jd_readable_none = "Noch keine Kopie.";
     Messages.jd_readable_now = "Jetzt eine Kopie erstellen";

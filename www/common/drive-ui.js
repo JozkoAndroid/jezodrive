@@ -293,10 +293,15 @@ define([
         APP.editable = !APP.readOnly && state;
         if (APP.editable) { onConnectEvt.fire(); }
 
+        // JezoDrive: "Disconnected" only when it lasts 4 seconds; phones drop
+        // the connection for a moment whenever the app comes back to the front
+        window.clearTimeout(APP.jdConnTo);
         if (!state) {
             APP.$content.addClass('cp-app-drive-readonly');
             if (!APP.history || !APP.online) {
-                $('#cp-app-drive-connection-state').show();
+                APP.jdConnTo = window.setTimeout(function () {
+                    $('#cp-app-drive-connection-state').show();
+                }, 4000);
             } else {
                 $('#cp-app-drive-connection-state').hide();
             }
@@ -818,7 +823,8 @@ define([
         };
 
         var findDataHolder = function ($el) {
-            return $el.is('.cp-app-drive-element-row') ? $el : $el.closest('.cp-app-drive-element-row');
+            // JezoDrive: covers on the Recent shelf hold their file's path too
+            return $el.is('.cp-app-drive-element-row, .jd-deck-item') ? $el : $el.closest('.cp-app-drive-element-row, .jd-deck-item');
         };
 
 
@@ -1516,6 +1522,8 @@ define([
                     if ($element.is('.cp-app-drive-element-folder')) {
                         hide.push('open');
                     }
+                    // JezoDrive: a cover on the shelf has no name field to edit
+                    if ($element.is('.jd-deck-item')) { hide.push('rename'); }
                     if (!$element.is('.cp-app-drive-element-owned')) {
                         hide.push('deleteowned');
                     }
@@ -4311,7 +4319,6 @@ define([
         // JezoDrive Studio (DESIGN.md): the latest documents of every type as
         // covers above the Recent list. A document without a thumbnail in
         // this browser shows its type icon and title on a plain cover.
-        var JD_SHELF_SIZE = 3;
         var JD_SHELF_MAX = 12; // starred documents, at most
         // Star or unstar documents (ids in the drive). The mark is stored with
         // the document's entry in the drive, so every device sees it.
@@ -4346,26 +4353,21 @@ define([
             triggerEnter('li.cp-app-drive-new-doc', $modal);
             window.setTimeout(function () { modal.show(); });
         };
-        // Starred documents first, then the latest ones until the shelf has
-        // JD_SHELF_SIZE covers.
-        var jdDeckShelf = function ($list, toShow, allPaths, starred) {
+        // JezoDrive: the shelf on Recent holds starred documents only, so it
+        // no longer repeats the "Recent files" list under it
+        var jdDeckShelf = function ($list, allPaths, starred) {
+            var pathOf = function (obj) {
+                return (allPaths[obj.id] || []).filter(function (path) {
+                    return !manager.isPathIn(path, [TRASH]);
+                })[0];
+            };
             var usable = function (obj) {
                 var data = manager.getFileData(obj.id);
-                var href = data && (data.href || data.roHref);
-                if (!href) { return false; }
-                return !(allPaths[obj.id] || []).every(function (path) {
-                    return manager.isPathIn(path, [TRASH]);
-                });
+                return !!(data && (data.href || data.roHref) && pathOf(obj));
             };
             var decks = (starred || []).filter(usable).slice(0, JD_SHELF_MAX);
-            var seen = decks.map(function (obj) { return obj.id; });
-            toShow.filter(function (obj) {
-                return seen.indexOf(obj.id) === -1 && usable(obj);
-            }).slice(0, Math.max(0, JD_SHELF_SIZE - decks.length)).forEach(function (obj) {
-                decks.push(obj);
-            });
             var canCreate = APP.editable && APP.loggedIn;
-            if (!decks.length && !canCreate) { return []; }
+            if (!decks.length && !canCreate) { return; }
             var cards = decks.map(function (obj) {
                 var data = manager.getFileData(obj.id);
                 var title = manager.getTitle(obj.id);
@@ -4383,18 +4385,22 @@ define([
                     $(cover).addClass('jd-deck-cover-img');
                 });
                 if (!APP.editable || !APP.loggedIn) { return h('div.jd-deck-item', card); }
-                var label = data.jdStar ? Messages.jd_unstar : Messages.jd_star;
-                var star = h('button.jd-deck-star' + (data.jdStar ? '.jd-on' : ''), {
+                var label = Messages.jd_unstar;
+                var star = h('button.jd-deck-star.jd-on', {
                     type: 'button',
                     title: label,
                     'aria-label': label,
-                    'aria-pressed': data.jdStar ? 'true' : 'false'
+                    'aria-pressed': 'true'
                 }, Icons.get('jd-star'));
                 $(star).on('click', function (e) {
                     e.stopPropagation();
-                    jdSetStar([obj.id], !data.jdStar);
+                    jdSetStar([obj.id], false);
                 });
-                return h('div.jd-deck-item', [card, star]);
+                // Right-click or a long press: the same menu as the file's row
+                var item = h('div.jd-deck-item.cp-app-drive-element-file', [card, star]);
+                $(item).data('path', pathOf(obj)).data('element', obj.id)
+                    .contextmenu(openContextMenu('default'));
+                return item;
             });
             if (canCreate) {
                 var newCard = h('button.jd-deck.jd-deck-new', { type: 'button' }, [
@@ -4404,11 +4410,11 @@ define([
                 cards.push(newCard);
             }
             $list.before(h('section.jd-shelf', { 'aria-labelledby': 'jd-shelf-title' }, [
-                h('h2.jd-shelf-title#jd-shelf-title', Messages.jd_drive_continue),
+                h('h2.jd-shelf-title#jd-shelf-title', Messages.jd_drive_starred),
+                decks.length ? undefined : h('p.jd-shelf-hint', Messages.jd_drive_starHint),
                 h('div.jd-shelf-row', cards)
             ]));
             $list.before(h('h2.jd-list-title', Messages.jd_drive_recentFiles));
-            return decks.map(function (obj) { return obj.id; });
         };
 
         var displayRecent = function ($list, typeFilter) {
@@ -4470,12 +4476,14 @@ define([
                 starred = starred.filter(function (o) { return starFilter.indexOf(o.id) !== -1; });
             }
             let ids = toShow.map(obj => { return obj.id; });
-            var allPaths = manager.findFiles(ids.concat(starred.map(function (o) { return o.id; })));
-            var shelved = jdDeckShelf($list, toShow, allPaths, starred);
+            // JezoDrive: each id once; a starred file is often in the list too
+            var allPaths = manager.findFiles(ids.concat(starred.map(function (o) { return o.id; }).filter(function (id) {
+                return ids.indexOf(id) === -1;
+            })));
+            jdDeckShelf($list, allPaths, starred);
             toShow.forEach(obj => {
                 let file = obj.file;
                 let id = obj.id;
-                if (shelved.indexOf(id) !== -1) { return; }
                 if (!header7 && file.atime < last1) {
                     $list.append(h('li.cp-app-drive-element-separator', h('span', Messages.drive_active7Days)));
                     header7 = true;
@@ -5876,6 +5884,35 @@ define([
             APP.hideMenu();
             return false;
         });
+
+        // JezoDrive: press and hold a file or a cover on a touch screen to
+        // open its menu (Android's WebView does not always send contextmenu)
+        (function () {
+            var timer, start, fired;
+            var cancel = function () { window.clearTimeout(timer); timer = undefined; };
+            $appContainer.on('touchstart', '.cp-app-drive-element-row, .jd-deck-item', function (e) {
+                var t = e.originalEvent.touches;
+                cancel();
+                fired = false;
+                if (!t || t.length !== 1) { return; }
+                var el = this;
+                start = { x: t[0].clientX, y: t[0].clientY, px: t[0].pageX, py: t[0].pageY };
+                timer = window.setTimeout(function () {
+                    timer = undefined;
+                    fired = true;
+                    try { if (navigator.vibrate) { navigator.vibrate(10); } } catch (err) {}
+                    $(el).trigger($.Event('contextmenu', { pageX: start.px, pageY: start.py }));
+                }, 450);
+            }).on('touchmove', function (e) {
+                var t = e.originalEvent.touches;
+                if (!timer || !t || !t[0]) { return; }
+                if (Math.abs(t[0].clientX - start.x) > 10 || Math.abs(t[0].clientY - start.y) > 10) { cancel(); }
+            }).on('touchend touchcancel', function (e) {
+                cancel();
+                // The press opened the menu: no tap (which would open the file)
+                if (fired && e.cancelable) { e.preventDefault(); }
+            });
+        })();
 
         var onRefresh = {
             refresh: function() {

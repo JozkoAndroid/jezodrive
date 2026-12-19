@@ -69,7 +69,7 @@ Line height 1.5 for UI text, 1.1 for big headings. Numbers that line up (times, 
 - **States**: every control has hover (fine pointers only), pressed, focus (2px ring in the focus color, 2px offset), disabled (45% opacity, no pointer) and, where it waits, a loading state that keeps its width.
 
 ## Screens
-- **Drive, desktop**: top bar with the wordmark; the bar under it holds "+ New". The left column keeps CryptPad's folders (Search, Recent, Drive with nested folders, Templates, Trash) as pills, because top tabs cannot show nested folders. Recent shows "Pick up where you left off" with the latest 3 decks and a big "+ New" card, then "Recent files".
+- **Drive, desktop**: top bar with the wordmark; the bar under it holds "+ New". The left column keeps CryptPad's folders (Search, Recent, Drive with nested folders, Templates, Trash) as pills, because top tabs cannot show nested folders. Recent shows "Starred" (starred documents and a big "+ New" card), then "Recent files".
 - **Slide editor, desktop**: bar with back, title, "Saved", theme chip, Share, Present (primary). Markdown left (about 40%), preview right (about 60%) on the sunk background with the filmstrip under it. The current slide's source lines are highlighted.
 - **Drive, phone**: wordmark and New, search, "Your slides" as a sideways row of covers, "Recent files" list, tab bar.
 - **Slide editor, phone**: opens on the preview: big slide, "Themes and layouts · 3 of 5", filmstrip, a note with the slide's layout and the deck's theme. Bottom: Edit (secondary) and Present (primary). Edit switches to the Markdown editor; the preview is one tap back.
@@ -88,7 +88,7 @@ English, German (du, like CryptPad's German) and Slovak (vy, like CryptPad's Slo
 
 | English | Deutsch | Slovensky |
 |---|---|---|
-| Pick up where you left off | Mach weiter, wo du aufgehört hast | Pokračujte tam, kde ste prestali |
+| Starred | Mit Stern | S hviezdičkou |
 | Your slides | Deine Folien | Vaše prezentácie |
 | Recent files | Zuletzt verwendet | Nedávne súbory |
 | My files | Meine Dateien | Moje súbory |

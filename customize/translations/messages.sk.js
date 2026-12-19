@@ -29,7 +29,8 @@ define(['/common/translations/messages.sk.js'], function (Messages) {
     Messages.jd_slideN = "Snímka {0}";
 
     // Studio drive
-    Messages.jd_drive_continue = "Pokračujte tam, kde ste prestali";
+    Messages.jd_drive_starred = "S hviezdičkou";
+    Messages.jd_drive_starHint = "Zatiaľ nič s hviezdičkou. Ak chcete mať dokument tu, otvorte jeho ponuku (pravé kliknutie alebo na telefóne dlhé podržanie) a zvoľte „Označiť hviezdičkou“.";
     Messages.jd_more = "Viac"; // user menu: rarely used entries
     Messages.jd_star = "Označiť hviezdičkou";
     Messages.jd_unstar = "Odstrániť hviezdičku";
@@ -51,7 +52,7 @@ define(['/common/translations/messages.sk.js'], function (Messages) {
     Messages.jd_embed_noView = "Tento dokument nemá odkaz len na čítanie, preto ho nemožno zobraziť v snímkach.";
     Messages.jd_embed_empty = "Tento dokument je prázdny.";
     Messages.jd_readable_title = "Čitateľná kópia pre zálohu";
-    Messages.jd_readable_hint = "Raz denne, keď otvoríte JezoDrive na počítači, sa na serveri uloží čitateľná kópia vášho disku (rovnaká ako stiahnutie vyššie). Nočná záloha ju uloží na MEGA do priečinka jezodrive-backups/readable, kde sa každý súbor otvorí normálne. Uchováva sa iba najnovšia kópia.";
+    Messages.jd_readable_hint = "Raz denne, keď otvoríte JezoDrive na počítači, sa na serveri uloží čitateľná kópia vášho disku (rovnaká ako stiahnutie vyššie). Nočná záloha ju uloží na MEGA do priečinka „JezoDrive files“, kde sa každý súbor otvorí normálne. Uchováva sa iba najnovšia kópia.";
     Messages.jd_readable_last = "Posledná kópia: {0}";
     Messages.jd_readable_none = "Zatiaľ žiadna kópia.";
     Messages.jd_readable_now = "Vytvoriť kópiu teraz";

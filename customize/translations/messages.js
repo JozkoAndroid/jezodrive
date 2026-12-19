@@ -30,7 +30,8 @@ define(['/common/translations/messages.js'], function (Messages) {
     Messages.jd_slideN = "Slide {0}";
 
     // Studio drive (DESIGN.md, "Words")
-    Messages.jd_drive_continue = "Pick up where you left off";
+    Messages.jd_drive_starred = "Starred";
+    Messages.jd_drive_starHint = "Nothing starred yet. To keep a document here, open its menu (right-click, or press and hold on a phone) and choose Star.";
     Messages.jd_more = "More"; // user menu: rarely used entries
     Messages.jd_star = "Star";
     Messages.jd_unstar = "Remove star";
@@ -52,7 +53,7 @@ define(['/common/translations/messages.js'], function (Messages) {
     Messages.jd_embed_noView = "This document has no view-only link, so it cannot be shown in slides.";
     Messages.jd_embed_empty = "This document is empty.";
     Messages.jd_readable_title = "Readable copy for the backup";
-    Messages.jd_readable_hint = "Once a day, when you open JezoDrive on a computer, a readable copy of your drive (the same as the download above) is saved on the server. The nightly backup puts it on MEGA in the folder jezodrive-backups/readable, where every file opens normally. Only the newest copy is kept.";
+    Messages.jd_readable_hint = "Once a day, when you open JezoDrive on a computer, a readable copy of your drive (the same as the download above) is saved on the server. The nightly backup puts it on MEGA in the folder “JezoDrive files”, where every file opens normally. Only the newest copy is kept.";
     Messages.jd_readable_last = "Last copy: {0}";
     Messages.jd_readable_none = "No copy yet.";
     Messages.jd_readable_now = "Make a copy now";

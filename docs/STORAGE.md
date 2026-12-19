@@ -62,24 +62,33 @@ Reopening sign-up is possible: Administration, User directory, untick
 | Open documents | each browser's cache (works offline for a while) | no |
 
 CryptPad encrypts in the browser, so the server and `mirror/` on MEGA hold
-only ciphertext. The one exception is the owner's **readable copy** (below),
+only ciphertext. This is not an extra layer the backup adds: it is how
+CryptPad stores every document, and removing it would mean rewriting
+CryptPad itself. The one exception is the owner's **readable copy** (below),
 which the owner's own browser decrypts and sends on purpose.
 
 ## What goes to MEGA
 
-Nightly at 03:30 (`deploy/bin/jezodrive-backup`), folder `jezodrive-backups`:
+Nightly at 03:30 (`deploy/bin/jezodrive-backup`), two top folders:
+
+- `JezoDrive files`: the owner's drive as normal files (rich text .html,
+  slides and Markdown .md, sheets and documents in their Office format,
+  uploads as they are, folders as in the drive). This is the folder to open.
+- `jezodrive-backups`: the server backup, encrypted, with technical names.
+  Only for restoring; its `READ ME.txt` says so in plain words.
+
+Inside `jezodrive-backups`:
 
 | Folder | Holds | Size |
 | --- | --- | --- |
 | `mirror/` | one copy of documents, uploaded files, deleted documents | about all your data |
 | `changes/<date>/` | older versions that night replaced in `mirror/` (documents, files) | that day's edits; 14 days kept |
 | `state/` | small archive per night: logins, pins, settings, connector | a few MB; 14 days kept |
-| `readable/` | the owner's drive as normal files: documents exported like Settings > Download my drive (rich text .html, slides and Markdown .md, code in its language, sheets and documents in their Office format, kanban .json), uploads as they are, folders as in the drive | about the size of the owner's documents and uploads, newest copy only |
 
 ### The readable copy
 
 `mirror/` can rebuild the whole server (accounts, links, history), but nobody
-can read it without the accounts' keys. `readable/` is the opposite: every
+can read it without the accounts' keys. `JezoDrive files` is the opposite: every
 file opens on MEGA (web or app), but it cannot be put back into JezoDrive.
 Both are kept: one is for restoring, the other for reading.
 
@@ -91,14 +100,14 @@ Both are kept: one is for restoring, the other for reading.
   (`connector/lib/readable.js`) accepts it only with a signature from a key
   in the site's admin list, and unpacks it to
   `/var/lib/jezodrive-connector/readable`. The nightly backup copies that
-  folder to `readable/` on MEGA; files that disappeared from the drive
+  folder to `JezoDrive files` on MEGA; files that disappeared from the drive
   disappear there too.
 - Only the owner's drive (My files and shared folders in it), not other
   accounts. Limit 1 GB per copy.
 - Space: encryption is not what makes the data large. The server keeps every
   change of every document; the readable copy has only the current version,
   so documents take far less space there. Uploaded files (PDF, images) are
-  stored twice on MEGA (encrypted in `mirror/`, readable in `readable/`).
+  stored twice on MEGA (encrypted in `mirror/`, readable in `JezoDrive files`).
 
 A deleted document comes back from the server's archive (above). A whole
 night comes back with `sudo jezodrive-restore` (`--list` first to see the

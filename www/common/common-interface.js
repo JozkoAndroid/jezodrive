@@ -1279,6 +1279,9 @@ define([
         zIndex: 100000001
     });
     UI.addTooltips = function () {
+        // JezoDrive: no hover tooltips on touch screens: a tap showed the
+        // button's tooltip as if a mouse were over it
+        if (window.matchMedia && window.matchMedia('(hover: none)').matches) { return; }
         var MutationObserver = window.MutationObserver;
         var addTippy = function (i, el) {
             if (el._tippy) { return; }
