@@ -55,7 +55,7 @@ define(['/common/translations/messages.js'], function (Messages) {
     Messages.jd_settings_h_apps = "Apps";
     Messages.jd_settings_h_security = "Security";
     Messages.jd_settings_h_danger = "";
-    Messages.jd_settings_h_people = "Contacts and profile";
+    Messages.jd_settings_h_people = "Contacts, profile and calendar";
     Messages.jd_settings_h_editing = "Editors";
     Messages.jd_settings_h_files = "Files";
     Messages.jd_settings_h_data = "Data";

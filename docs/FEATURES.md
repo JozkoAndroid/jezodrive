@@ -16,7 +16,7 @@ menu (desktop, English); PDF export was clicked in every app.
 | Chat | Chat with the people in the document |
 | People (1 0) | Who is here: editors and viewers (phones show editors only) |
 | ^ | Hide the bar for more room (not on phones: the row is one line there) |
-| Bell, initials | Notifications, account menu: Settings, Administration (admins), About, Log out; **More** opens Teams, Calendar, Documentation, Home page, Log out everywhere. Contacts and Public profile are in Settings > Advanced |
+| Bell, initials | Notifications, account menu: Settings, Administration (admins), About, Log out; **More** opens Teams, Calendar, Documentation, Home page, Log out everywhere. Contacts, Public profile and calendar reminders are at the end of Settings > Advanced |
 
 **File menu** (same order in every app): New, Snapshots, Save as template,
 History, Tags, Import a template, Import, Make a copy, Export, **Save as PDF**
@@ -87,9 +87,12 @@ page with a back button. Old links (`/settings/#security`) still work.
 | --- | --- |
 | General | Language (English, Deutsch, Slovenčina), Color theme (Automatic, Light, Dark), Download for Windows, Download for Android |
 | Account | Account name, Display name, Avatar; Security: Change password (closed until tapped), 2FA, Log out other sessions; Delete account (closed until tapped) |
-| Documents | Spellcheck, page width, open links directly (Rich text) |
-| Notifications | Comment mentions, calendar reminders |
-| Advanced | Contacts, Public profile (link, description); Editors: cursors, code indent/brackets/spellcheck/font size, kanban tag filter; Files: storing documents, duplicates, thumbnails, download limit, after-login page, tips; Data: backup, import, history trim, cache, remove owned documents, public signing key |
+| Documents | Spellcheck, page width, open links directly (Rich text), comment notifications |
+| Advanced | Editors: cursors, code indent/brackets/spellcheck/font size, kanban tag filter; Files: storing documents, duplicates, thumbnails, download limit, after-login page, tips; Data: backup, import, history trim, cache, remove owned documents, public signing key; last, the rarely used ones: Contacts, Public profile, Calendar, calendar reminders |
+
+The profile's website link and description are edited on the profile page
+itself (Settings > Advanced > Public profile), not twice. Old links to
+`/settings/#notifications` open Documents.
 
 Removed: feedback, safe links (always off), the old language dropdown. Only
 English, German and Slovak are offered (`AppConfig.availableLanguages`).
@@ -115,5 +118,5 @@ English, German and Slovak are offered (`AppConfig.availableLanguages`).
   drive right-click > Share). It closes Share and opens the Access dialog.
   Code: `addAccessButton` in `www/common/inner/share.js`, `onAccess` in
   `www/secureiframe/inner.js` and `www/common/drive-ui.js`.
-- Settings keep their five pages; Contacts and Profile are not in the account
-  menu (Settings > Advanced).
+- Settings keep their four pages; Contacts, Profile and Calendar settings
+  are the last card of Settings > Advanced, not in the account menu.

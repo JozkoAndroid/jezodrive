@@ -102,16 +102,12 @@ define([
             'cp-settings-pad-spellcheck',
             'cp-settings-pad-width',
             'cp-settings-pad-openlink',
-        ],
-        'notifications': [
             'cp-settings-pad-notif',
-            'cp-settings-notif-calendar'
         ],
+        // Rarely used things (contacts, profile, calendar) sit last under
+        // Advanced. The profile's link and description are edited on the
+        // profile page itself.
         'advanced': [
-            'jd-settings-h-people',
-            'cp-settings-jd-links',
-            'cp-settings-profile-link',
-            'cp-settings-profile-description',
             'jd-settings-h-editing',
             'cp-settings-cursor-show',
             'cp-settings-cursor-share',
@@ -135,14 +131,17 @@ define([
             'cp-settings-trim-history',
             'cp-settings-cache',
             'cp-settings-remove-owned',
-            'cp-settings-jd-publickey'
+            'cp-settings-jd-publickey',
+            'jd-settings-h-people',
+            'cp-settings-jd-links',
+            'cp-settings-notif-calendar'
         ]
     };
     // Old addresses (/settings/#security...) still land on the right page
     var CATEGORY_ALIASES = {
         style: 'general', security: 'account', profile: 'account',
         drive: 'advanced', cursor: 'advanced', code: 'advanced',
-        kanban: 'advanced', pad: 'documents'
+        kanban: 'advanced', pad: 'documents', notifications: 'documents'
     };
 
     if (AppConfig.disableProfile) {
@@ -321,13 +320,15 @@ define([
         ]);
     };
 
-    // JezoDrive: Contacts and the public profile, kept out of the main menus
+    // JezoDrive: Contacts, the public profile and the calendar, kept out of
+    // the main menus
     create['jd-links'] = function() {
         if (!common.isLoggedIn()) { return; }
         var rows = [linkRow('contacts', Messages.type.contacts, '/contacts/')];
         if (!AppConfig.disableProfile) {
             rows.push(linkRow('user-profile', Messages.jd_publicProfile, '/profile/'));
         }
+        rows.push(linkRow('calendar', Messages.calendar, '/calendar/'));
         return h('div.cp-settings-jd-links.cp-sidebarlayout-element.jd-settings-rows', [
             h('div.jd-settings-rowlist', rows)
         ]);

@@ -53,7 +53,7 @@ define(['/common/translations/messages.sk.js'], function (Messages) {
     Messages.jd_settings_h_apps = "Aplikácie";
     Messages.jd_settings_h_security = "Zabezpečenie";
     Messages.jd_settings_h_danger = "";
-    Messages.jd_settings_h_people = "Kontakty a profil";
+    Messages.jd_settings_h_people = "Kontakty, profil a kalendár";
     Messages.jd_settings_h_editing = "Editory";
     Messages.jd_settings_h_files = "Súbory";
     Messages.jd_settings_h_data = "Údaje";
