@@ -5,19 +5,44 @@
 Nobody can sign up on their own. The deploy closes registration once the
 admin account exists (`deploy/deploy-steps.sh`, step "Registration").
 
-To invite someone:
-
-1. Log in as admin, open the user menu, then **Administration**.
-2. **User directory**, then **Invitation links**: type a name (only for you), then
-   **Create invitation link**.
-3. Copy the link and send it yourself (chat, mail). One link makes one
-   account. JezoDrive sends no email.
+To invite someone: user menu, **Administration**, **Overview**, "Invite
+someone": type their name, **Make link**, copy it and send it yourself
+(chat, mail). One link makes one account. JezoDrive sends no email.
 
 Reopening sign-up is possible: Administration, User directory, untick
 **Close registration**. The deploy never changes it back.
 
-No quotas: every account may use as much space as the server has (the
-limit is set to 1 TB, more than the disk). The drive shows "X used" only.
+## Limits: 15 GB for everyone together
+
+- All accounts together get **15 GB** (`AppConfig.jdTotalStorage` in
+  `customize/application_config.js`). Why 15 and not 20: MEGA's free 20 GB
+  holds one copy of everything plus 14 days of older versions and the
+  nightly state archives (see below).
+- Every account has its own limit and sees its own bar in the drive
+  ("X of Y"). New accounts start with **1 GB** (`defaultStorageLimit` in
+  `deploy/config/config.js`). The first deploy with limits gave the admin
+  account **5 GB**.
+- Change them in **Administration > Overview**: each account's usage and
+  limit, "Limit for new accounts", invite, delete, restore. The page
+  refuses a limit when all limits together would pass 15 GB.
+- The 10 GB bar seen before 18 Dec 2026: the first server setup used a
+  10 GB default limit for every account. 18 Dec made it 1 TB ("no quotas",
+  no bar); 19 Dec replaced that with the limits above.
+
+## Deleting: 14 days to change your mind
+
+- Nothing is ever deleted because nobody used it. A document stays as long
+  as someone keeps it.
+- A document is deleted when its owner empties it from the trash or uses
+  **Delete for everyone**. An account is deleted in Administration >
+  Overview. Either way it goes to the server's archive first.
+- For **14 days** the admin can bring it back: a document in Administration
+  > Database > Document information (paste its link, **Restore**), an
+  account in Administration > Overview (**Restore**).
+- After 14 days `jezodrive-purge-deleted.timer` (daily, 04:40) removes it
+  from the server. The next night's backup removes it from MEGA too. Older
+  versions in `changes/` and the nightly state archives on MEGA age out
+  after 14 days as well. After about 15 days it is gone everywhere.
 
 ## Where everything lives
 
@@ -25,7 +50,7 @@ limit is set to 1 TB, more than the disk). The drive shows "X used" only.
 | --- | --- | --- |
 | Documents (encrypted) | server `/var/lib/jezodrive/datastore` | mirror |
 | Uploaded files (encrypted) | server `/var/lib/jezodrive/blob` | mirror |
-| Deleted documents | server `/var/lib/jezodrive/data/archive` (kept, never purged) | mirror |
+| Deleted documents and accounts | server `/var/lib/jezodrive/data/archive` (14 days) | mirror (no older versions) |
 | Logins (encrypted) | server `/var/lib/jezodrive/block` | state |
 | Pins, admin settings, invitations | server `/var/lib/jezodrive/data` | state |
 | Claude connector login | server `/var/lib/jezodrive-connector` | state |
@@ -45,17 +70,25 @@ Nightly at 03:30 (`deploy/bin/jezodrive-backup`), folder `jezodrive-backups`:
 | Folder | Holds | Size |
 | --- | --- | --- |
 | `mirror/` | one copy of documents, uploaded files, deleted documents | about all your data |
-| `changes/<date>/` | what that night replaced or deleted in `mirror/` | that day's edits; 14 days kept |
+| `changes/<date>/` | older versions that night replaced in `mirror/` (documents, files) | that day's edits; 14 days kept |
 | `state/` | small archive per night: logins, pins, settings, connector | a few MB; 14 days kept |
 
-So a document deleted by mistake can come back for 14 days. Restore:
-`sudo jezodrive-restore` (`--list` first to see the nights).
+A deleted document comes back from the server's archive (above). A whole
+night comes back with `sudo jezodrive-restore` (`--list` first to see the
+nights).
+
+Every backup ends with a **test restore** (`jezodrive-restore --test`): it
+downloads one random document, one uploaded file and the newest state
+archive into a temporary folder and compares them with the server (a
+document must match byte for byte; documents only grow). Nothing on the
+server or MEGA changes. The result shows in Administration > Overview and
+in every deploy log ("restore test"). First live run, 19 Dec 2026: ok.
 
 Before December 2026 the backup was a full archive every night, 14 kept.
 At 20 GB (free MEGA) that would have stopped working at about 1.4 GB of
 data. Those old archives age out by themselves.
 
-## Space: what happens near 10 GB
+## Space: what happens near 15 GB
 
 Disk: the small Oracle server has a 45 GB disk. System, app and office
 editors take about 8 GB. On 18 Dec 2026: 1.3 MB of data, 37 GB free.
@@ -64,26 +97,27 @@ Every deploy log shows the current numbers ("data size", "disk").
 | Your data | Server disk | MEGA (20 GB free) | What to do |
 | --- | --- | --- | --- |
 | up to 10 GB | fine (about 40%) | about 11-12 GB used | nothing |
-| about 15 GB | fine | about 17 GB: warning | see below |
-| about 30 GB | about 85%: warning | full: backups fail | see below |
+| 15 GB (all limits full) | fine (about 55%) | about 16-18 GB: warning at 16 GB | see below |
+| more | not possible: the limits stop uploads at 15 GB | | |
 
 Warnings come by themselves: the site check (every 15 minutes) reads
 `/jd-status.json` and opens a GitHub issue "JezoDrive needs attention"
 (GitHub emails you) when:
 
 - the disk is 85% full or more,
-- MEGA is 85% full or more,
-- the last good backup is older than 2 days.
+- MEGA is 80% full or more (16 GB),
+- the last good backup is older than 2 days,
+- the nightly test restore failed,
+- removing documents deleted over 14 days ago failed.
 
 The issue closes itself when all is fine again.
 
 ### When space runs low
 
 1. See what is big: `sudo du -sh /var/lib/jezodrive/*`.
-2. Deleted documents are kept forever (`data/archive`). If that folder is
-   large and you do not need old deleted documents:
-   `cd /opt/jezodrive && sudo -u cryptpad node scripts/evict-archived.js`.
-   It removes documents deleted more than 90 days ago.
+2. Lower limits in Administration > Overview, or ask people to empty
+   their trash. Deleted documents leave the server after 14 days by
+   themselves.
 3. MEGA full: a second free MEGA account for the backups
    (`sudo bash /opt/jezodrive/deploy/install.sh --reconfigure-backup`),
    or MEGA's paid plan. Ask Claude before choosing.

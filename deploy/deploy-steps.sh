@@ -172,6 +172,25 @@ else
     echo "still open: no admin account yet (use the /install/ link first)"
 fi
 
+step "Storage limits"
+# Once: the admin account(s) get 5 GB of the 15 GB; everyone else starts
+# with the 1 GB default (config.js). From then on only Admin > Overview
+# changes limits: once any limit was ever set, this never writes again.
+if grep -qs '"ADD_ADMIN_KEY"' "$decrees" && ! grep -qs '"SET_QUOTA"' "$decrees"; then
+    n=0
+    while IFS= read -r key; do
+        [ -n "$key" ] || continue
+        jq -cn --arg k "$key" --argjson t "$(date +%s000)" \
+            '["SET_QUOTA",[$k,{"limit":5368709120,"plan":"jezodrive","note":"first admin (deploy)"}],"jezodrive-deploy",$t]' \
+            | as_app tee -a "$decrees" >/dev/null
+        n=$((n + 1))
+    done < <(jq -rs 'reduce .[] as $d ({}; if $d[0] == "ADD_ADMIN_KEY" then .[$d[1][0]] = true
+        elif $d[0] == "RM_ADMIN_KEY" then del(.[$d[1][0]]) else . end) | keys[]' "$decrees")
+    echo "admin accounts set to 5 GB: $n"
+else
+    echo "left as the admin set them"
+fi
+
 step "Restart"
 systemctl restart cryptpad.service
 systemctl restart jezodrive-connector.service
@@ -252,7 +271,7 @@ if systemctl is-enabled --quiet jezodrive-backup.timer 2>/dev/null \
 fi
 systemctl start jezodrive-status.service || true   # Admin > Overview reads it
 row "restore test" "$(jq -r '.restore_test | "\(.time) \(.detail)"' "$bjson" 2>/dev/null || echo never)"
-row "MEGA used" "$(jq -r 'if .mega_used_bytes then "\(.mega_used_bytes / 1073741824 * 10 | floor / 10) GB of \((.mega_total_bytes // 0) / 1073741824 | floor) GB" else "unknown until the next backup" end' "$bjson" 2>/dev/null || echo unknown)"
+row "MEGA used" "$(jq -r 'if .mega_used_bytes then "\(.mega_used_bytes / 1073741824 * 10 | floor / 10) GB of \((.mega_total_bytes // 21474836480) / 1073741824 | floor) GB" else "unknown until the next backup" end' "$bjson" 2>/dev/null || echo unknown)"
 row "purge deleted timer" "$(systemctl is-active jezodrive-purge-deleted.timer || true), next $(systemctl show jezodrive-purge-deleted.timer -p NextElapseUSecRealtime --value 2>/dev/null || true)"
 row "deleted, kept 14 days" "$(find /var/lib/jezodrive/data/archive -type f -name '*.ndjson' ! -name '*.metadata.ndjson' 2>/dev/null | wc -l) documents, $(du -sh /var/lib/jezodrive/data/archive 2>/dev/null | cut -f1)"
 # Storage limits set in the admin panel (numbers only, never account keys):

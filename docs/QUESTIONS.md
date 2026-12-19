@@ -13,12 +13,15 @@ Each has the default I went with; change it by answering.
    you have not yet.
 3. **"Based on CryptPad" credit.** Kept in the About page and footer
    (AGPL: the source link must stay). Default: keep.
-4. **MEGA space.** Backups now fit up to about 15 GB of data on free MEGA.
-   Beyond that: a second free account or a paid plan (docs/STORAGE.md).
-   Default: wait for the automatic warning.
-5. **Deleted documents are kept forever** (CryptPad's clean-up is off, so
-   nobody loses data by not logging in for 90 days). Default: keep; a
-   one-line command removes old ones (docs/STORAGE.md).
+4. **15 GB for everyone together.** Kept as you asked. Why not more: MEGA's
+   free 20 GB holds one copy of all data, plus 14 days of older versions of
+   edited documents, plus 14 nightly state archives. With 15 GB of data that
+   is about 16-18 GB; the site check warns at 80 % of MEGA (16 GB). If many
+   people edit big documents every day, 12 GB would be the safe number.
+   Default: 15 GB, warning at 16 GB on MEGA.
+5. **Who gets how much.** Your account 5 GB (set once by the deploy), every
+   new account 1 GB. So 10 more people fit before you need to lower a limit.
+   Change both in Administration > Overview. Default: 5 GB and 1 GB.
 
 6. **Your home page screenshot did not reach me** (only the text of the
    message arrived). I fixed what matched your words and what I could
@@ -33,3 +36,10 @@ Each has the default I went with; change it by answering.
 8. **Contact page.** CryptPad's page sent people to CryptPad's own chat, forum
    and email. Now: "ask the person who invited you", plus a bug report link to
    this project's GitHub issues (public). Default: this.
+9. **Deleting an account** in Administration > Overview also deletes the
+   documents that account owns (shared documents it only opened stay with
+   their owners). It can be restored for 14 days. Default: this.
+10. **"10 GB bar".** The first server setup (16 Dec) gave every account a
+   10 GB limit; 18 Dec removed limits; your screenshot was from before that.
+   Now every account has its own limit and bar (5 GB for you). Default:
+   done.

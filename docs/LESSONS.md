@@ -51,6 +51,10 @@ error here the day it happens: what broke, why, the fix, how to avoid it.
 | Backup would stop at about 1.4 GB of data | 14 full nightly archives on a 20 GB free MEGA account | Mirror + dated changes folders + small daily archive (`jezodrive-backup`), restore helper | Multiply retention by data size before choosing a backup scheme |
 | Closing registration could lock out the first admin | `RESTRICT_REGISTRATION` also blocks the `/install/` sign-up | Deploy writes the decree only once an `ADD_ADMIN_KEY` line exists, and only once | Check bootstrap paths before closing a door |
 | Fonts downloaded twice after mapping the loading screen to our fonts | LESS adds `?ver=` to font URLs, plain CSS does not, so the browser sees two URLs | No @font-face in pre-loading.css; system font for "Loading..." | Count font requests after any font change |
+| Owner saw a 10 GB storage bar | `defaultStorageLimit` was 10 GB in the first setup (16 Dec); later 1 TB; no limit decrees on the server | Default 1 GB, owner 5 GB once by deploy, limits set in Admin > Overview within 15 GB | Every limit has one place: Admin > Overview |
+| Deleted documents never left MEGA | The backup moved replaced files from `data/archive` into `changes/` too | No `--backup-dir` for `data/archive`; purge timer removes archives after 14 days | When something is deleted, check every copy (server, mirror, changes) |
+| Backup could not be proven | No restore was ever tried | `jezodrive-restore --test` after every backup, result in the status file and Admin | A backup counts only after a test restore |
+
 
 ## Pages outside the apps
 
@@ -60,6 +64,13 @@ error here the day it happens: what broke, why, the fix, how to avoid it.
 | **(owner)** "Prezentácia" twice on the home page | Slovak used the same word for PowerPoint and Markdown slides | Own SK name; QA checks every app name is unique per language | Check names across apps, not only per string |
 | Contact page sent users to CryptPad's chat, forum and email | Upstream page kept | Own contact page; QA rule flags links to CryptPad's sites | Grep links (href), not only visible words, for the old brand |
 | Owner's screenshot did not arrive with a queued message | Images in a message sent while I was working were not kept | Worked from the description, wrote it in QUESTIONS.md | When a referenced screenshot is missing, say so at once and reproduce from the words |
+| Page titles said "CryptPad: ..." before the language loaded | Static `<title>` in 42 HTML files | sed in UPSTREAM.md after-merge steps, `main_title` string | Check the HTML before the JavaScript runs |
+| Admin tab broke on reload | Category key had `-`; the URL hash is split on `-` | Key `jdoverview` | No `-` in sidebar category keys |
+| Admin could not read `/jd-status.json` | The inner frame's `<base>` points to the main origin, so the fetch was cross-origin | `window.location.origin + '/jd-status.json'` | Build URLs from `window.location` inside the sandbox |
+| Deleting an account gave ENOENT | Accounts that never opened their drive have no pin list | Fall back to archiving the login block | Test admin actions on a brand-new account |
+| Slovak admin texts used "ty" | Written by hand, the file uses the formal "vy" | Rewrote them formal | Check SK formality in every new string |
+| Admin account table scrolled sideways on phones | Four columns in 390 px | Cards on phones, labels from `data-label` | Look at every new table on a phone |
+
 
 ## Loading bug (CryptPad upstream)
 

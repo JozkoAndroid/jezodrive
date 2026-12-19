@@ -65,7 +65,7 @@ const DEVICES = {
 const APPS = ['pad', 'code', 'slide', 'kanban', 'whiteboard', 'diagram', 'form', 'sheet', 'doc', 'presentation'];
 const OFFICE = ['sheet', 'doc', 'presentation'];
 const PAGES = ['home', 'login', 'register', 'notfound', 'contact', 'drive', 'settings-general', 'settings-account',
-    'settings-documents', 'settings-notifications', 'settings-advanced', 'teams', 'file'].concat(APPS);
+    'settings-documents', 'settings-notifications', 'settings-advanced', 'teams', 'file', 'admin'].concat(APPS);
 const ANON = ['home', 'login', 'register', 'notfound', 'contact'];
 
 const want = {
@@ -248,6 +248,7 @@ const AUDIT = (opt) => {
 
     // Text: spilling, cut without a tooltip, drawn over other text
     const rects = [];
+    if (!document.body) { return out; }
     const tw = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, {
         acceptNode: (n) => /\S/.test(n.nodeValue) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT,
     });
@@ -360,7 +361,8 @@ const AUDIT = (opt) => {
         for (let y = r.top + 4; y < Math.min(r.bottom, H) - 2; y += (y < r.top + 160 ? 12 : 48)) {
             for (let x = r.left + 4; x < Math.min(r.right, W) - 2; x += 24) {
                 const h = document.elementFromPoint(x, y);
-                if (h && h !== oo && !h.closest('.tippy-box, [role=tooltip]')) { hits.add(h); }
+                // Toasts (alertify logs) come and go: not drawn over the editor for good
+                if (h && h !== oo && !h.closest('.tippy-box, [role=tooltip], .alertify-logs')) { hits.add(h); }
             }
         }
         hits.forEach((h) => add('oo', 'error', h));
@@ -392,6 +394,7 @@ const urlFor = (page, pads) => {
     if (page === 'contact') { return BASE + '/contact.html'; }
     if (page === 'drive') { return BASE + '/drive/'; }
     if (page === 'teams') { return BASE + '/teams/'; }
+    if (page === 'admin') { return BASE + '/admin/'; } // the owner's account must be an admin
     if (page.startsWith('settings-')) { return BASE + '/settings/#' + page.slice(9); }
     return pads[page] || BASE + '/' + page + '/';
 };

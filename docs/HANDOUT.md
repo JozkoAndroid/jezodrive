@@ -14,7 +14,8 @@ Details of every button: [FEATURES.md](FEATURES.md).
 | Look | CryptPad design and logo | Own design ("Studio"), own logo, light and dark | Drive with a "+ New" and an "Upload" button side by side |
 | Loading | Crashed on about 9 of 10 loads with some browser extensions | Fixed | Pages open every time |
 | Accounts | Anyone can sign up | Invitation link only | You create a link, a friend uses it once |
-| Space | 50 MB per user | No limit per user (the server's disk is the limit) | Drive shows "120 MB used", no bar |
+| Space | 50 MB per user | 15 GB for all accounts together; you set each account's limit (new accounts 1 GB) | Drive shows "120 MB of 1 GB" with a bar |
+| Deleting | Kept until an admin cleans up | Deleted documents and accounts can be restored for 14 days, then they are gone everywhere (server and MEGA). Nothing is deleted for not being used | Empty the trash by mistake: ask the admin within 14 days |
 | Word, Excel, PowerPoint | Uploaded files stay files; turning one into a document is a separate step | Uploaded .docx/.xlsx/.pptx (also .odt/.ods/.odp, .xls, .ppt) open in the same editor as New > Document/Sheet/Presentation | Double-click `Talk.pptx`: the Presentation editor opens |
 | PDF | View only | PDF editor: text, drawing, highlight, images, signature, form fields, pages; Save keeps the new version | Sign a form, Save |
 | PDF export | Some apps can print | Every app: File > Save as PDF | Kanban board as a PDF |
@@ -23,7 +24,7 @@ Details of every button: [FEATURES.md](FEATURES.md).
 | Settings | Long list of categories, 20+ languages | Five pages like a phone's settings; English, German, Slovak; Contacts under Advanced | Settings > General > Language |
 | Claude | Nothing | Claude can read and write your "Claude" folder (part 2) | "Make me 5 slides about photosynthesis" |
 | Apps | Website only | Windows and Android apps that open your files (part 3) | Android: Open with > JezoDrive on a PDF |
-| Backups and alerts | Your own job | Nightly to MEGA; GitHub opens an issue when the site is down, the disk or MEGA is 85 % full, or no backup ran for 2 days | Issue "JezoDrive needs attention" |
+| Backups and alerts | Your own job | Nightly to MEGA with a test restore; GitHub opens an issue (and emails you) when the site is down, the disk is 85 % or MEGA 80 % full, no backup ran for 2 days, or the test restore failed | Issue "JezoDrive needs attention" |
 | Cost | You pay for hosting | Free: Oracle Always Free server, DuckDNS name, free MEGA | |
 
 ## 2. Claude connector
@@ -85,25 +86,43 @@ Then:
 - Opening a file uploads it to your drive and opens the editor
   (.pdf .docx .xlsx .pptx .odt .ods .odp .xls .ppt .md .txt).
 
-## 4. Inviting people
+## 4. Your admin page
 
-1. Log in, user menu > Administration.
-2. User directory > Invitation links: type a name (only you see it) >
-   Create invitation link.
-3. Send the link yourself. One link makes one account.
+User menu > Administration > **Overview** (it opens first):
 
-## 5. Storage
+- **Space:** limits given out and space used, both of 15 GB; server disk
+  free of 45 GB; MEGA used of 20 GB; last backup and last test restore,
+  each with "worked" or "failed"; last clean-up of deleted documents.
+- **Accounts:** every account with its usage and limit. Type a new limit
+  in GB, Save. Delete removes the account and its documents; Restore
+  brings it back within 14 days.
+- **Limit for new accounts:** 1 GB unless you change it.
+- **Invite someone:** type their name, Make link, Copy, send it yourself.
+  One link makes one account.
+- **Restore a deleted document:** paste its link in Database > Document
+  information, Restore (within 14 days).
 
-- Everything is on the Oracle server's 45 GB disk; about 37 GB are free.
-- Every night at 03:30 a copy goes to MEGA (folder `jezodrive-backups`).
-  Deleted or changed documents can be brought back for 14 days:
-  `sudo jezodrive-restore --list`, then `sudo jezodrive-restore`.
-- Free MEGA (20 GB) is enough for about 15 GB of documents and files.
-- Near 10 GB of data nothing changes for users. At 85 % of the disk or of
-  MEGA, GitHub opens a "needs attention" issue and emails you. What to do
-  then: [STORAGE.md](STORAGE.md), "When space runs low".
-- Server lost: rebuild steps in `deploy/README.md`, "Rebuild fast" (about
-  30 minutes, data comes back from MEGA).
+The limits together can never pass 15 GB: the page says so and saves
+nothing. People cannot see each other's files: only what someone shares
+with them by link.
+
+## 5. Storage and deleting, in plain words
+
+- Everybody together has 15 GB. Each person sees their own bar ("120 MB
+  of 1 GB"). When it is full, they cannot upload or create more until
+  they delete something or you raise their limit.
+- Nothing is ever deleted because nobody opened it for a long time.
+- When someone empties a document from the trash, or uses "Delete for
+  everyone", it is kept on the server for 14 days. Within those 14 days
+  you can bring it back (part 4). After 14 days it is removed from the
+  server, and the next night from the MEGA backup too: gone for good.
+- Deleted accounts work the same way: 14 days, then gone.
+- Every night at 03:30 a copy goes to MEGA, and the backup proves it can
+  be read back (test restore). A lost server comes back in about 30
+  minutes: `deploy/README.md`, "Rebuild fast".
+- At 85 % of the disk or 80 % of MEGA, GitHub opens a "needs attention"
+  issue and emails you. What to do then: [STORAGE.md](STORAGE.md), "When
+  space runs low".
 
 ## 6. Done, not done, your decisions
 

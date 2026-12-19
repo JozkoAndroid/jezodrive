@@ -1,0 +1,163 @@
+/*
+ * SPDX-FileCopyrightText: 2026 JezoDrive contributors
+ *
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+
+// Admin > Overview (customize/jd-admin-overview.js). Called from
+// www/admin/app-admin.less.
+@import (reference) "./colortheme-all.less";
+
+.jd_admin () {
+    .jd-ov-facts {
+        width: 100%;
+        max-width: 720px;
+        border-collapse: collapse;
+        margin-bottom: 12px;
+        th, td {
+            padding: 10px 12px 10px 0;
+            border-bottom: 1px solid @jd_rule;
+            vertical-align: middle;
+            text-align: left;
+        }
+        th {
+            width: 40%;
+            font-weight: 600;
+            color: @jd_text;
+        }
+        td {
+            color: @jd_text;
+        }
+        caption {
+            caption-side: bottom;
+            color: @jd_muted;
+            padding-top: 8px;
+        }
+    }
+    .jd-ov-value {
+        font-variant-numeric: tabular-nums;
+    }
+    .jd-ov-bar {
+        display: block;
+        width: 100%;
+        max-width: 240px;
+        height: 6px;
+        margin-top: 6px;
+        border-radius: 3px;
+        background: @jd_sunk;
+        overflow: hidden;
+        .jd-ov-bar-fill {
+            display: block;
+            height: 100%;
+            background: @jd_ink;
+            border-radius: 3px;
+        }
+    }
+    .jd-ov-ok, .jd-ov-bad {
+        font-weight: 600;
+    }
+    .jd-ov-ok { color: @jd_ink; }
+    .jd-ov-bad { color: @cp_alerts-danger-text; }
+    .jd-ov-detail {
+        display: block;
+        margin-top: 4px;
+        color: @jd_muted;
+    }
+    .jd-ov-tag {
+        display: inline-block;
+        margin-left: 8px;
+        padding: 0 6px;
+        border: 1px solid @jd_border;
+        border-radius: 999px;
+        color: @jd_muted;
+        &.jd-ov-bad {
+            border-color: currentColor;
+            color: @cp_alerts-danger-text;
+        }
+    }
+    .jd-ov-limitcell {
+        display: inline-flex;
+        align-items: center;
+        flex-wrap: nowrap;
+        gap: 8px;
+        white-space: nowrap;
+        // The sidebar makes every input full width: not this one (!important).
+        input.jd-ov-limit {
+            flex: 0 0 auto;
+            width: 88px !important;
+            min-width: 0;
+            min-height: 40px;
+            padding: 0 8px;
+        }
+        .btn {
+            min-height: 40px;
+        }
+    }
+    .jd-ov-table {
+        overflow-x: auto;
+        .cp-sidebar-table td {
+            vertical-align: middle;
+        }
+        .btn {
+            min-height: 40px;
+        }
+    }
+    .jd-ov-invite-out {
+        margin-top: 12px;
+        .cp-sidebar-input-block {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+            input, textarea, pre, code {
+                flex: 1 1 auto;
+                min-width: 0;
+            }
+        }
+    }
+    @media (max-width: 600px) {
+        .jd-ov-facts th, .jd-ov-facts td {
+            display: block;
+            width: 100%;
+            padding-right: 0;
+        }
+        .jd-ov-facts th {
+            border-bottom: 0;
+            padding-bottom: 0;
+        }
+        // Accounts: one card per account instead of a table that scrolls sideways.
+        .jd-ov-table {
+            overflow-x: visible;
+        }
+        table.jd-ov-accounts {
+            display: block;
+            border: 0;
+            thead {
+                display: none;
+            }
+            tbody {
+                display: block;
+            }
+            tr {
+                display: block;
+                padding: 12px 0;
+                border-bottom: 1px solid @jd_rule;
+            }
+            // The upstream table rule is deeply nested: !important beats it here.
+            td {
+                display: block;
+                padding: 4px 0 !important;
+                border: 0 !important;
+                background: transparent !important;
+                &:empty {
+                    display: none;
+                }
+                &[data-label]:not([data-label=""]):nth-child(n+2)::before {
+                    content: attr(data-label);
+                    display: block;
+                    color: @jd_muted;
+                    font-size: 0.875em;
+                }
+            }
+        }
+    }
+}

@@ -22,6 +22,7 @@ define([
     '/lib/datepicker/flatpickr.js',
     '/install/onboardscreen.js',
     '/common/common-icons.js',
+    '/customize/jd-admin-overview.js', // JezoDrive: Admin > Overview
 
     'css!/lib/datepicker/flatpickr.min.css',
     'css!/components/bootstrap/dist/css/bootstrap.min.css',
@@ -45,7 +46,8 @@ define([
     Instance,
     Flatpickr,
     Onboarding,
-    Icons
+    Icons,
+    JdOverview
 ) {
 
     var APP = window.APP = {};
@@ -58,6 +60,7 @@ define([
         const sidebar = Sidebar.create(common, 'admin', $container);
         // UNUSED-TRANSLATIONS:START
         var categories = {
+            'jdoverview': JdOverview.category, // JezoDrive: first tab (no '-': the URL hash splits on it), customize/jd-admin-overview.js
             'general': { // Msg.admin_cat_general
                 icon: 'user-account',
                 content: [
@@ -4078,6 +4081,9 @@ define([
                 hint: ext.description
             });
         });
+
+        // JezoDrive: Admin > Overview items (customize/jd-admin-overview.js)
+        JdOverview.add({ sidebar, blocks, sframeCommand, common, APP });
 
         sidebar.makeLeftside(categories);
     };
