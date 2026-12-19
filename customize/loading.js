@@ -94,7 +94,7 @@ define([
     var jdProgress = 0;
     var jdState = 'wait'; // wait, retrying, stuck
     var jdWatch;
-    var jdLimit = function () { return jdStep === 'pad' ? 60000 : 25000; };
+    var jdLimit = function () { return jdStep === 'pad' ? 60000 : 15000; };
     var jdMsg = function () { return document.querySelector('#cp-loading-message'); };
     var jdClear = function () {
         var m = jdMsg();

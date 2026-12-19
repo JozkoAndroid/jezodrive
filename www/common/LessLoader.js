@@ -196,6 +196,24 @@ define([
         }).nThen(function () { cb(); });
     };
 
+    // JezoDrive: styles compiled ahead of time by the deploy
+    // (deploy/css/build.js), light and dark. Saves the seconds the browser
+    // spends compiling on a first visit and after every update.
+    var loadPrecompiled = function (url, cb) {
+        var theme = window.CryptPad_theme === 'dark' ? 'dark' :
+            (window.CryptPad_theme === 'custom' ? '' : 'light');
+        if (!theme || (Instance && Instance.color) || !/\.less$/.test(url)) { return void cb(); }
+        var xhr = new window.XMLHttpRequest();
+        xhr.open('GET', '/jd-css/' + theme + url + '.css?' + key, true);
+        xhr.responseType = 'text';
+        xhr.onload = function () {
+            if (this.status !== 200 || typeof(xhr.response) !== 'string' || !xhr.response) { return void cb(); }
+            cb(xhr.response.split('__JDV__').join(key));
+        };
+        xhr.onerror = function () { cb(); };
+        xhr.send(null);
+    };
+
     var idx = 0;
     module.exports.load = function (url /*:string*/, cb /*:()=>void*/, stack /*:?Array<string>*/) {
         var btime = stack ? null : +new Date();
@@ -219,6 +237,11 @@ define([
         cacheGet(url, function (css) {
             if (css) { return void loadSubmodulesAndInject(css, url, done, stack); }
             console.debug('CACHE MISS ' + url);
+            loadPrecompiled(url, function (pre) {
+            if (pre) {
+                cachePut(url, pre);
+                return void loadSubmodulesAndInject(pre, url, done, stack);
+            }
             ((/\.less([\?\#].*)?$/.test(url)) ? loadLess : loadCSS)(url, function (err, css) {
                 if (!css) {
                     if (window.CryptPad_loadingError) {
@@ -229,6 +252,7 @@ define([
                 var output = fixAllURLs(css, url);
                 cachePut(url, output);
                 loadSubmodulesAndInject(output, url, done, stack);
+            });
             });
         });
     };

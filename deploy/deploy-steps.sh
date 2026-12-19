@@ -156,6 +156,21 @@ fi
 
 step "Build"
 as_app npm run --silent build
+# Page styles compiled ahead of time (www/common/LessLoader.js uses them), only
+# when a style file changed. Without them browsers compile, as before.
+css_stamp="$APP/www/jd-css/.jezodrive-sources"
+css_want="$(as_app git ls-files -s -- '*.less' www/lib/less.min.js deploy/css/build.js | sha256sum | cut -d' ' -f1)"
+if [ "$(cat "$css_stamp" 2>/dev/null || true)" != "$css_want" ]; then
+    rm -rf "$APP/www/jd-css"
+    if as_app nice -n 10 node "$APP/deploy/css/build.js" "$APP/www/jd-css"; then
+        printf '%s\n' "$css_want" | as_app tee "$css_stamp" >/dev/null
+    else
+        rm -rf "$APP/www/jd-css" "$APP/www/jd-css.tmp"
+        echo "WARNING: precompiled styles failed; browsers compile them as before."
+    fi
+else
+    echo "precompiled styles up to date"
+fi
 
 step "Registration"
 # Invite only: close open sign-up once an admin account exists (before that
