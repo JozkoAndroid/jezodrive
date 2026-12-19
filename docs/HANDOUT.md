@@ -137,7 +137,10 @@ update itself after asking, Android offers Download.
 
 ## 5. Your admin page
 
-User menu > Administration > **Overview** (it opens first):
+User menu > Administration. Three pages, laid out like Settings (on a
+phone: the list first, then one page with a back arrow).
+
+**Overview** (opens first) is all you normally need:
 
 - **Space:** limits given out and space used, both of 15 GB; server disk
   free of 45 GB; MEGA used of 20 GB; last backup and last test restore,
@@ -147,9 +150,19 @@ User menu > Administration > **Overview** (it opens first):
   brings it back within 14 days.
 - **Limit for new accounts:** 1 GB unless you change it.
 - **Invite someone:** type their name, Make link, Copy, send it yourself.
-  One link makes one account.
-- **Restore a deleted document:** paste its link in Database > Document
-  information, Restore (within 14 days).
+  One link makes one account. JezoDrive sends no e-mail.
+- **Restore a deleted document:** paste its link, Generate report,
+  Restore (within 14 days).
+
+**Messages to everyone:** home page notice, planned maintenance, and a
+notification to all accounts (Preview first, then Send).
+
+**Advanced:** administrators, security switches, which apps are on,
+server statistics, and troubleshooting reports. Rarely needed.
+
+Removed, because Overview does the same more simply: User storage, User
+directory, Invitations (its e-mail field never sent mail; CryptPad keeps
+it only as a note), Customize, Support, Performance, Network and Survey.
 
 The limits together can never pass 15 GB: the page says so and saves
 nothing. People cannot see each other's files: only what someone shares

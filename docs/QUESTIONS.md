@@ -39,6 +39,9 @@ Each has the default I went with; change it by answering.
 9. **Deleting an account** in Administration > Overview also deletes the
    documents that account owns (shared documents it only opened stay with
    their owners). It can be restored for 14 days. Default: this.
+   Your answer "revamp the admin settings": done 2026-12-19. Three pages
+   (Overview, Messages to everyone, Advanced) instead of 14; the pages
+   that repeated Overview are gone (see HANDOUT section 5).
 10. **"10 GB bar".** The first server setup (16 Dec) gave every account a
    10 GB limit; 18 Dec removed limits; your screenshot was from before that.
    Now every account has its own limit and bar (5 GB for you). Default:
