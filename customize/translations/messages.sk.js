@@ -129,9 +129,15 @@ define(['/common/translations/messages.sk.js'], function (Messages) {
     Messages.jd_admin_inviteFor = "Registračný odkaz pre {0}:";
     Messages.jd_admin_inviteOnce = "Funguje raz. Otvorené odkazy sú v časti Adresár používateľov.";
     Messages.jd_admin_copy = "Kopírovať";
+    Messages.jd_admin_cat_messages = "Správy pre všetkých";
+    Messages.jd_admin_cat_advanced = "Rozšírené";
+    Messages.jd_admin_h_admins = "Správcovia";
+    Messages.jd_admin_h_security = "Bezpečnosť";
+    Messages.jd_admin_h_apps = "Aplikácie";
+    Messages.jd_admin_h_stats = "Štatistiky";
+    Messages.jd_admin_h_trouble = "Riešenie problémov";
     Messages.jd_admin_restoreDoc = "Obnoviť vymazaný dokument";
-    Messages.jd_admin_restoreDocHint = "Do 14 dní od vymazania. Vložte jeho odkaz v časti Databáza > Informácie o dokumente a stlačte Obnoviť.";
-    Messages.jd_admin_restoreDocOpen = "Otvoriť vyhľadanie dokumentu";
+    Messages.jd_admin_restoreDocHint = "Do 14 dní od vymazania. Vložte nižšie jeho odkaz, stlačte {0} a potom {1}.";
     // Full storage: no "premium offer" here, the admin sets limits
     Messages.pinLimitReachedAlertNoAccounts = "Dosiahli ste limit úložiska. Vymažte dokumenty, ktoré už nepotrebujete, a vyprázdnite kôš, alebo požiadajte správcu o viac miesta.";
     Messages.main_title = "JezoDrive";

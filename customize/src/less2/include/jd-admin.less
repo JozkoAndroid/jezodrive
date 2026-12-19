@@ -102,6 +102,88 @@
             min-height: 40px;
         }
     }
+    // Tables inside a card (accounts, administrators, limits): hairlines
+    // between rows, no grid, never wider than the card (the upstream table
+    // rule is deeply nested: !important beats it).
+    table.cp-sidebar-table {
+        width: 100%;
+        border: 0 !important;
+        border-collapse: collapse;
+        tr { background: transparent !important; }
+        th, td {
+            border: 0 !important;
+            border-bottom: 1px solid @jd_rule !important;
+            background: transparent !important;
+            padding: 10px 12px 10px 0 !important;
+            vertical-align: middle;
+            text-align: left;
+            overflow-wrap: anywhere;
+        }
+        th {
+            color: @jd_muted;
+            font-size: 13px;
+            font-weight: 600;
+        }
+        tr:last-child td { border-bottom: 0 !important; }
+        &:not(.jd-ov-accounts) { table-layout: fixed; }
+    }
+    // Apps on/off: as many columns as fit the card
+    .cp-admin-customize-apps-grid {
+        width: 100%;
+        align-self: stretch;
+        grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+        .cp-appblock {
+            min-width: 0;
+            font-size: 15px;
+            gap: 10px;
+            .cp-icon { min-width: 2.2rem; min-height: 2.2rem; }
+            .cp-app-name { min-width: 0; overflow-wrap: break-word; hyphens: auto; }
+        }
+    }
+    // Phone list of pages: round the first and last row
+    @media screen and (max-width: 800px) {
+        #cp-sidebarlayout-container #cp-sidebarlayout-leftside .cp-sidebarlayout-categories .cp-sidebarlayout-category {
+            &:first-child {
+                border-top-width: 1px;
+                border-top-left-radius: @jd_set-radius;
+                border-top-right-radius: @jd_set-radius;
+                box-shadow: none;
+            }
+            &:last-child {
+                border-bottom-width: 1px;
+                border-bottom-left-radius: @jd_set-radius;
+                border-bottom-right-radius: @jd_set-radius;
+            }
+        }
+    }
+    // Upstream gives every checkmark 1.2rem; the Settings switch is 28px
+    label.cp-checkmark:not(.cp-radio) { height: auto !important; }
+    // Messages to everyone: one switch row per language, one block per text
+    .cp-admin-broadcast-form {
+        .cp-broadcast-languages {
+            display: flex;
+            flex-direction: column;
+            width: 100%;
+            label.cp-checkmark { padding: 8px 0 !important; }
+        }
+        .cp-broadcast-container { width: 100%; }
+        .cp-broadcast-lang {
+            margin: 0 !important;
+            padding: 12px 0;
+            border-top: 1px solid @jd_rule;
+            align-items: stretch !important;
+            gap: 10px !important;
+            h4 { margin: 0; font-size: 15px; font-weight: 600; }
+            textarea { width: 100% !important; max-width: none !important; min-height: 90px; }
+            .btn { align-self: flex-start; }
+        }
+    }
+    // Restore a deleted document: the lookup row needs no second title
+    [data-item="document-metadata"] > .cp-item-label,
+    [data-item="document-metadata"] > .cp-sidebarlayout-description { display: none !important; }
+    // ...and sits in the same row as its title
+    [data-item="jd-ov-restore-doc"] { padding-bottom: 0 !important; }
+    [data-item="document-metadata"] { box-shadow: none !important; padding-top: 8px !important; }
     .jd-ov-invite-out {
         margin-top: 12px;
         .cp-sidebar-input-block {

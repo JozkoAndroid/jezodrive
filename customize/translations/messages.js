@@ -123,9 +123,15 @@ define(['/common/translations/messages.js'], function (Messages) {
     Messages.jd_admin_inviteFor = "Sign-up link for {0}:";
     Messages.jd_admin_inviteOnce = "Works once. Open links are listed in User directory.";
     Messages.jd_admin_copy = "Copy";
+    Messages.jd_admin_cat_messages = "Messages to everyone";
+    Messages.jd_admin_cat_advanced = "Advanced";
+    Messages.jd_admin_h_admins = "Administrators";
+    Messages.jd_admin_h_security = "Security";
+    Messages.jd_admin_h_apps = "Apps";
+    Messages.jd_admin_h_stats = "Statistics";
+    Messages.jd_admin_h_trouble = "Troubleshooting";
     Messages.jd_admin_restoreDoc = "Restore a deleted document";
-    Messages.jd_admin_restoreDocHint = "For 14 days after it was deleted. Paste its link under Database > Document information, then press Restore.";
-    Messages.jd_admin_restoreDocOpen = "Open document lookup";
+    Messages.jd_admin_restoreDocHint = "For 14 days after it was deleted. Paste its link below, press {0}, then {1}.";
     // Full storage: no "premium offer" here, the admin sets limits
     Messages.pinLimitReachedAlertNoAccounts = "You've reached your storage limit. Delete documents you no longer need and empty the trash, or ask the admin for more space.";
     Messages.main_title = "JezoDrive";

@@ -120,9 +120,15 @@ define(['/common/translations/messages.de.js'], function (Messages) {
     Messages.jd_admin_inviteFor = "Anmeldelink für {0}:";
     Messages.jd_admin_inviteOnce = "Funktioniert einmal. Offene Links stehen unter Benutzerverzeichnis.";
     Messages.jd_admin_copy = "Kopieren";
+    Messages.jd_admin_cat_messages = "Nachrichten an alle";
+    Messages.jd_admin_cat_advanced = "Erweitert";
+    Messages.jd_admin_h_admins = "Administratoren";
+    Messages.jd_admin_h_security = "Sicherheit";
+    Messages.jd_admin_h_apps = "Apps";
+    Messages.jd_admin_h_stats = "Statistiken";
+    Messages.jd_admin_h_trouble = "Fehlersuche";
     Messages.jd_admin_restoreDoc = "Gelöschtes Dokument wiederherstellen";
-    Messages.jd_admin_restoreDocHint = "Bis 14 Tage nach dem Löschen. Füge den Link unter Datenbank > Dokument-Informationen ein und drücke Wiederherstellen.";
-    Messages.jd_admin_restoreDocOpen = "Dokumentsuche öffnen";
+    Messages.jd_admin_restoreDocHint = "Bis 14 Tage nach dem Löschen. Füge unten den Link ein, drücke {0} und dann {1}.";
     // Full storage: no "premium offer" here, the admin sets limits
     Messages.pinLimitReachedAlertNoAccounts = "Du hast deine Speicherplatzbegrenzung erreicht. Lösche Dokumente, die du nicht mehr brauchst, und leere den Papierkorb, oder bitte den Admin um mehr Platz.";
     Messages.main_title = "JezoDrive";

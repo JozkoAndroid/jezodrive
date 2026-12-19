@@ -4085,7 +4085,91 @@ define([
         // JezoDrive: Admin > Overview items (customize/jd-admin-overview.js)
         JdOverview.add({ sidebar, blocks, sframeCommand, common, APP });
 
-        sidebar.makeLeftside(categories);
+        // JezoDrive: three pages instead of fourteen, laid out like Settings
+        // (cards, headings, list then page on phones: studio-settings.less).
+        // Overview holds accounts, space, invites and restoring. Left out:
+        // pages that repeat Overview in other units (User storage in MB by
+        // public key, User directory with e-mail fields and the registration
+        // switch, which must stay closed) and CryptPad's own project pages
+        // (Customize, Support, Performance, Network, instance texts).
+        const jdHeading = (key, text) => {
+            sidebar.addItem(key, cb => cb(text ? h('span', text) : []), { noTitle: true, noHint: true });
+            sidebar.$rightside.find('> [data-item="' + key + '"]').addClass('jd-settings-heading');
+        };
+        ['jd-gap-1', 'jd-gap-2', 'jd-gap-3', 'jd-gap-4'].forEach(k => jdHeading(k));
+        jdHeading('jd-h-admins', Messages.jd_admin_h_admins);
+        jdHeading('jd-h-security', Messages.jd_admin_h_security);
+        jdHeading('jd-h-apps', Messages.jd_admin_h_apps);
+        jdHeading('jd-h-stats', Messages.jd_admin_h_stats);
+        jdHeading('jd-h-trouble', Messages.jd_admin_h_trouble);
+        const jdCategories = {
+            jdoverview: JdOverview.category,
+            broadcast: {
+                icon: 'broadcast',
+                name: Messages.jd_admin_cat_messages,
+                content: ['notice', 'maintenance', 'broadcast']
+            },
+            jdadvanced: {
+                icon: 'apps-settings',
+                name: Messages.jd_admin_cat_advanced,
+                content: [
+                    'jd-h-admins', 'list-admins', 'add-admins',
+                    'jd-h-security', 'enableembeds', 'forcemfa',
+                    'jd-h-apps', 'apps',
+                    'jd-h-stats', 'uptime', 'registered', 'active-sessions', 'active-pads', 'open-files', 'refresh-stats',
+                    'jd-h-trouble', 'account-metadata', 'block-metadata', 'totp-recovery', 'documents-deletion', 'flush-cache',
+                ]
+            }
+        };
+        // Old links (#quota, #database, ...) open the page that has it now.
+        const privateData = common.getMetadataMgr().getPrivateData();
+        const asked = String(privateData.category || '').split('-')[0];
+        if (asked && !jdCategories[asked]) {
+            privateData.category = ['quota', 'users'].includes(asked) ? 'jdoverview' : 'jdadvanced';
+        }
+        // The rows between two headings form one card: round only its ends.
+        const markGroups = content => {
+            let group = [];
+            const flush = () => {
+                group.forEach((el, i) => {
+                    $(el).toggleClass('jd-first', i === 0).toggleClass('jd-last', i === group.length - 1);
+                });
+                group = [];
+            };
+            content.forEach(key => {
+                const $el = sidebar.$rightside.find('> [data-item="' + key + '"]');
+                if (!$el.length) { return; }
+                if ($el.hasClass('jd-settings-heading')) { return void flush(); }
+                if ($el.css('display') === 'none' || !$el.children().length) { return; }
+                group.push($el[0]);
+            });
+            flush();
+        };
+        const $back = $(h('button.btn.jd-settings-back', { type: 'button' }, [
+            Icons.get('chevron-left'),
+            h('span', Messages.adminPage)
+        ])).prependTo(sidebar.$rightside).on('click', () => {
+            $container.removeClass('jd-settings-detail');
+            sidebar.$leftside.find('.cp-leftside-active').focus();
+        });
+        const $title = $(h('h2.jd-settings-title')).insertAfter($back);
+        let firstOpen = true;
+        Object.keys(jdCategories).forEach(key => {
+            const cat = jdCategories[key];
+            cat.onOpen = () => {
+                $title.text(cat.name);
+                markGroups(cat.content);
+                // some rows fill in later (server answers)
+                [800, 3000].forEach(t => setTimeout(() => markGroups(cat.content), t));
+                // phones: the list first, unless a page was asked for in the link
+                if (!firstOpen || asked) { $container.addClass('jd-settings-detail'); }
+                firstOpen = false;
+                sidebar.$rightside.scrollTop(0);
+            };
+        });
+
+        sidebar.makeLeftside(jdCategories);
+        sidebar.$leftside.find('.cp-sidebarlayout-category').append(Icons.get('chevron-right', { 'class': 'jd-chevron' }));
     };
     var updateStatus = APP.updateStatus = function (cb) {
         nThen(w => {

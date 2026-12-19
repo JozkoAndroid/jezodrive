@@ -11,6 +11,7 @@
 @import (reference) '../../customize/src/less2/include/export.less';
 @import (reference) '../../customize/src/less2/include/admin.less';
 @import (reference) '../../customize/src/less2/include/jd-admin.less'; // JezoDrive
+@import (reference) '../../customize/src/less2/include/studio-settings.less'; // JezoDrive
 
 &.cp-app-admin {
     .framework_min_main();
@@ -19,6 +20,7 @@
     .creation_main();
     .admin_main();
     .jd_admin(); // JezoDrive: Admin > Overview
+    .studio_settings(); // JezoDrive: laid out like Settings
 
     display: flex;
     flex-flow: column;

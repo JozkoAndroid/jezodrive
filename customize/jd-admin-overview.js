@@ -347,19 +347,11 @@ define([
             hint: Messages.jd_admin_inviteHint
         });
 
-        // 5. Restore a deleted document
-        sidebar.addItem('jd-ov-restore-doc', cb => {
-            const open = blocks.button('secondary', 'restore', Messages.jd_admin_restoreDocOpen);
-            Util.onClickEnter($(open), () => {
-                sidebar.openCategory('database');
-                setTimeout(() => {
-                    $('[data-item="document-metadata"] input').first().focus();
-                });
-            });
-            cb(blocks.nav([open]));
-        }, {
+        // 5. Restore a deleted document: the lookup ('document-metadata',
+        // www/admin/inner.js) follows in the same card.
+        sidebar.addItem('jd-ov-restore-doc', cb => cb([]), {
             title: Messages.jd_admin_restoreDoc,
-            hint: Messages.jd_admin_restoreDocHint
+            hint: Messages._getKey('jd_admin_restoreDocHint', [Messages.ui_generateReport, Messages.admin_unarchiveButton])
         });
 
         load();
@@ -369,7 +361,9 @@ define([
         category: {
             icon: 'drive',
             name: Messages.jd_admin_overview,
-            content: ['jd-ov-space', 'jd-ov-accounts', 'jd-ov-default', 'jd-ov-invite', 'jd-ov-restore-doc']
+            // 'jd-gap-*': space between cards (www/admin/inner.js)
+            content: ['jd-ov-space', 'jd-gap-1', 'jd-ov-accounts', 'jd-gap-2', 'jd-ov-default', 'jd-gap-3',
+                'jd-ov-invite', 'jd-gap-4', 'jd-ov-restore-doc', 'document-metadata']
         },
         add
     };
