@@ -28,12 +28,17 @@ body.cp-app-pad {
         flex-flow: row;
         height: 100%;
         overflow: hidden;
+        // JezoDrive: on phones the panels start right under the bar (the
+        // fixed 74px put their top, with the chat's close button, under it)
+        @media screen and (max-width: @browser_media-medium-screen){
+            position: relative;
+        }
        .cp-toolbar-chat-drawer, .cp-toolbar-userlist-drawer{
         @media screen and (max-width: @browser_media-medium-screen){
             position: absolute;
             right: 0;
             bottom: 0;
-            top: 74px;
+            top: 0;
 
         }
        }

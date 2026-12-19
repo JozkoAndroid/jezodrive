@@ -613,6 +613,7 @@ MessengerUI, Messages, Pages, PadTypes, Icons) {
             $button.addClass('cp-toolbar-button-active');
             config.$contentContainer.addClass('cp-chat-visible');
             $button.removeClass('cp-toolbar-notification');
+            if (toolbar.userlist) { toolbar.userlist.find('button').removeClass('jd-unread'); }
         };
         /*
         $closeIcon.click(function () {
@@ -1089,6 +1090,13 @@ MessengerUI, Messages, Pages, PadTypes, Icons) {
             userMenuCfg.displayName = 1;
             userMenuCfg.displayChangeName = 1;
         }
+        // JezoDrive: Profile > Notifications opens the list of the (hidden)
+        // bell, after the click that closed this menu has closed every menu
+        userMenuCfg.jdNotifications = function () {
+            var $bell = toolbar.$top.find('button.cp-notifications-bell');
+            if (!$bell.length) { return void Common.openURL('/notifications/'); }
+            setTimeout(function () { $bell.click(); }, 50);
+        };
         Common.createUserAdminMenu(userMenuCfg);
         return $userAdmin;
     };
@@ -1215,13 +1223,28 @@ MessengerUI, Messages, Pages, PadTypes, Icons) {
         });
         $button.addClass('cp-notifications-bell');
         $button.attr('aria-label', Messages.notificationsPage);
+        // JezoDrive: no bell in the bar; the list opens from Profile >
+        // Notifications and drops down under the profile picture
+        $notif.addClass('jd-notif-tucked');
+        $button.attr({ tabindex: '-1', 'aria-hidden': 'true' });
         var $n = $button.find('.cp-dropdown-button-title').hide();
         var $empty = $(div).find('.cp-notifications-empty');
         UIElements.reorderDOM($(div));
 
+        // JezoDrive: the number of notifications on the profile picture and
+        // in its menu
+        var jdCount = function (n) {
+            var $user = toolbar.$top.find('.' + USERADMIN_CLS);
+            // On the container: the picture's button is redrawn when the
+            // profile changes
+            $user.toggleClass('jd-notif-unread', !!n).attr('data-jd-notif', n ? String(n) : null);
+            $user.find('.jd-notif-count').text(n ? String(n) : '');
+        };
+
         var refresh = function () {
             updateUserList(toolbar, config);
             var n = $(div).find('.cp-notification').length;
+            jdCount(n === 0 ? 0 : (n > 99 ? '99+' : n));
             let $icon = $button.find('svg');
             $n.removeClass('cp-notifications-small');
             if (n === 0) {
@@ -1264,6 +1287,42 @@ MessengerUI, Messages, Pages, PadTypes, Icons) {
                 refresh();
             }
         });
+
+        // JezoDrive: errors shown on screen (UI.warn) stay in the list
+        if (typeof(UI.jdOnWarning) === 'function') {
+            UI.jdOnWarning(function (w) {
+                var dismiss = h('div.cp-notification-dismiss.cp-clickable', {
+                    tabindex: 0,
+                    role: 'button',
+                    title: Messages.notifications_dismiss,
+                    'aria-label': Messages.notifications_dismiss
+                }, Icons.get('close'));
+                var el = h('li.cp-notification.jd-notif-error', {
+                    role: 'menuitem',
+                    tabindex: '0',
+                    style: 'order:' + (-Math.floor(w.time / 1000)) + ';'
+                }, [
+                    h('div.cp-notification-content', [
+                        h('p', [
+                            h('span.jd-notif-error-label', Messages.error),
+                            ' ',
+                            w.text,
+                            h('br'),
+                            h('small', new Date(w.time).toLocaleTimeString())
+                        ])
+                    ]),
+                    dismiss
+                ]);
+                $(dismiss).on('click keypress', function (e) {
+                    e.stopPropagation();
+                    if (e.type === 'keypress' && e.which !== 13) { return; }
+                    $(el).remove();
+                    refresh();
+                });
+                $(div).prepend(el);
+                refresh();
+            });
+        }
 
         return $newPadBlock;
     };
@@ -1518,6 +1577,18 @@ MessengerUI, Messages, Pages, PadTypes, Icons) {
 
         addElement(config.displayed, {}, true);
         addElement(['maintenance'], {}, true);
+
+        // JezoDrive: Chat is tucked into the Users panel instead of the bar;
+        // new messages put a dot on the Users button (messenger-ui.js)
+        if (toolbar.chat && toolbar.userlist && toolbar.userlistContent) {
+            var $jdChat = toolbar.chat.addClass('jd-chat-in-users');
+            toolbar.userlistContent.find('h2').first().after($jdChat);
+            $jdChat.find('button').on('click', function () {
+                if (toolbar.userlistContent.is(':visible')) {
+                    toolbar.userlist.find('button').click();
+                }
+            });
+        }
 
 
         toolbar['linkToMain'] = createLinkToMain(toolbar, config);

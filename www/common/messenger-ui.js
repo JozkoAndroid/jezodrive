@@ -129,6 +129,8 @@ define([
             if (!toolbar || !toolbar['chat']) { return; }
             if (!toolbar['chat'].find('button').hasClass('cp-toolbar-button-active')) {
                 toolbar['chat'].find('button').addClass('cp-toolbar-notification');
+                // JezoDrive: Chat sits in the Users panel: dot on the Users button
+                if (toolbar['userlist']) { toolbar['userlist'].find('button').addClass('jd-unread'); }
             }
             if (!toolbar['chat'].hasClass('cp-leftside-active')) {
                 toolbar['chat'].find('span .lucide').addClass('cp-team-chat-notification');
@@ -384,10 +386,22 @@ define([
                 data.isFriendChat ? removeHistory : undefined
             ];
             if (isApp) {
+                // JezoDrive: the chat's open button sits in the Users panel, so
+                // the chat closes from here
+                var jdClose;
+                if (toolbar && toolbar['chat']) {
+                    jdClose = h('button.jd-chat-close', {
+                        type: 'button',
+                        title: Messages.filePicker_close,
+                        'aria-label': Messages.filePicker_close
+                    }, Icons.get('close'));
+                    $(jdClose).click(function () { toolbar['chat'].find('button').click(); });
+                }
                 headerContent = [
                     backButton,
                     h('div.cp-app-contacts-header-title', Messages.contacts_padTitle),
-                    moreHistory
+                    moreHistory,
+                    jdClose
                 ];
             }
             var header = h('div.cp-app-contacts-header', headerContent);

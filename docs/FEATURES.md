@@ -13,10 +13,10 @@ menu (desktop, English); PDF export was clicked in every app.
 | Title (pencil) | Rename the document |
 | File | Menu below |
 | Share | Link for others: edit or view only, with or without an account. **Access** inside it (owners, password, delete, history size) |
-| Chat | Chat with the people in the document |
+| Chat | Chat with the people in the document; opens from the people button (Users panel > Chat), a yellow dot shows new messages |
 | People (1 0) | Who is here: editors and viewers (phones show editors only) |
 | ^ | Hide the bar for more room (not on phones: the row is one line there) |
-| Bell, initials | Notifications, account menu: Settings, Administration (admins), About, Log out; **More** opens Teams, Calendar, Documentation, Home page, Log out everywhere. Contacts, Public profile and calendar reminders are at the end of Settings > Advanced |
+| Initials | Account menu: **Notifications** (count badge on the picture; errors that popped up are kept there until dismissed), Settings, Administration (admins), About, Log out; **More** opens Teams, Calendar, Documentation, Home page, Log out everywhere. Contacts, Public profile and calendar reminders are at the end of Settings > Advanced |
 
 **File menu** (same order in every app): New, Snapshots, Save as template,
 History, Import a template, Import, Make a copy, Export, **Save as PDF**

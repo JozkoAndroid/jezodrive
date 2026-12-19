@@ -1015,8 +1015,26 @@ define([
         Alertify.success(Util.fixHTML(msg));
     };
 
+    // JezoDrive: warnings also go to the notifications list (toolbar.js), so
+    // an error that was shown for a few seconds can still be read later
+    var jdWarnings = [];
+    var jdWarnHandlers = [];
+    UI.jdOnWarning = function (f) {
+        jdWarnHandlers.push(f);
+        jdWarnings.forEach(f);
+    };
     UI.warn = function (msg) {
         Alertify.error(Util.fixHTML(msg));
+        try {
+            var text = $('<div>').html(Util.fixHTML(String(msg))).text().trim();
+            if (!text) { return; }
+            var last = jdWarnings[jdWarnings.length - 1];
+            if (last && last.text === text && Date.now() - last.time < 10000) { return; }
+            var w = { text: text, time: Date.now() };
+            jdWarnings.push(w);
+            if (jdWarnings.length > 20) { jdWarnings.shift(); }
+            jdWarnHandlers.forEach(function (f) { f(w); });
+        } catch (e) { console.error(e); }
     };
 
     UI.passwordInput = function (opts, displayEye) {

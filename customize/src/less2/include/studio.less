@@ -42,6 +42,82 @@
     .studio_drive();
     .studio_quickopen();
 
+    // Profile > Notifications (toolbar.js): the count on the right
+    .cp-dropdown-content a.jd-notif-entry {
+        > span { display: flex; align-items: center; width: 100%; }
+        .jd-notif-count:not(:empty) {
+            margin-left: auto;
+            min-width: 20px;
+            padding: 0 6px;
+            box-sizing: border-box;
+            border-radius: 999px;
+            background: @jd_hi;
+            color: @jd_on-hi;
+            font-size: 12px;
+            font-weight: 700;
+            line-height: 20px;
+            text-align: center;
+        }
+    }
+    // Errors kept in the notifications list (UI.warn)
+    .cp-notification.jd-notif-error .jd-notif-error-label { font-weight: 700; }
+    .cp-notification.jd-notif-error small { color: @jd_muted; }
+
+    // Chat: its open button sits in the Users panel; a dot on the Users
+    // button means new messages; the chat has a title and a close button
+    .cp-toolbar-userlist-drawer #cp-toolbar-chat-drawer-open.jd-chat-in-users {
+        display: block;
+        margin: 0 0 12px;
+        > button {
+            width: 100%;
+            height: 36px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            border-radius: 999px;
+            border: 1px solid @jd_border;
+            background: transparent;
+            color: @jd_text;
+            .cp-button-name { display: inline !important; }
+            &.cp-toolbar-button-active { background: @jd_sunk; }
+        }
+    }
+    #cp-toolbar-userlist-drawer-open > button.jd-unread {
+        position: relative;
+        &::after {
+            content: '';
+            position: absolute;
+            top: 4px;
+            right: 4px;
+            width: 9px;
+            height: 9px;
+            border-radius: 50%;
+            background: @jd_hi;
+            box-shadow: 0 0 0 2px @jd_bg;
+        }
+    }
+    .cp-toolbar-chat-drawer .cp-app-contacts-header {
+        // The contacts app's Back arrow means nothing in a document's chat
+        .cp-app-contacts-back { display: none !important; }
+        button.jd-chat-close {
+            flex: 0 0 auto;
+            margin-left: 4px;
+            width: 36px;
+            height: 36px;
+            padding: 0;
+            border: 0;
+            border-radius: 999px;
+            background: transparent;
+            color: @jd_text;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            &:hover { background: @jd_hover; }
+            svg { width: 18px; height: 18px; }
+        }
+    }
+
     // User menu: rarely used entries fold away under More (common-ui-elements.js)
     .cp-dropdown-content:not(.jd-more-open) li:has(> a.jd-more-item) { display: none !important; }
     .cp-dropdown-content a.jd-more-toggle {
@@ -259,6 +335,7 @@
                 }
             }
             .cp-toolbar-user {
+                position: relative;
                 height: 56px;
                 display: inline-flex;
                 align-items: center;
@@ -284,6 +361,42 @@
                     border-radius: 999px;
                     background: @jd_sunk;
                     color: @jd_text;
+                }
+                // No bell in the bar: its list drops down under the profile
+                // picture (Profile > Notifications, toolbar.js)
+                .cp-toolbar-notifications.jd-notif-tucked {
+                    position: absolute;
+                    right: 12px;
+                    top: 8px;
+                    width: 40px;
+                    height: 40px;
+                    margin: 0;
+                    pointer-events: none;
+                    > button.cp-notifications-bell { visibility: hidden; }
+                    .cp-dropdown-menu-container { pointer-events: auto; }
+                    // open under the picture, not on top of it
+                    .cp-dropdown-content { top: 44px; }
+                }
+                // How many notifications wait: a small badge on the picture
+                .cp-toolbar-user-dropdown.jd-notif-unread { position: relative; }
+                .cp-toolbar-user-dropdown.jd-notif-unread::after {
+                    content: attr(data-jd-notif);
+                    position: absolute;
+                    top: -2px;
+                    right: -4px;
+                    min-width: 18px;
+                    height: 18px;
+                    padding: 0 5px;
+                    box-sizing: border-box;
+                    border-radius: 999px;
+                    background: @jd_hi;
+                    color: @jd_on-hi;
+                    box-shadow: 0 0 0 2px @jd_bg;
+                    font-size: 11px;
+                    font-weight: 700;
+                    line-height: 18px;
+                    text-align: center;
+                    pointer-events: none;
                 }
                 // A profile picture stays 32px on every screen (CryptPad's
                 // avatar rules made it 64px wider than a phone)

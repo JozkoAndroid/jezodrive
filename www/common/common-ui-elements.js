@@ -2187,6 +2187,22 @@ define([
             });
         }
 
+        // JezoDrive: the notifications live here, not behind a bell in the bar
+        // (toolbar.js opens the list; the number shows how many are waiting)
+        if (typeof(config.jdNotifications) === 'function') {
+            options.push({
+                tag: 'a',
+                attributes: {'class': 'jd-notif-entry'},
+                content: h('span', [
+                    Icons.get('notification'),
+                    Messages.notificationsPage,
+                    h('span.jd-notif-count', { 'aria-hidden': 'true' })
+                ]),
+                action: function () {
+                    config.jdNotifications();
+                },
+            });
+        }
         // JezoDrive: Profile and Contacts are in Settings > Advanced, not here
         if (padType !== 'drive' || (!accountName && priv.newSharedFolder)) {
             options.push({
