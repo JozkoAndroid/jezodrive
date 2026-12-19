@@ -1377,7 +1377,11 @@ define([
                         fileType: data.fileType,
                         password: data.password,
                         channel: data.channel,
-                        jdOpen: true
+                        jdOpen: true,
+                        // JezoDrive: where the file is, so it can go to the
+                        // trash from a shared folder too (Q_JD_TRASH_IMPORTED)
+                        jdPath: typeof(el) === 'object' ? undefined :
+                            manager.findFile(el).filter(function (p) { return p[0] !== TRASH; })[0]
                     }
                 }));
             }
@@ -6060,8 +6064,27 @@ define([
         // JezoDrive: a single file from the Windows or Android app opens in its
         // editor right after the upload (Office: document; PDF: PDF editor;
         // .md/.txt: Code; others: the file page).
+        // JezoDrive: the id of a file in the drive or in a shared folder
+        var jdIdFromHref = function (href) {
+            if (!href) { return; }
+            var id = manager.user.userObject.getIdFromHref(href);
+            if (id) { return id; }
+            Object.keys(manager.folders || {}).some(function (fId) {
+                var uo = manager.folders[fId] && manager.folders[fId].userObject;
+                id = uo && uo.getIdFromHref(href);
+                return id;
+            });
+            return id;
+        };
+        // ... and only if it is not in the trash
+        var jdLiveId = function (href) {
+            var id = jdIdFromHref(href);
+            if (!id) { return; }
+            return manager.findFile(id).some(function (p) { return p[0] !== TRASH; }) ? id : undefined;
+        };
         var openUploaded = function (data, tries) {
-            var id = data && data.url && manager.user.userObject.getIdFromHref(data.url);
+            // the upload may be in a shared folder (it used to wait in vain)
+            var id = data && data.url && jdIdFromHref(data.url);
             // The drive learns about the new file a moment after the upload
             if (!id) {
                 tries = tries || 0;
@@ -6085,11 +6108,36 @@ define([
             }
             openFile(id, false, true);
         };
+        // JezoDrive: a file opened from the app a second time opens what it
+        // became the first time (the converted document) instead of being
+        // uploaded again. settings.jd.opened: SHA-256 -> { href, name, t }
+        var OPENED = ['jd', 'opened'];
+        var sha256 = function (file) {
+            if (!window.crypto || !window.crypto.subtle || !file.arrayBuffer) { return Promise.resolve(null); }
+            return file.arrayBuffer().then(function (buf) {
+                return window.crypto.subtle.digest('SHA-256', buf);
+            }).then(function (d) {
+                return Array.prototype.map.call(new Uint8Array(d), function (b) {
+                    return ('0' + b.toString(16)).slice(-2);
+                }).join('');
+            }).catch(function () { return null; });
+        };
+        var remember = function (hash, href, name) {
+            if (!hash || !href) { return; }
+            common.getAttribute(OPENED, function (e, map) {
+                map = (!e && map && typeof(map) === 'object') ? map : {};
+                map[hash] = { href: href, name: name, t: Date.now() };
+                var keys = Object.keys(map).sort(function (a, b) { return (map[b].t || 0) - (map[a].t || 0); });
+                keys.slice(200).forEach(function (k) { delete map[k]; }); // keep the newest 200
+                common.setAttribute(OPENED, map);
+            });
+        };
         var fmConfig = {
             teamId: APP.team,
             noHandlers: true,
             onUploaded: function (ev, data) {
                 refresh();
+                if (ev && ev.jdHash && data) { remember(ev.jdHash, data.url, data.name); }
                 if (ev && ev.jdOpen) { openUploaded(data); }
             },
             body: $('body')
@@ -6107,14 +6155,33 @@ define([
             nativeChan.on('EV_JD_NATIVE_FILES', function (files) {
                 if (!Array.isArray(files) || !files.length) { return; }
                 var path = currentPath[0] === ROOT ? currentPath : [ROOT];
-                files.forEach(function (f) {
-                    try {
-                        APP.FM.handleFile(base64ToFile(f), {
-                            target: $content[0],
-                            path: path,
-                            jdOpen: files.length === 1
-                        }, { owned: true }); // no upload options dialog
-                    } catch (e) { logError(e); }
+                var one = files.length === 1;
+                var seen = {};
+                common.getAttribute(OPENED, function (e, map) {
+                    map = (!e && map && typeof(map) === 'object') ? map : {};
+                    files.forEach(function (f) {
+                        var file;
+                        try { file = base64ToFile(f); } catch (err) { return void logError(err); }
+                        sha256(file).then(function (hash) {
+                            if (hash && seen[hash]) { return; } // the same file twice
+                            if (hash) { seen[hash] = true; }
+                            var known = hash && map[hash];
+                            var id = known && jdLiveId(known.href);
+                            if (id) {
+                                if (one) { openUploaded({ url: known.href, name: known.name || file.name }); }
+                                remember(hash, known.href, known.name || file.name);
+                                return;
+                            }
+                            try {
+                                APP.FM.handleFile(file, {
+                                    target: $content[0],
+                                    path: path,
+                                    jdOpen: one,
+                                    jdHash: hash
+                                }, { owned: true }); // no upload options dialog
+                            } catch (err) { logError(err); }
+                        });
+                    });
                 });
             });
         }

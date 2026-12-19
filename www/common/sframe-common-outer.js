@@ -1977,7 +1977,28 @@ define([
             sframeChan.on('Q_JD_TRASH_IMPORTED', function (data, cb) {
                 var d = Cryptpad.fromFileData;
                 if (!d || !d.jdOpen || !data || data.href !== d.href) { return void cb({ error: 'EINVAL' }); }
-                Cryptpad.moveToTrash(cb, d.href);
+                // JezoDrive: a file opened from the app again opens this
+                // document (drive-ui.js, settings.jd.opened)
+                var newHref = hashes && hashes.editHash && parsed && parsed.type &&
+                    Utils.Hash.hashToHref(hashes.editHash, parsed.type);
+                Cryptpad.getAttribute(['jd', 'opened'], function (e, map) {
+                    if (e || !map || !newHref) { return; }
+                    var changed = false;
+                    Object.keys(map).forEach(function (k) {
+                        if (map[k] && map[k].href === d.href) { map[k].href = newHref; changed = true; }
+                    });
+                    if (changed) { Cryptpad.setAttribute(['jd', 'opened'], map); }
+                });
+                Cryptpad.moveToTrash(function (res) {
+                    // JezoDrive: the trash call only knows the main drive;
+                    // a file in a shared folder goes by its path
+                    if (!(res && res.error) || !Array.isArray(d.jdPath)) { return void cb(res); }
+                    Cryptpad.userObjectCommand({
+                        cmd: 'move',
+                        teamId: Cryptpad.initialTeam,
+                        data: { paths: [d.jdPath], newPath: ['trash'] }
+                    }, cb);
+                }, d.href);
             });
 
             sframeChan.on('Q_SAVE_AS_TEMPLATE', function (data, cb) {
