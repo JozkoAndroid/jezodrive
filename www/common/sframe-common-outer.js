@@ -1346,6 +1346,12 @@ define([
                         cb(res || { ok: false });
                     }, function () { cb({ ok: false }); });
                 });
+                // A press and hold that opened a menu: a short buzz (app 1.1.2+)
+                sframeChan.on('EV_JD_NATIVE_HAPTIC', function () {
+                    if (window.JezoNative && typeof(window.JezoNative.haptic) === 'function') {
+                        window.JezoNative.haptic();
+                    }
+                });
                 sframeChan.on('EV_JD_NATIVE_PRINT', function (data) {
                     if (!window.JezoNative) { return; }
                     // Only the editor frame goes on paper, at the height of

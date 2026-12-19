@@ -41,7 +41,7 @@
                 .lucide { width: 20px; height: 20px; flex: 0 0 auto; }
                 .cp-sidebarlayout-category-name { flex: 1; }
                 .jd-chevron { display: none; color: @jd_muted; }
-                &:hover { background: @jd_hover; }
+                @media (hover: hover) { &:hover { background: @jd_hover; } }
                 &.cp-leftside-active {
                     background: @jd_hi;
                     color: @jd_on-hi;
@@ -208,7 +208,7 @@
                             transition: transform .2s cubic-bezier(.23, 1, .32, 1);
                         }
                     }
-                    &:hover .cp-checkmark-mark { background: @jd_border; }
+                    @media (hover: hover) { &:hover .cp-checkmark-mark { background: @jd_border; } }
                     input:checked ~ .cp-checkmark-mark {
                         background: @jd_ink;
                         &::after { transform: translateX(18px); }
@@ -293,7 +293,7 @@
                     border: 1px solid @jd_border;
                     background: @jd_raise;
                     color: @jd_text;
-                    &:hover { background: @jd_hover; }
+                    @media (hover: hover) { &:hover { background: @jd_hover; } }
                     &.jd-danger { color: @cp_alerts-danger-text; }
                 }
                 // Avatar: small and round
@@ -318,7 +318,7 @@
                         background: transparent;
                         border: 0;
                         button { color: @jd_text; border-radius: 8px; }
-                        button:hover { background: @jd_hover; }
+                        @media (hover: hover) { button:hover { background: @jd_hover; } }
                     }
                     .CodeMirror {
                         max-width: 100%;
@@ -355,7 +355,7 @@
                     .lucide { width: 20px; height: 20px; flex: 0 0 auto; }
                     .jd-settings-row-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
                     .lucide:last-child { color: @jd_muted; width: 18px; height: 18px; }
-                    &:hover { background: @jd_hover; }
+                    @media (hover: hover) { &:hover { background: @jd_hover; } }
                     &:active { background: @jd_sunk; }
                 }
             }

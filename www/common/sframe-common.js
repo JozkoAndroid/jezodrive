@@ -1025,6 +1025,9 @@ define([
                     reader.onerror = function () { UI.warn(Messages.error); };
                     reader.readAsDataURL(blob);
                 };
+                window.jdHaptic = function () {
+                    ctx.sframeChan.event('EV_JD_NATIVE_HAPTIC');
+                };
                 window.jdNativePrint = function () {
                     var height = Math.max(document.documentElement.scrollHeight,
                         document.body ? document.body.scrollHeight : 0);

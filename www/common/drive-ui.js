@@ -1825,7 +1825,9 @@ define([
             });
             // show contextmenu at cursor position
             $menu.css({ display: "block" });
-            if (APP.mobile()) {
+            // JezoDrive: a press on a folder's empty space (long press) opens
+            // the menu where the finger is, not next to the whole list
+            if (APP.mobile() && $(e.target).outerHeight() < $(window).height() / 2) {
                 let menuPositionTop;
                 let menuPositionLeft;
                 if (($(e.target).offset().top + $(e.target).height()) > ($(window).height()-$menu.height())) {
@@ -5899,7 +5901,12 @@ define([
         (function () {
             var timer, start, fired;
             var cancel = function () { window.clearTimeout(timer); timer = undefined; };
-            $appContainer.on('touchstart', '.cp-app-drive-element-row, .jd-deck-item', function (e) {
+            $appContainer.on('touchstart', '.cp-app-drive-element-row, .jd-deck-item, #' + FOLDER_CONTENT_ID, function (e) {
+                // Empty space of a folder: its own menu (New, Upload); a
+                // press on a file or a button is handled by that
+                if (this.id === FOLDER_CONTENT_ID && $(e.target).closest('.cp-app-drive-element-row, .jd-deck-item, button, a, input').length) { return; }
+                // Column headers have no menu
+                if ($(this).hasClass('cp-app-drive-element-header')) { return; }
                 var t = e.originalEvent.touches;
                 cancel();
                 fired = false;
@@ -5909,7 +5916,12 @@ define([
                 timer = window.setTimeout(function () {
                     timer = undefined;
                     fired = true;
-                    try { if (navigator.vibrate) { navigator.vibrate(10); } } catch (err) {}
+                    // A short buzz: the Android app does it (window.jdHaptic,
+                    // sframe-common.js); a browser tab tries vibrate
+                    try {
+                        if (window.jdHaptic) { window.jdHaptic(); }
+                        else if (navigator.vibrate) { navigator.vibrate(10); }
+                    } catch (err) {}
                     $(el).trigger($.Event('contextmenu', { pageX: start.px, pageY: start.py }));
                 }, 450);
             }).on('touchmove', function (e) {

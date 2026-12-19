@@ -7,6 +7,7 @@ import android.graphics.Color
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
+import android.view.HapticFeedbackConstants
 import android.webkit.WebView
 import androidx.webkit.JavaScriptReplyProxy
 import androidx.webkit.WebMessageCompat
@@ -20,7 +21,7 @@ import java.util.concurrent.Executors
  * that only the main frame of https://jezodrive.duckdns.org can reach; the
  * document-start script below wraps it in the promise API the website uses:
  *
- *   JezoNative.platform, .version, .takeFile(), .saveFile(file), .openExternal(url), .print()
+ *   JezoNative.platform, .version, .takeFile(), .saveFile(file), .openExternal(url), .print(), .haptic()
  */
 class JezoBridge(private val activity: MainActivity) {
   private val main = Handler(Looper.getMainLooper())
@@ -89,6 +90,9 @@ class JezoBridge(private val activity: MainActivity) {
         respond(true, null)
       }
       "themeColor" -> main.post { activity.setPageColor(parseColor(args.optString("color"))) }
+      // A press and hold that opened a menu: the system's long-press buzz
+      // (follows the phone's touch feedback setting, needs no permission)
+      "haptic" -> main.post { activity.webView?.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS) }
       "downloadFailed" -> main.post { activity.toast(R.string.save_failed) }
     }
   }
@@ -185,7 +189,8 @@ class JezoBridge(private val activity: MainActivity) {
       });
     },
     openExternal: function (url) { call('openExternal', { url: String(url) }).catch(function () {}); },
-    print: function () { call('print').catch(function () {}); }
+    print: function () { call('print').catch(function () {}); },
+    haptic: function () { call('haptic').catch(function () {}); }
   };
   Object.defineProperty(window, 'JezoNative', { value: Object.freeze(api), writable: false, configurable: false, enumerable: false });
 

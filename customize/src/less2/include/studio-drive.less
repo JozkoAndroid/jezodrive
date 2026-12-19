@@ -87,7 +87,7 @@
         &.jd-on { opacity: 1; color: #d99a00; svg { fill: currentColor; } }
         &:focus-visible { opacity: 1; outline: 2px solid @jd_focus; outline-offset: 2px; }
     }
-    .jd-deck-item:hover button.jd-deck-star { opacity: 1; }
+    @media (hover: hover) { .jd-deck-item:hover button.jd-deck-star { opacity: 1; } }
     @media (hover: none) {
         button.jd-deck-star:not(.jd-on) { display: none; }
     }
@@ -115,7 +115,7 @@
             .jd-deck-cover { outline: 2px solid @jd_focus; outline-offset: 2px; }
         }
         @media (hover: hover) and (pointer: fine) {
-            &:hover .jd-deck-cover { transform: translateY(-2px); }
+            @media (hover: hover) { &:hover .jd-deck-cover { transform: translateY(-2px); } }
         }
     }
     .jd-deck-cover {
@@ -268,7 +268,7 @@
         .lucide * { stroke-width: 1.5; }
     }
     @media (hover: hover) and (pointer: fine) {
-        button.jd-deck-new:hover .jd-deck-cover { background: @jd_hover; }
+        @media (hover: hover) { button.jd-deck-new:hover .jd-deck-cover { background: @jd_hover; } }
     }
 }
 
@@ -298,7 +298,7 @@
             margin: 2px 0;
             color: @jd_text;
             @media (hover: hover) and (pointer: fine) {
-                &:hover { background: @jd_hover; }
+                @media (hover: hover) { &:hover { background: @jd_hover; } }
             }
             &.cp-leftside-active {
                 background: @jd_hi;

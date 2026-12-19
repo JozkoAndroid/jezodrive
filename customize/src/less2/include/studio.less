@@ -39,6 +39,36 @@
             background-color: @jd_sunk;
         }
     }
+    // No font boosting: Android may enlarge some text blocks on its own
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    // Touch (html.jd-touch, common-interface.js): a press is always felt,
+    // menu entries darken while pressed, and bars, menus, folder lists and
+    // the slide strip do not start a text selection on a long press
+    html.jd-touch & {
+        .cp-toolbar button:not(:disabled):active,
+        .alertify .dialog nav button:not(:disabled):active,
+        button.btn:not(:disabled):active,
+        button.jd-deck:active {
+            transform: scale(.96);
+        }
+        .cp-dropdown-content a:active,
+        .cp-dropdown-content li[role="menuitem"]:active {
+            background-color: @jd_sunk;
+        }
+        .cp-toolbar-top, .cp-toolbar-bottom, .cp-dropdown-content,
+        #cp-app-drive-tree, .cp-app-drive-element-header,
+        .cp-contextmenu, .jd-filmstrip, .jd-filmstrip * {
+            -webkit-user-select: none;
+            user-select: none;
+            -webkit-touch-callout: none;
+        }
+        input, textarea, [contenteditable="true"] {
+            -webkit-user-select: text;
+            user-select: text;
+            -webkit-touch-callout: default;
+        }
+    }
     .studio_drive();
     .studio_quickopen();
 
@@ -113,7 +143,7 @@
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            &:hover { background: @jd_hover; }
+            @media (hover: hover) { &:hover { background: @jd_hover; } }
             svg { width: 18px; height: 18px; }
         }
     }
@@ -219,7 +249,7 @@
             color: @jd_text;
             border-color: @jd_border;
             background-color: transparent;
-            &:hover { background-color: @jd_hover; }
+            @media (hover: hover) { &:hover { background-color: @jd_hover; } }
         }
     }
     // Share dialog: "Access" button under the tabs (www/common/inner/share.js)
@@ -237,7 +267,7 @@
             border: 1px solid @jd_border;
             background-color: @jd_raise;
             color: @jd_text;
-            &:hover { background-color: @jd_hover; }
+            @media (hover: hover) { &:hover { background-color: @jd_hover; } }
         }
     }
 
@@ -427,7 +457,7 @@
                 color: @jd_text;
                 font-weight: 500;
                 transition: transform .16s cubic-bezier(.23, 1, .32, 1), background-color .16s;
-                &:hover { background: @jd_hover; border-color: transparent; color: @jd_text; }
+                @media (hover: hover) { &:hover { background: @jd_hover; border-color: transparent; color: @jd_text; } }
                 &:active { transform: scale(.97); }
                 &.cp-toolbar-button-active {
                     background: @jd_sunk;
@@ -438,7 +468,7 @@
                     background: @jd_raise;
                     border-color: @jd_border;
                     color: @jd_text;
-                    &:hover { background: @jd_hover; border-color: @jd_border; color: @jd_text; }
+                    @media (hover: hover) { &:hover { background: @jd_hover; border-color: @jd_border; color: @jd_text; } }
                 }
             }
             .cp-dropdown-container button { border-radius: 999px; }
@@ -463,7 +493,7 @@
                 font-weight: 600;
                 padding: 0 16px 0 12px;
                 gap: 6px;
-                &:hover { background: @jd_ink; border-color: @jd_ink; color: @jd_on-ink; opacity: .88; }
+                @media (hover: hover) { &:hover { background: @jd_ink; border-color: @jd_ink; color: @jd_on-ink; opacity: .88; } }
             }
             // Upload, next to New: a secondary pill
             button.cp-app-drive-toolbar-upload {
@@ -471,7 +501,7 @@
                 border-color: @jd_border;
                 gap: 6px;
                 padding: 0 14px 0 10px;
-                &:hover { background: @jd_hover; border-color: @jd_border; }
+                @media (hover: hover) { &:hover { background: @jd_hover; border-color: @jd_border; } }
             }
             // Small phones: Filter and Upload as icons, so the row fits 360 px
             @media (max-width: 440px) {
@@ -531,7 +561,7 @@
                 button.cp-app-drive-toolbar-upload {
                     background: transparent;
                     border-color: transparent;
-                    &:hover { background: @jd_hover; border-color: transparent; }
+                    @media (hover: hover) { &:hover { background: @jd_hover; border-color: transparent; } }
                 }
                 .cp-toolbar-bottom-left { padding-left: 0; }
                 .cp-toolbar-bottom-right { padding-right: 0; }
@@ -545,7 +575,7 @@
                 color: @jd_on-ink;
                 font-weight: 600;
                 padding: 0 18px;
-                &:hover { background: @jd_ink; border-color: @jd_ink; color: @jd_on-ink; opacity: .88; }
+                @media (hover: hover) { &:hover { background: @jd_ink; border-color: @jd_ink; color: @jd_on-ink; opacity: .88; } }
                 &:disabled { background: transparent; border-color: transparent; color: @jd_muted; opacity: 1; }
             }
         }

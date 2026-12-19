@@ -789,7 +789,7 @@
             color: inherit;
             font-size: 13px;
             cursor: pointer;
-            &:hover { border-color: fade(@cryptpad_color_brand, 35%); }
+            @media (hover: hover) { &:hover { border-color: fade(@cryptpad_color_brand, 35%); } }
             &:focus-visible { outline: 2px dashed @cryptpad_color_brand; outline-offset: 2px; }
             &[aria-pressed="true"] {
                 border-color: @cryptpad_color_brand;
@@ -904,7 +904,7 @@
         gap: 6px;
         &:focus-visible { outline: none; .jd-strip-thumb { outline: 2px solid @jd_focus; outline-offset: 2px; } }
         @media (hover: hover) and (pointer: fine) {
-            &:hover .jd-strip-thumb { box-shadow: 0 0 0 1px @jd_muted; }
+            @media (hover: hover) { &:hover .jd-strip-thumb { box-shadow: 0 0 0 1px @jd_muted; } }
         }
         &[aria-current="true"] {
             .jd-strip-thumb { box-shadow: 0 0 0 3px @jd_hi, 0 0 0 4px @jd_on-hi; }
@@ -978,7 +978,7 @@
         border-color: @jd_ink;
         color: @jd_on-ink;
         font-weight: 600;
-        &:hover { background: @jd_ink; border-color: @jd_ink; color: @jd_on-ink; opacity: .88; }
+        @media (hover: hover) { &:hover { background: @jd_ink; border-color: @jd_ink; color: @jd_on-ink; opacity: .88; } }
     }
     // Narrow toolbar (phones): the swatch only
     .cp-toolbar-container .cp-toolbar .cp-toolbar-bottom.cp-toolbar-small button.jd-theme-chip {
@@ -995,7 +995,7 @@
         border-color: @jd_border;
         color: @jd_text;
         font-weight: 500;
-        &:hover { background: @jd_hover; border-color: @jd_border; }
+        @media (hover: hover) { &:hover { background: @jd_hover; border-color: @jd_border; } }
         .jd-chip-swatch .cp-jd-swatch {
             width: 32px;
             border-radius: 999px;
