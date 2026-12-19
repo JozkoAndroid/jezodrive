@@ -111,7 +111,9 @@ Done (this session): feature audit and fixes, Access inside Share, new
 Settings, invite only and no quotas, backups that fit free MEGA with alerts,
 the Windows and Android apps (built by GitHub, website side tested
 locally), the quality check on every page (phone, tablet, desktop; English,
-German, Slovak; light and dark), the bug log `docs/LESSONS.md`.
+German, Slovak; light and dark: 396 page views, no errors left; PDF in every
+File menu; uploaded Word, Excel and PowerPoint open the same editors as New),
+the site check every 15 minutes, the bug log `docs/LESSONS.md`.
 
 Not done:
 
