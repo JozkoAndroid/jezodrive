@@ -11,7 +11,7 @@ Details of every button: [FEATURES.md](FEATURES.md).
 
 | Area | CryptPad | JezoDrive | Example |
 | --- | --- | --- | --- |
-| Look | CryptPad design and logo | Own design ("Studio"), own logo, light and dark | Drive with a "+ New" and an "Upload" button side by side |
+| Look | CryptPad design and logo | Own design ("Studio"), own logo, light and dark | Drive with search in the top bar, "+ New" and "Upload" side by side, your last documents as covers |
 | Loading | Crashed on about 9 of 10 loads with some browser extensions | Fixed | Pages open every time |
 | Accounts | Anyone can sign up | Invitation link only | You create a link, a friend uses it once |
 | Space | 50 MB per user | 15 GB for all accounts together; you set each account's limit (new accounts 1 GB) | Drive shows "120 MB of 1 GB" with a bar |
@@ -120,6 +120,10 @@ update itself after asking, Android offers Download.
   Settings > Apps > JezoDrive > Open by default > Open supported links.
   On Windows links open in the browser: only a Microsoft Store package can
   take over web links, a normal installer cannot.
+- **Windows windows** (from 1.1.1): documents, Settings and Administration
+  open in their own window, like browser tabs. There is one drive: the logo
+  in any window brings the drive window to the front. Changing the language
+  or colour theme updates every open window (no restart).
 
 ## 4. Share links
 

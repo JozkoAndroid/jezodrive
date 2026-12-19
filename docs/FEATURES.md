@@ -9,14 +9,14 @@ menu (desktop, English); PDF export was clicked in every app.
 
 | Button | What it does |
 | --- | --- |
-| Logo | Back to My files |
+| Logo | Back to the drive. Windows app: brings the main window to the front (one drive window) |
 | Title (pencil) | Rename the document |
 | File | Menu below |
 | Share | Link for others: edit or view only, with or without an account. **Access** inside it (owners, password, delete, history size) |
 | Chat | Chat with the people in the document |
 | People (1 0) | Who is here: editors and viewers (phones show editors only) |
 | ^ | Hide the bar for more room (not on phones: the row is one line there) |
-| Bell, initials | Notifications, account menu (Teams, Calendar, Settings, Help, About, Log out). Contacts and Public profile are in Settings > Advanced |
+| Bell, initials | Notifications, account menu: Settings, Administration (admins), About, Log out; **More** opens Teams, Calendar, Documentation, Home page, Log out everywhere. Contacts and Public profile are in Settings > Advanced |
 
 **File menu** (same order in every app): New, Snapshots, Save as template,
 History, Tags, Import a template, Import, Make a copy, Export, **Save as PDF**
@@ -44,6 +44,16 @@ Properties, Help.
 "Print window": the browser's print dialog, where "Save as PDF" is a
 printer. The office apps make the PDF themselves and download it.
 
+## The drive
+
+| Part | What it does |
+| --- | --- |
+| Search (top bar) | Type two letters: matching names, tags (`#school`) and folders appear. Enter searches at once, Esc clears and goes back to Recent, Ctrl+F jumps into it. Phones: the magnifier button opens the search page |
+| New, Upload | On every drive page; from Recent they save in My files |
+| Pick up where you left off (Recent) | Your last three documents of any type as covers (a thumbnail if this device made one, otherwise the type icon), then the big + card. Phones: one row that scrolls sideways |
+| Recent files | Everything you opened, newest first, grouped by day, week, month |
+| Several windows (Windows app) or tabs | Changing the language or colour theme in one updates all the others at once |
+
 ## The same feature in several places
 
 | Feature | Where | Same result? | Difference | Example |
@@ -51,7 +61,7 @@ printer. The office apps make the PDF themselves and download it.
 | Upload a file | Drive: **Upload** button (new, next to New); drag and drop onto the drive or a folder; right-click empty space > Upload | Yes | Drag and drop puts it in the folder you drop on; the button and right-click use the open folder | Drop `Report.docx` on the folder "School": it lands in School |
 | Open a file from the computer or phone | Windows app: double-click (once JezoDrive is the default app) or Open with; Android app: Open with or Share | Yes, same upload | No upload dialog; one file opens at once (Office: editor, PDF: PDF editor, .md/.txt: Code), several stay in the drive | Double-click `Talk.pptx`: the Presentation editor opens |
 | Upload inside a document | Insert in rich text, slides, whiteboard, diagram | No | The file is placed in the document (and stored in your drive); drive upload only stores it | Insert > Upload `photo.jpg` in slides: the picture appears on the slide |
-| Create a document | Drive **New**; the big + card on the drive; File > New in any app | Yes, same editors | From the drive it goes in the open folder; File > New puts it in My files | New > Document in "School": the document lives in School |
+| Create a document | Drive **New** (every drive page, Recent too); the big + card on Recent; File > New in any app | Yes, same editors | From a folder it goes in that folder; from Recent and File > New it goes in My files | New > Document in "School": the document lives in School |
 | Word, Excel, PowerPoint | New > Document/Sheet/Presentation; opening an uploaded .docx/.xlsx/.pptx (or .odt/.ods/.odp, .xls, .ppt) | **Yes: the same editor** (OnlyOffice in the Document, Sheet or Presentation app) | The upload becomes a document in the same folder, keeps its name and the original goes to the trash. `.doc` (Word 97) stays a file: its conversion fails | Upload `Talk.pptx`, open it: the Presentation editor shows "Talk" |
 | Open an uploaded file in an app | Opening it (office types); right-click > Open in Document/Sheet/Presentation/Code | Yes for office | Right-click works for any compatible file, opening only for the office types | Right-click `notes.md` > Open in Code |
 | Share | Share in the bar; right-click > Share in the drive; share icon on shared folders | Yes, same dialog | none | Share > View only > Copy link |

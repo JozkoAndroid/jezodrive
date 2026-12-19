@@ -177,18 +177,21 @@ fn new_window(app: &AppHandle, url: Url, features: NewWindowFeatures) -> NewWind
 
 /// Shows the drive in the main window instead of a second one. The calling
 /// window keeps its document (or closes if it was opened only for the drive).
-/// False when there is no main window: then this window becomes the drive.
+/// A closed main window opens again (start page, then the drive).
 fn go_home(app: &AppHandle, from: &str, url: &Url) -> bool {
-    if app.get_webview_window("main").is_none() {
-        return false;
-    }
     let app = app.clone();
     let url = url.clone();
     let from = from.to_string();
+    // Windows are made and moved off this callback: it runs on the UI thread.
     tauri::async_runtime::spawn(async move {
-        if let Some(main) = app.get_webview_window("main") {
-            let on_drive = main.url().map(|u| nav::classify(&u) == Nav::Allow && u.path().starts_with("/drive")).unwrap_or(false);
-            if !on_drive {
+        let existing = app.get_webview_window("main");
+        let fresh = existing.is_none();
+        if let Some(main) = existing.or_else(|| main_window(&app)) {
+            let on_drive = main
+                .url()
+                .map(|u| nav::classify(&u) == Nav::Allow && u.path().starts_with("/drive"))
+                .unwrap_or(false);
+            if !fresh && !on_drive {
                 let _ = main.navigate(url);
             }
             let _ = main.unminimize();
