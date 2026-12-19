@@ -820,6 +820,92 @@ define([
             if (Slide.shown) { return; }
             buildStrip();
         });
+
+        // JezoDrive: click a word on the slide to change it. The cursor goes
+        // to that word in the Markdown (on a phone the editor opens), so
+        // nobody has to find it in the source first.
+        var wordAt = function (x, y) {
+            var r = document.caretRangeFromPoint && document.caretRangeFromPoint(x, y);
+            var node = r && r.startContainer;
+            if (!node || node.nodeType !== 3) { return null; }
+            var t = node.textContent;
+            var a = r.startOffset;
+            var b = a;
+            while (a > 0 && /\S/.test(t[a - 1])) { a--; }
+            while (b < t.length && /\S/.test(t[b])) { b++; }
+            var word = t.slice(a, b).replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
+            var block = node.parentElement.closest('li, p, h1, h2, h3, h4, h5, h6, td, th, blockquote, figcaption');
+            return word ? { word: word, block: (block ? block.textContent : t).trim().slice(0, 20) } : null;
+        };
+        var jump = function (x, y, target) {
+            if (Slide.shown || editor.getOption('readOnly')) { return; }
+            if ($(target).closest('a, button, iframe, input, video, audio').length) { return; }
+            var hit = wordAt(x, y);
+            var range = slideRanges(editor)[Slide.index || 0];
+            if (!hit || !range) { return; }
+            var best = null;
+            for (var i = range.start; i <= range.end; i++) {
+                var line = editor.getLine(i);
+                var ch = line.indexOf(hit.word);
+                if (ch === -1) { continue; }
+                var score = line.replace(/[*_`~]/g, '').indexOf(hit.block) !== -1 ? 2 : 1;
+                if (!best || score > best.score) { best = { line: i, ch: ch, score: score }; }
+            }
+            if (!best) { return; }
+            var $root = $('#cp-app-slide-editor');
+            if ($root.find('.jd-phone-actions').is(':visible') && !$root.hasClass('jd-phone-edit') &&
+                    $root.hasClass('cp-app-slide-preview')) {
+                $root.find('.jd-phone-toggle').click(); // open the editor
+            }
+            editor.focus();
+            editor.setSelection({ line: best.line, ch: best.ch + hit.word.length },
+                { line: best.line, ch: best.ch });
+            editor.scrollIntoView({ line: best.line, ch: best.ch }, 80);
+        };
+        var $preview = $('#cp-app-slide-modal-content');
+        $preview.on('click', function (e) { jump(e.clientX, e.clientY, e.target); });
+        // slide.js cancels touches here (swipes), so a tap sends no click
+        var tap = null;
+        $preview.on('touchstart', function (e) {
+            var t = e.originalEvent.changedTouches[0];
+            tap = { x: t.clientX, y: t.clientY, time: Date.now() };
+        });
+        $preview.on('touchend', function (e) {
+            var t = e.originalEvent.changedTouches[0];
+            if (!tap || Date.now() - tap.time > 600 ||
+                    Math.abs(t.clientX - tap.x) > 10 || Math.abs(t.clientY - tap.y) > 10) { return; }
+            tap = null;
+            jump(t.clientX, t.clientY, e.target);
+        });
+
+        // JezoDrive: pictures written into the Markdown (data: links) show as
+        // a small "image" chip instead of thousands of letters.
+        var DATA_URI = /data:[a-z]+\/[a-z0-9.+-]+;base64,[A-Za-z0-9+\/=]{200,}/g;
+        var foldData = function () {
+            editor.operation(function () {
+                editor.eachLine(function (handle) {
+                    var text = handle.text;
+                    if (text.length < 200 || text.indexOf('base64,') === -1) { return; }
+                    var line = editor.getLineNumber(handle);
+                    var m;
+                    DATA_URI.lastIndex = 0;
+                    while ((m = DATA_URI.exec(text))) {
+                        var from = { line: line, ch: m.index };
+                        var to = { line: line, ch: m.index + m[0].length };
+                        var done = editor.findMarks(from, to).some(function (mk) { return mk.jdData; });
+                        if (done) { continue; }
+                        var chip = h('span.jd-cm-data', Messages._getKey('jd_slideDataImage',
+                            [Math.max(1, Math.round(m[0].length * 0.75 / 1024))]));
+                        var mark = editor.markText(from, to, {
+                            replacedWith: chip, atomic: true, handleMouseEvents: true
+                        });
+                        mark.jdData = true;
+                    }
+                });
+            });
+        };
+        editor.on('change', Util.throttle(foldData, 300));
+        foldData();
     };
 
     var andThen2 = function (editor, CodeMirror, framework, isPresentMode) {

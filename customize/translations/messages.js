@@ -28,6 +28,7 @@ define(['/common/translations/messages.js'], function (Messages) {
     Messages.jd_slidePresent = "Present";
     Messages.jd_pdfSaving = "Saving…";
     Messages.jd_slideN = "Slide {0}";
+    Messages.jd_slideDataImage = "image, {0} KB"; // a picture inside the Markdown
 
     // Studio drive (DESIGN.md, "Words")
     Messages.jd_drive_starred = "Starred";

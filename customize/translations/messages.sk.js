@@ -27,6 +27,7 @@ define(['/common/translations/messages.sk.js'], function (Messages) {
     Messages.jd_slidePresent = "Prezentovať";
     Messages.jd_pdfSaving = "Ukladá sa…";
     Messages.jd_slideN = "Snímka {0}";
+    Messages.jd_slideDataImage = "obrázok, {0} KB"; // a picture inside the Markdown
 
     // Studio drive
     Messages.jd_drive_starred = "S hviezdičkou";

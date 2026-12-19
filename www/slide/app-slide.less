@@ -923,6 +923,18 @@
         b { font-weight: 600; margin-right: 4px; font-variant-numeric: tabular-nums; }
     }
     .CodeMirror .jd-cm-slide { background: @jd_code-hi; }
+    // JezoDrive: a data: picture folded into a chip (inner.js, foldData)
+    .CodeMirror .jd-cm-data {
+        display: inline-block;
+        padding: 0 6px;
+        border-radius: 4px;
+        border: 1px solid @jd_border;
+        background: @jd_raise;
+        color: @jd_muted;
+        font-size: 0.85em;
+        line-height: 1.5;
+        cursor: default;
+    }
     // Editor text: Red Hat Mono (DESIGN.md, "Type"); the size is the
     // user's code font setting (default 14)
     .CodeMirror {
