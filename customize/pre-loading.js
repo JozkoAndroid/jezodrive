@@ -18,6 +18,18 @@ try {
     }
 } catch (e) {}
 
+// Language or colour theme changed in another tab or app window: show it
+// here too (the page that made the change reloads itself).
+try {
+    if (window.top === window) {
+        window.addEventListener('storage', function (e) {
+            if (e.key !== 'CRYPTPAD_LANG' && e.key !== 'CRYPTPAD_STORE|colortheme') { return; }
+            if (e.oldValue === e.newValue) { return; }
+            window.location.reload();
+        });
+    }
+} catch (e) {}
+
 // Pages whose HTML scripts/build.js does not rewrite still say CryptPad.
 if (/CryptPad/.test(document.title)) { document.title = 'JezoDrive'; }
 

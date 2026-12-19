@@ -155,6 +155,7 @@ define([
         if (e.which === 70 && e.ctrlKey) {
             e.preventDefault();
             e.stopPropagation();
+            if (APP.jdFocusSearch && APP.jdFocusSearch()) { return; } // JezoDrive
             if (APP.displayDirectory) {
                 APP.displayDirectory([SEARCH]);
             }
@@ -3074,7 +3075,8 @@ define([
                 files.forEach(function (file) {
                     var ev = {
                         target: $content[0],
-                        path: findDropPath($content[0])
+                        // JezoDrive: from Recent, into My files
+                        path: manager.isPathIn(currentPath, [RECENT]) ? [ROOT] : findDropPath($content[0])
                     };
                     APP.FM.handleFile(file, ev);
                 });
@@ -3229,7 +3231,7 @@ define([
                     if (event.type === 'click' || event.type === 'auxclick') {
                         event.preventDefault();
                         var type = $(this).attr('data-type') || 'pad';
-                        var path = manager.isPathIn(currentPath, [TRASH]) ? '' : currentPath;
+                        var path = manager.isPathIn(currentPath, [TRASH, RECENT]) ? '' : currentPath; // JezoDrive: RECENT
                         openIn(type, path, APP.team);
                     }
                 });
@@ -3312,7 +3314,9 @@ define([
             if (!APP.editable) { return; }
             if (!APP.loggedIn) { return; } // Anonymous users can use the + menu in the toolbar
 
-            if (!manager.isPathIn(currentPath, [ROOT, 'hrefArray'])) { return; }
+            // JezoDrive: New and Upload on Recent too; both save in My files
+            var jdOnRecent = manager.isPathIn(currentPath, [RECENT]);
+            if (!jdOnRecent && !manager.isPathIn(currentPath, [ROOT, 'hrefArray'])) { return; }
 
             // Create dropdown
             // JezoDrive: "Upload files" is its own button next to New (below)
@@ -3358,7 +3362,7 @@ define([
             $container.append($block);
 
             // JezoDrive: Upload sits next to New, one click away
-            if (isInRoot) {
+            if (isInRoot || jdOnRecent) {
                 var upload = h('button.btn.cp-app-drive-toolbar-upload', {
                     type: 'button',
                     title: Messages.uploadButton,
@@ -4057,7 +4061,70 @@ define([
         };
 
         APP.Search = {};
+        // JezoDrive: search lives in the top bar (drive only, not teams).
+        // Phones show a search button there; it opens the search page.
+        var jdTopSearch = function () {
+            if (APP.jdTop || APP.team || !APP.toolbar || !APP.toolbar.$top) { return; }
+            var $filler = APP.toolbar.$top.find('.cp-toolbar-top-filler');
+            if (!$filler.length) { return; }
+            var input = h('input.jd-topsearch-input', {
+                type: 'search',
+                placeholder: Messages.fm_searchPlaceholder,
+                'aria-label': Messages.fm_searchPlaceholder,
+                autocomplete: 'off',
+                spellcheck: 'false'
+            });
+            var icon = h('button.jd-topsearch-icon', {
+                type: 'button',
+                title: Messages.fm_searchPlaceholder,
+                'aria-label': Messages.fm_searchPlaceholder
+            }, $searchIcon.clone()[0]);
+            var box = h('div.jd-topsearch', { role: 'search' }, [ icon, input ]);
+            $filler.addClass('jd-topsearch-filler').append(box);
+            APP.jdTop = input;
+            var to;
+            var go = function (value) {
+                var place = value ? [SEARCH, value] : [SEARCH];
+                if (manager.comparePath(place, currentPath.slice())) { return; }
+                APP.displayDirectory(place);
+            };
+            var leave = function () {
+                input.value = '';
+                if (currentPath[0] === SEARCH) { APP.displayDirectory([RECENT]); }
+            };
+            $(input).on('keydown', function (e) {
+                if (e.which === 13) {
+                    e.preventDefault();
+                    window.clearTimeout(to);
+                    go(input.value.trim());
+                } else if (e.which === 27) {
+                    e.preventDefault();
+                    window.clearTimeout(to);
+                    leave();
+                    input.blur();
+                }
+            }).on('input', function () {
+                window.clearTimeout(to);
+                var value = input.value.trim();
+                if (!value) { return void leave(); }
+                if (value.length < 2) { return; }
+                to = window.setTimeout(function () { go(value); }, 400);
+            });
+            $(icon).on('click', function () {
+                if ($(input).is(':visible')) { return void input.focus(); }
+                APP.displayDirectory([SEARCH]); // phones
+            });
+        };
+        APP.jdFocusSearch = function () {
+            if (APP.jdTop && $(APP.jdTop).is(':visible')) {
+                APP.jdTop.focus();
+                APP.jdTop.select();
+                return true;
+            }
+        };
+
         var displaySearch = function ($list, value) {
+            if (APP.jdTop && document.activeElement !== APP.jdTop) { APP.jdTop.value = value || ''; }
             var search = APP.Search;
             var $div = $('<div>', {'id': 'cp-app-drive-search', 'class': 'cp-unselectable'});
 
@@ -4216,9 +4283,9 @@ define([
             });
         };
 
-        // JezoDrive Studio (DESIGN.md): the latest decks as covers above the
-        // Recent list. A deck without a thumbnail in this browser shows its
-        // title on a plain cover.
+        // JezoDrive Studio (DESIGN.md): the latest documents of every type as
+        // covers above the Recent list. A document without a thumbnail in
+        // this browser shows its type icon and title on a plain cover.
         var JD_SHELF_SIZE = 3;
         // The "+ New" card on Recent: every document type, saved in the
         // drive's root folder (Recent is not a folder).
@@ -4237,12 +4304,11 @@ define([
             triggerEnter('li.cp-app-drive-new-doc', $modal);
             window.setTimeout(function () { modal.show(); });
         };
-        var jdDeckShelf = function ($list, toShow, allPaths, typeFilter) {
-            if (typeFilter && typeFilter !== 'slide') { return []; }
+        var jdDeckShelf = function ($list, toShow, allPaths) {
             var decks = toShow.filter(function (obj) {
                 var data = manager.getFileData(obj.id);
                 var href = data && (data.href || data.roHref);
-                if (!href || Hash.parsePadUrl(href).type !== 'slide') { return false; }
+                if (!href) { return false; }
                 return !(allPaths[obj.id] || []).every(function (path) {
                     return manager.isPathIn(path, [TRASH]);
                 });
@@ -4252,7 +4318,9 @@ define([
             var cards = decks.map(function (obj) {
                 var data = manager.getFileData(obj.id);
                 var title = manager.getTitle(obj.id);
-                var cover = h('span.jd-deck-cover', h('span.jd-deck-cover-title', title));
+                var icon = getFileIcon(obj.id);
+                $(icon).addClass('jd-deck-cover-icon');
+                var cover = h('span.jd-deck-cover', [ icon, h('span.jd-deck-cover-title', title) ]);
                 var card = h('button.jd-deck', { type: 'button' }, [
                     cover,
                     h('span.jd-deck-name', title),
@@ -4326,7 +4394,7 @@ define([
 
             let ids = toShow.map(obj => { return obj.id; });
             var allPaths = manager.findFiles(ids);
-            var shelved = jdDeckShelf($list, toShow, allPaths, typeFilter);
+            var shelved = jdDeckShelf($list, toShow, allPaths);
             toShow.forEach(obj => {
                 let file = obj.file;
                 let id = obj.id;
@@ -4564,6 +4632,8 @@ define([
                 return;
             }
             if (!isSearch) { delete APP.Search.oldLocation; }
+            jdTopSearch(); // JezoDrive
+            if (!isSearch && APP.jdTop && document.activeElement !== APP.jdTop) { APP.jdTop.value = ''; }
 
             // Display the tree and build the content
             APP.resetTree();
@@ -4983,7 +5053,8 @@ define([
 
             var $div = $('<div>', {'class': 'cp-app-drive-tree-categories-container'})
                 .appendTo($tree);
-            if (displayedCategories.indexOf(SEARCH) !== -1) { createCategory($div, SEARCH); }
+            // JezoDrive: no Search entry here: the top bar has the search box
+            if (displayedCategories.indexOf(SEARCH) !== -1 && APP.team) { createCategory($div, SEARCH); }
             if (displayedCategories.indexOf(TAGS) !== -1) { createCategory($div, TAGS); }
             if (displayedCategories.indexOf(RECENT) !== -1) { createCategory($div, RECENT); }
             if (displayedCategories.indexOf(OWNED) !== -1) { createCategory($div, OWNED); }

@@ -55,6 +55,21 @@ pub fn open_external<R: Runtime>(app: &AppHandle<R>, url: &Url) {
     });
 }
 
+/// The drive itself (the logo's target in every document), without a folder
+/// or shared-folder link after it. The app keeps it in one window.
+pub fn is_home(url: &Url) -> bool {
+    if !matches!(url.scheme(), "http" | "https") {
+        return false;
+    }
+    let host = url.host_str().unwrap_or("").trim_end_matches('.').to_ascii_lowercase();
+    if host != APP_HOSTS[0] {
+        return false;
+    }
+    let path = url.path();
+    let home = path == "/drive" || path == "/drive/" || path == "/drive/index.html";
+    home && url.fragment().map(|f| f.trim_start_matches('/').is_empty()).unwrap_or(true)
+}
+
 /// Navigation policy for every app window.
 pub fn allow<R: Runtime>(app: &AppHandle<R>, url: &Url) -> bool {
     match classify(url) {
@@ -93,6 +108,18 @@ mod tests {
         assert_eq!(c("https://evil-jezodrive.duckdns.org/"), Nav::External);
         assert_eq!(c("http://github.com/JozkoAndroid/jezodrive"), Nav::External);
         assert_eq!(c("mailto:someone@example.com"), Nav::External);
+    }
+
+    #[test]
+    fn home_is_the_plain_drive() {
+        let h = |s: &str| is_home(&Url::parse(s).unwrap());
+        assert!(h("https://jezodrive.duckdns.org/drive/"));
+        assert!(h("https://jezodrive.duckdns.org/drive"));
+        assert!(h("https://jezodrive.duckdns.org/drive/#"));
+        assert!(!h("https://jezodrive.duckdns.org/drive/#/2/drive/view/abc"));
+        assert!(!h("https://jezodrive.duckdns.org/pad/"));
+        assert!(!h("https://sandbox.jezodrive.duckdns.org/drive/"));
+        assert!(!h("https://example.com/drive/"));
     }
 
     #[test]

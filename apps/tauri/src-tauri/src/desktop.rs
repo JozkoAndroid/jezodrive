@@ -123,6 +123,10 @@ fn window_builder<'a>(app: &'a AppHandle, label: &'a str, url: WebviewUrl) -> We
             if !allowed && own_label != "main" {
                 close_if_blank(&nav_app, &own_label);
             }
+            // One drive: the logo in a document window brings the main window forward.
+            if allowed && own_label != "main" && nav::is_home(url) && go_home(&nav_app, &own_label, url) {
+                return false;
+            }
             allowed
         })
         .on_new_window(move |url, features| new_window(&new_window_app, url, features))
@@ -169,6 +173,35 @@ fn new_window(app: &AppHandle, url: Url, features: NewWindowFeatures) -> NewWind
             }
         }
     }
+}
+
+/// Shows the drive in the main window instead of a second one. The calling
+/// window keeps its document (or closes if it was opened only for the drive).
+/// False when there is no main window: then this window becomes the drive.
+fn go_home(app: &AppHandle, from: &str, url: &Url) -> bool {
+    if app.get_webview_window("main").is_none() {
+        return false;
+    }
+    let app = app.clone();
+    let url = url.clone();
+    let from = from.to_string();
+    tauri::async_runtime::spawn(async move {
+        if let Some(main) = app.get_webview_window("main") {
+            let on_drive = main.url().map(|u| nav::classify(&u) == Nav::Allow && u.path().starts_with("/drive")).unwrap_or(false);
+            if !on_drive {
+                let _ = main.navigate(url);
+            }
+            let _ = main.unminimize();
+            let _ = main.show();
+            let _ = main.set_focus();
+        }
+        if let Some(window) = app.get_webview_window(&from) {
+            if window.url().map(|u| u.as_str() == "about:blank").unwrap_or(false) {
+                let _ = window.close();
+            }
+        }
+    });
+    true
 }
 
 /// A tab window whose first page was an outside link stays empty: close it.
