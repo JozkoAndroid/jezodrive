@@ -85,6 +85,7 @@ A fork of CryptPad (AGPL-3.0) with a new outer design, better MD slides, PDF edi
 - File types: `.docx .doc .odt .xlsx .xls .ods .pptx .ppt .odp .pdf .md .txt`.
 - Windows "Open with": upload into the drive and open it there. After the upload is confirmed, the local file goes to the Recycle Bin. This can be switched off in settings.
 - Installers are unsigned (free). Auto-updates come from GitHub Releases.
+- Done 2026-12-19: release 1.1.0. Android opens JezoDrive links in the app (App Links, `/.well-known/assetlinks.json`) and has a home-screen widget. Windows links stay in the browser: an NSIS installer cannot claim web links (only MSIX can).
 
 ### Design
 - Anti-slop rules apply DURING the build.
@@ -121,4 +122,4 @@ A fork of CryptPad (AGPL-3.0) with a new outer design, better MD slides, PDF edi
 - [x] Separate MEGA account for backups
 - [x] Error stack trace and Incognito test
 - [x] Make the repo Public before running `deploy/bootstrap.sh` (the server downloads the code without a login)
-- [ ] Oracle VCN security list: allow TCP 80 and 443 (and 22) from 0.0.0.0/0
+- [x] Oracle VCN security list: allow TCP 80 and 443 (and 22) from 0.0.0.0/0
