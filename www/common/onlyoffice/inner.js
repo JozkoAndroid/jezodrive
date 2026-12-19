@@ -2873,6 +2873,17 @@ Uncaught TypeError: Cannot read property 'calculatedType' of null
                 var blob = new Blob([xlsData], {type: "application/pdf"});
                 UI.removeModals();
                 cb();
+                // JezoDrive: "Save as PDF" downloads; Print opens the print
+                // window (it used to download a PDF too). jd-print.js
+                if (!APP.exportPdfName) {
+                    require(['/customize/jd-print.js'], function (Print) {
+                        Print.pdf(blob).then(Print.print, function (e) {
+                            console.error(e);
+                            saveAs(blob, title + '.pdf'); // the file at least
+                        });
+                    });
+                    return;
+                }
                 saveAs(blob, APP.exportPdfName || title+'.pdf');
                 delete APP.exportPdfName;
             });

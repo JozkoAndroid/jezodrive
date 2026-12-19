@@ -625,7 +625,33 @@ define([
         });
     };
 
+    // JezoDrive: CKEditor prints through a popup window, which the Windows
+    // and Android apps cannot open. In the apps, print a copy of the text
+    // from this frame instead (jd-print.js; on Android the outer page prints,
+    // sframe-boot2.js). Not the editor frame itself: a frame inside a frame
+    // from another origin can print blank in Chromium.
+    var jdPrint = function (framework, editor) {
+        var priv = framework._.sfCommon.getMetadataMgr().getPrivateData();
+        if (!priv || !priv.jdNativePlatform) { return false; }
+        require(['/customize/jd-print.js'], function (Print) {
+            var div = document.createElement('div');
+            div.className = 'jd-print-rich';
+            Array.prototype.forEach.call(editor.document.$.body.childNodes, function (n) {
+                div.appendChild(document.importNode(n, true));
+            });
+            $(div).find('.cke_widget_drag_handler_container, .cke_image_resizer, .non-realtime, [data-cke-temp], [data-cke-hidden-sel], .cp-cursor-position, .cp-cursor-avatar').remove();
+            Print.print(div);
+        });
+        return true;
+    };
+
     var mkPrintButton = function (framework, editor) {
+        // JezoDrive: the File menu, the toolbar button and Ctrl+P all run
+        // CKEditor's "print" command
+        editor.on('beforeCommandExec', function (e) {
+            if (!e.data || e.data.name !== 'print') { return; }
+            if (jdPrint(framework, editor)) { e.cancel(); }
+        });
         var $printButton = framework._.sfCommon.createButton('print', true);
         $printButton.click(function () {
             /*
