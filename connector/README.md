@@ -18,8 +18,14 @@ Claude can also read uploaded files: PDF (text, not scans), Word, PowerPoint
 (with speaker notes), Excel (with formulas), OpenDocument, text and code
 files, and images (it sees the picture). Uploaded files cannot be changed.
 Old `.doc`, `.xls` and `.ppt` files must be saved in the new format first.
-Office documents made inside JezoDrive (the OnlyOffice editors) cannot be
-read yet.
+Sheets, documents and presentations made in JezoDrive's Office editors can
+be read too, not changed. Their content is in OnlyOffice's own format plus
+a list of changes that only the editor can apply, so the connector opens
+the document in the real editor (headless Chromium, `lib/render.js`), uses
+its Export and reads the .xlsx/.docx/.pptx (about 10 seconds). This needs
+slide rendering switched on (`JD_RENDER`, off on servers with less than
+2 GB of memory) and about 700 MB of free memory (`JD_OFFICE_MIN_MB`).
+Otherwise Claude says so and asks for an exported copy.
 
 Rich text and kanban boards reach Claude as Markdown. When Claude rewrites a
 rich text document, formatting that Markdown cannot express (colours,

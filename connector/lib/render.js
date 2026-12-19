@@ -143,6 +143,64 @@ const renderDeck = (viewUrl, { which, images = true, ...opts } = {}) => {
     return job;
 };
 
+// Documents made in JezoDrive's Office editors (sheet, doc, presentation)
+// keep their content in OnlyOffice's own format plus a list of changes that
+// only the editor itself can apply. So this opens the document's view link in
+// the real editor and uses its own Export (File > Export), which produces a
+// .xlsx, .docx or .pptx with every change. The editor needs a lot of memory,
+// so it only runs when enough is free.
+const OFFICE_TIMEOUT = 120000;
+const freeMb = () => {
+    try {
+        const m = /MemAvailable:\s+(\d+) kB/.exec(require('fs').readFileSync('/proc/meminfo', 'utf8'));
+        if (m) { return Math.round(Number(m[1]) / 1024); }
+    } catch (e) { /* not Linux */ }
+    return Math.round(require('os').freemem() / 1048576);
+};
+const OFFICE_EXT = { sheet: 'xlsx', doc: 'docx', presentation: 'pptx' };
+
+const exportOffice = (viewUrl, app, opts = {}) => {
+    const job = queue.then(async () => {
+        const need = Number(opts.officeMinMb || 700);
+        const free = freeMb();
+        if (!browserPromise && free < need) {
+            const err = new Error(`Reading a ${app} made in JezoDrive needs the Office editor, which needs about ${need} MB of free memory; this server has ${free} MB free. ` +
+                `Ask the owner to export it (File > Export > .${OFFICE_EXT[app]}) and upload the file to the Claude folder; uploaded Office files can be read.`);
+            err.code = 'NO_MEMORY';
+            throw err;
+        }
+        const browser = await getBrowser(opts);
+        const ctx = await browser.newContext({
+            viewport: { width: 1280, height: 900 }, acceptDownloads: true,
+            ignoreHTTPSErrors: Boolean(opts.ignoreHTTPSErrors),
+        });
+        try {
+            const page = await ctx.newPage();
+            await page.goto(viewUrl, { timeout: LOAD_TIMEOUT });
+            const outer = page.frameLocator('#sbox-iframe');
+            await outer.locator('iframe[name="frameEditor"]').first().waitFor({ state: 'attached', timeout: OFFICE_TIMEOUT });
+            const exportLink = outer.locator('a.cp-toolbar-icon-export').first();
+            await exportLink.waitFor({ state: 'attached', timeout: OFFICE_TIMEOUT });
+            // The editor applies the changes after it appears; Export before
+            // that would miss them. It is ready when the loading screen is gone.
+            await outer.locator('#cp-loading').waitFor({ state: 'hidden', timeout: OFFICE_TIMEOUT }).catch(() => {});
+            await page.waitForTimeout(3000);
+            const download = page.waitForEvent('download', { timeout: OFFICE_TIMEOUT });
+            download.catch(() => {}); // when a step below fails first
+            await exportLink.dispatchEvent('click'); // works in every language, menu closed
+            await outer.locator('.alertify button.ok').first().click({ timeout: 15000 });
+            const d = await download;
+            const file = await d.path();
+            if (!file) { throw new Error('The Office editor did not produce a file.'); }
+            return { buffer: require('fs').readFileSync(file), ext: OFFICE_EXT[app] };
+        } finally {
+            await ctx.close().catch(() => {});
+        }
+    });
+    queue = job.catch(() => {});
+    return job;
+};
+
 // Starts Chromium (as the service runs it) and loads url. For the deploy check.
 const selfTest = (url, opts = {}) => {
     const job = queue.then(async () => {
@@ -168,4 +226,4 @@ const close = () => {
     return Promise.resolve();
 };
 
-module.exports = { renderDeck, selfTest, close, available: () => Boolean(loadPlaywright()) };
+module.exports = { renderDeck, exportOffice, OFFICE_EXT, selfTest, close, available: () => Boolean(loadPlaywright()) };

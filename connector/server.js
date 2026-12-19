@@ -39,6 +39,8 @@ const settings = (env = process.env) => {
             chromiumPath: env.JD_CHROMIUM || undefined,
             // On the server, Chromium reaches the site through local nginx.
             hostsToLocal: env.JD_RENDER_LOCAL === 'on' ? [env.MAIN_DOMAIN, env.SANDBOX_DOMAIN, env.EMBED_DOMAIN].filter(Boolean) : [],
+            // Free memory the Office editor needs before it is started (MB).
+            officeMinMb: Number(env.JD_OFFICE_MIN_MB || 700),
         },
     };
 };

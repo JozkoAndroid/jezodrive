@@ -103,6 +103,8 @@ error here the day it happens: what broke, why, the fix, how to avoid it.
 | Embeds "unfinished" when not taking pictures | Lazy iframes never load off screen | Scroll each slide into view | Lazy content needs to be on screen |
 | **(owner)** "This sign-in page has expired" after entering the connector password | Open sign-in pages lived only in memory; every deploy restarts the connector | The page carries its own signed request; codes kept in `state.json`; the connector restarts only when it changed | Nothing a person is in the middle of may live only in memory |
 | Claude had to sign in again after a lost answer | Refresh tokens were single use with no grace | Old refresh token works 2 more minutes | Assume any answer can be lost |
+| Claude could not read sheets, docs or presentations made in JezoDrive | Their content is OnlyOffice's format plus changes only the editor can apply; x2t alone misses the changes | The connector opens the document in the real editor (headless) and uses its Export; needs about 700 MB free, so not on the 1 GB server | Check where an app really keeps its content before promising to read it |
+| Headless export never downloaded | Waited for `.btn-primary`; the dialog's OK button is `button.ok`; the pending download promise then crashed the process | Click `button.ok`; catch the download promise | List a dialog's buttons before clicking by class |
 
 
 ## Drive, design, office, PDF

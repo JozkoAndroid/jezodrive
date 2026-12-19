@@ -6,6 +6,7 @@ const { Hash, UserObject, Netflux, Listmap, ChainPad, Crypto } = require('./cryp
 const Pads = require('./pads');
 const Files = require('./files');
 const F = require('./formats');
+const OFFICE_APPS = ['sheet', 'doc', 'presentation']; // JezoDrive's Office editors
 
 const LOAD_TIMEOUT = 30000;
 
@@ -156,6 +157,7 @@ class Drive {
     _checkApp(app) {
         if (!F.SUPPORTED_APPS.includes(app)) {
             if (app === 'file') { throw new Error('Uploaded files can be read but not changed. Create a new document instead.'); }
+            if (OFFICE_APPS.includes(app)) { throw new Error(`This ${app} was made in JezoDrive's Office editor: Claude can read it but not change it. Create a new document instead.`); }
             throw new Error(`This is a ${app || 'unknown'} document; Claude can read and write slides, Markdown, code, rich text and kanban documents, and read uploaded files.`);
         }
     }
@@ -168,9 +170,11 @@ class Drive {
         return { edit: secret.keys.signKey ? mk(h.editHash) : undefined, view: mk(h.viewHash) };
     }
 
-    async read(ref) {
+    // opts.office(viewUrl, app): exports a JezoDrive Office document (render.js).
+    async read(ref, opts = {}) {
         const doc = await this.resolve(ref);
         if (doc.app === 'file') { return this._readFile(doc); }
+        if (OFFICE_APPS.includes(doc.app)) { return this._readOffice(doc, opts.office); }
         this._checkApp(doc.app);
         const raw = await Pads.read(await this.network(), doc.hash);
         if (!raw) { throw new Error('This document is empty or does not exist any more.'); }
@@ -197,6 +201,27 @@ class Drive {
             if (this._fileCache.size > 8) { this._fileCache.delete(this._fileCache.keys().next().value); }
         }
         return Object.assign({ links: { view: `${this.origin}${doc.href.replace(/^https?:\/\/[^/]+/, '')}` } }, out);
+    }
+
+    // Office documents made in JezoDrive: exported by the real editor, then
+    // read like an uploaded .xlsx/.docx/.pptx. Kept for a minute for paging.
+    async _readOffice(doc, office) {
+        if (!office) {
+            const ext = { sheet: 'xlsx', doc: 'docx', presentation: 'pptx' }[doc.app];
+            throw new Error(`Reading a ${doc.app} made in JezoDrive needs the Office editor running on the server, which is switched off here (JD_RENDER=off, set on servers with less than 2 GB of memory). ` +
+                `Ask the owner to export it (File > Export > .${ext}) and upload the file to the Claude folder; uploaded Office files can be read.`);
+        }
+        const key = `office:${doc.hash}`;
+        let out = this._fileCache.get(key);
+        if (!out || out.at < Date.now() - 60000) {
+            const links = this.links(doc.href);
+            const { buffer, ext } = await office(links.view, doc.app);
+            const ex = await Files.extract({ metadata: { name: `document.${ext}`, type: '' }, content: buffer });
+            out = { at: Date.now(), id: doc.id, path: doc.path, title: doc.title, type: doc.app, info: `made in JezoDrive's Office editor, read-only for Claude`, text: ex.text || '', links };
+            this._fileCache.set(key, out);
+            if (this._fileCache.size > 8) { this._fileCache.delete(this._fileCache.keys().next().value); }
+        }
+        return out;
     }
 
     async _change(ref, fn) {

@@ -20,7 +20,7 @@ const INSTRUCTIONS = `JezoDrive is the owner's document drive (a CryptPad server
 - For small changes use edit_document (cheaper than rewriting with write_document).
 - Before you write or restyle slides, call slides_guide once in the conversation. After writing slides, run check_slides and fix what it reports.
 - For new documents use slides or markdown. Use richtext or kanban only when the owner asks for them.
-- Uploaded files (PDF, Office, OpenDocument, images) can be read, not changed.
+- Uploaded files (PDF, Office, OpenDocument, images) and documents made in JezoDrive's Office editor (sheet, doc, presentation) can be read, not changed. Reading an Office editor document takes about 15 seconds.
 - Rich text and kanban boards are shown as Markdown. Rich text formatting that Markdown cannot express (colours, alignment) is lost when you rewrite a document.
 - When you create a document, give the owner its edit link. Share the view link only if they ask for one.`;
 
@@ -40,7 +40,7 @@ const PAGE = 40000; // characters per read_document answer
 const docRef = z.string().min(1).describe('Document id from list_documents, or a full document link from this server');
 
 const header = (d) => {
-    const kind = d.type === 'file' ? `uploaded file${d.info ? `, ${d.info}` : ''}` : d.type;
+    const kind = d.type === 'file' ? `uploaded file${d.info ? `, ${d.info}` : ''}` : `${d.type}${d.info ? `, ${d.info}` : ''}`;
     const lines = [`${d.title || 'Untitled'} (${kind}${d.language && d.type === 'code' ? `, ${d.language}` : ''}${d.id ? `, id ${d.id}` : ''}${d.path ? `, folder ${d.path}` : ''})`];
     if (d.links.edit) { lines.push(`Edit link: ${d.links.edit}`); }
     if (d.links.view) { lines.push(`View link: ${d.links.view}`); }
@@ -85,14 +85,14 @@ const createServer = (getDrive, renderOpts = {}) => {
 
     server.registerTool('read_document', {
         title: 'Read a document',
-        description: 'Read a document as text: slides and Markdown as Markdown, code as code, rich text and kanban boards as Markdown. Uploaded files: PDF, Word, PowerPoint, Excel and OpenDocument as text, images as pictures. Long text comes in parts; pass offset to continue.',
+        description: 'Read a document as text: slides and Markdown as Markdown, code as code, rich text and kanban boards as Markdown. Sheets, documents and presentations made in JezoDrive\'s Office editor, and uploaded PDF, Word, PowerPoint, Excel and OpenDocument files, as text (read-only); images as pictures. Long text comes in parts; pass offset to continue.',
         inputSchema: {
             document: docRef,
             offset: z.number().int().min(0).optional().describe('Character offset to continue a long document'),
         },
         annotations: { readOnlyHint: true, openWorldHint: false },
     }, run(async ({ document, offset = 0 }) => {
-        const d = await getDrive().read(document);
+        const d = await getDrive().read(document, { office: renderOpts.enabled === false ? null : (url, app) => Render.exportOffice(url, app, renderOpts) });
         if (d.image) {
             return { content: [{ type: 'text', text: header(d) }, { type: 'image', data: d.image, mimeType: d.mime }] };
         }
