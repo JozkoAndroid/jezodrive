@@ -70,6 +70,8 @@ error here the day it happens: what broke, why, the fix, how to avoid it.
 | Deleting an account gave ENOENT | Accounts that never opened their drive have no pin list | Fall back to archiving the login block | Test admin actions on a brand-new account |
 | Slovak admin texts used "ty" | Written by hand, the file uses the formal "vy" | Rewrote them formal | Check SK formality in every new string |
 | Admin account table scrolled sideways on phones | Four columns in 390 px | Cards on phones, labels from `data-label` | Look at every new table on a phone |
+| Four different sign-in designs | Login, register, install and the connector page each kept their upstream or quick look | One `.jd_auth()` look; the connector page copies it | Compare sibling pages side by side |
+| New sign-in styles did nothing inside the form | Upstream rules use `#userForm`; an id outweighs any number of classes | Put the new rules under `.cp-container #userForm` too | Read the specificity of the rule you override |
 
 
 ## Loading bug (CryptPad upstream)
@@ -99,6 +101,9 @@ error here the day it happens: what broke, why, the fix, how to avoid it.
 | Host check failed behind nginx | `$host` has no port | Compare `req.hostname` | Test behind the real proxy |
 | Connector ignored SIGTERM with Chromium running | Playwright's own signal handlers | `handleSIGTERM: false`, own handler | Test `systemctl restart` timing |
 | Embeds "unfinished" when not taking pictures | Lazy iframes never load off screen | Scroll each slide into view | Lazy content needs to be on screen |
+| **(owner)** "This sign-in page has expired" after entering the connector password | Open sign-in pages lived only in memory; every deploy restarts the connector | The page carries its own signed request; codes kept in `state.json`; the connector restarts only when it changed | Nothing a person is in the middle of may live only in memory |
+| Claude had to sign in again after a lost answer | Refresh tokens were single use with no grace | Old refresh token works 2 more minutes | Assume any answer can be lost |
+
 
 ## Drive, design, office, PDF
 

@@ -150,4 +150,229 @@
             .cp-footer-left, .cp-footer-center, .cp-footer-right { justify-content: center; }
         }
     }
+
+    .jd_auth();
+}
+
+// One look for every sign-in page: log in, register (closed or with an
+// invitation), first admin (/install/). The Claude connector's sign-in page
+// (connector/lib/auth.js) copies it. Called from .jd_pages(), so selectors
+// start with body.html; the form rules sit under .cp-container #userForm to
+// beat the upstream page styles, which use the same id.
+.jd_auth () {
+    &.cp-page-login, &.cp-page-register, &.cp-page-install {
+        .cp-container {
+            width: 100%;
+            max-width: 440px;
+            margin: 0 auto;
+            padding: 32px 16px 48px;
+            min-height: 0;
+            .row {
+                display: block;
+                margin: 0;
+            }
+            [class*="col-md-"] {
+                flex: none;
+                width: 100%;
+                max-width: none;
+                padding: 0;
+            }
+            .col-md-3, .cp-closed-filler {
+                display: none;
+            }
+            .cp-page-title {
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                gap: 12px;
+                margin: 8px 0 20px;
+                padding: 0;
+                &::before {
+                    content: "";
+                    .jd_logo_mask('/customize/logo/favicon.svg');
+                    width: 48px;
+                    height: 48px;
+                    color: @jd_ink;
+                }
+                h1 {
+                    margin: 0;
+                    font-family: @jd_font_head;
+                    font-size: 32px;
+                    font-weight: 600;
+                    line-height: 1.15;
+                    color: @jd_text;
+                    text-align: center;
+                }
+            }
+            // The card
+            #userForm, .cp-restricted-registration {
+                display: flex;
+                flex-direction: column;
+                align-items: stretch;
+                margin: 0;
+                padding: 24px;
+                border: 1px solid @jd_border;
+                border-radius: 16px;
+                background-color: @jd_raise;
+                box-shadow: none;
+                color: @jd_text;
+                text-align: left;
+                @media (max-width: 420px) {
+                    padding: 20px 16px;
+                }
+            }
+            #userForm.cp-hidden { display: none; }
+            .cp-restricted-registration p {
+                margin: 0;
+                font-size: 16px;
+                line-height: 1.5;
+                text-align: left;
+            }
+            #userForm {
+                .cp-login-instance, .cp-register-instance {
+                    margin: 0 0 16px;
+                    color: @jd_muted;
+                    font-size: 15px;
+                    line-height: 1.45;
+                    text-align: left;
+                    // "Why register?" pointed to a feature list we do not ship
+                    a, br { display: none; }
+                }
+                .big-container {
+                    display: flex;
+                    flex-direction: column;
+                    gap: 14px;
+                    margin: 0;
+                }
+                .input-container, .jd-auth-field {
+                    display: flex;
+                    flex-direction: column;
+                    align-items: stretch;
+                    gap: 6px;
+                    margin: 0;
+                    input { margin: 0; }
+                }
+                // install.js puts its fields straight into the form
+                .jd-auth-field + .jd-auth-field { margin-top: 14px; }
+                // install/main.js hides the token input when the link carries it
+                .jd-auth-field:has(input[style*="display: none"]) { display: none; }
+                .jd-auth-field:has(input[style*="display: none"]) + .jd-auth-field { margin-top: 0; }
+                label.cp-default-label, label.cp-register-label, label.jd-auth-label {
+                    display: block;
+                    margin: 0;
+                    font-size: 14px;
+                    font-weight: 600;
+                    color: @jd_text;
+                }
+                .form-control {
+                    width: 100%;
+                    height: 44px;
+                    margin: 0;
+                    padding: 0 12px;
+                    border: 1px solid @jd_border;
+                    border-radius: 10px;
+                    background-color: @jd_bg;
+                    color: @jd_text;
+                    font-size: 16px; // 16 px: phones do not zoom in on focus
+                    box-shadow: none;
+                    // The label above says it already
+                    &::placeholder { color: transparent; }
+                    &:focus {
+                        border-color: @jd_ink;
+                        outline: 2px solid @jd_focus;
+                        outline-offset: 1px;
+                    }
+                }
+                .checkbox-container {
+                    margin: 16px 0 0;
+                    color: @jd_text;
+                }
+                .extra {
+                    display: flex;
+                    flex-direction: column-reverse;
+                    align-items: stretch;
+                    gap: 14px;
+                    margin: 20px 0 0;
+                    a#register {
+                        align-self: center;
+                        padding: 8px;
+                        color: @jd_text;
+                        text-decoration: underline;
+                        text-underline-offset: 3px;
+                    }
+                }
+                button.login, button#register {
+                    width: 100%;
+                    min-width: 0;
+                    min-height: 48px;
+                    margin: 20px 0 0;
+                    padding: 0 16px;
+                    border: 0;
+                    border-radius: 10px;
+                    background-color: @jd_ink;
+                    color: @jd_on-ink;
+                    font-size: 16px;
+                    font-weight: 600;
+                    &:hover { background-color: @jd_ink; opacity: 0.9; }
+                    &:focus-visible { outline: 2px solid @jd_focus; outline-offset: 2px; }
+                }
+                .extra button.login { margin: 0; }
+            }
+            // Notes under the card
+            .cp-login-encryption {
+                margin: 16px 0 0;
+                color: @jd_muted;
+                font-size: 14px;
+                line-height: 1.5;
+            }
+            .row.cp-register-det {
+                display: flex;
+                flex-direction: column;
+                margin: 0;
+                .cp-reg-form { order: -1; }
+            }
+            .cp-register-det #data {
+                margin: 20px 0 0;
+                h2 {
+                    margin: 0 0 8px;
+                    font-family: @jd_font_head;
+                    font-size: 18px;
+                    font-weight: 600;
+                    color: @jd_text;
+                }
+                ul.cp-notes-list {
+                    margin: 0;
+                    padding: 0;
+                    list-style: none;
+                }
+                li {
+                    position: relative;
+                    display: block;
+                    margin: 0 0 8px;
+                    padding-left: 24px;
+                    color: @jd_muted;
+                    font-size: 14px;
+                    line-height: 1.5;
+                    > .lucide, > svg, > .fa {
+                        position: absolute;
+                        left: 0;
+                        top: 3px;
+                        width: 16px;
+                        height: 16px;
+                        margin: 0;
+                    }
+                }
+                .red {
+                    background: none;
+                    color: @jd_text;
+                    font-weight: 600;
+                    // the upstream text has no space before it
+                    &::before { content: " "; }
+                }
+            }
+        }
+    }
+    // Register: the "invite only" card without an invitation, the form with one
+    &.cp-page-register.cp-register-closed .cp-container .row.cp-register-det { display: none; }
+    &.cp-page-register:not(.cp-register-closed) .cp-container .cp-restricted-registration { display: none; }
 }

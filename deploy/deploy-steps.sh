@@ -193,7 +193,20 @@ fi
 
 step "Restart"
 systemctl restart cryptpad.service
-systemctl restart jezodrive-connector.service
+# The Claude connector restarts only when its code, the CryptPad parts it
+# loads or its settings changed: a restart drops Claude's calls for a moment.
+# Sign-ins under way survive a restart (connector/lib/auth.js).
+conn_hash=$(cd "$APP" && { find connector src/common -type f -not -path 'connector/node_modules/*' -print0 \
+    | sort -z | xargs -0 sha256sum; cat node_modules/.jezodrive-installed connector/node_modules/.jezodrive-installed \
+    /etc/systemd/system/jezodrive-connector.service /etc/jezodrive/jezodrive.env 2>/dev/null || true; } | sha256sum | cut -d' ' -f1)
+if [ "$(cat /run/jezodrive-connector.code 2>/dev/null || true)" != "$conn_hash" ] \
+    || ! systemctl is-active --quiet jezodrive-connector.service; then
+    systemctl restart jezodrive-connector.service
+    printf '%s\n' "$conn_hash" > /run/jezodrive-connector.code
+    echo "connector restarted"
+else
+    echo "connector unchanged, not restarted"
+fi
 # The site check (server-watchdog.yml) runs this deploy to repair a site
 # that is down: start nginx too when it has stopped.
 systemctl is-active --quiet nginx.service || systemctl restart nginx.service || true

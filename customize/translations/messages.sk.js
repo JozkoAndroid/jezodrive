@@ -63,7 +63,7 @@ define(['/common/translations/messages.sk.js'], function (Messages) {
     Messages.jd_themeAuto = "Automaticky";
 
     // JezoDrive: invite only (deploy-steps.sh closes registration)
-    Messages.register_registrationIsClosed = "JezoDrive je len na pozvánku. Požiadaj toho, kto ho spravuje, o odkaz s pozvánkou.";
+    Messages.register_registrationIsClosed = "JezoDrive je len na pozvánku. Požiadajte toho, kto ho spravuje, o odkaz s pozvánkou.";
 
     Messages.jd_storageUsed = "Využité: {0}";
 

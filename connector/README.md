@@ -32,7 +32,7 @@ alignment) is lost. Small edits inside one run of text keep all formatting.
    sudo jezodrive-connector set-password
    ```
    This password is only for connecting Claude. Make it different from your
-   JezoDrive password.
+   JezoDrive password (why: see "Why a separate password" below).
 2. In JezoDrive, log in and create a shared folder named `Claude`
    (New > Shared folder).
 3. Right-click the folder > Share > Link > choose **Edit** > Copy link.
@@ -67,6 +67,24 @@ claude mcp add --transport http jezodrive https://jezodrive.duckdns.org/claude/m
 Then run `/mcp` inside Claude Code, pick `jezodrive` and sign in in the browser.
 
 Claude stays signed in. The sign-in lasts 60 days from the last use.
+
+## Why a separate password
+
+- Your JezoDrive password never leaves your browser. It turns into the keys
+  that unlock your account, and the server never sees it, so the server
+  cannot check it for Claude.
+- The connector holds only the link to your Claude folder. With the separate
+  password, Claude can reach that folder and nothing else of your account.
+- You can change it or sign Claude out without touching your account.
+
+## Why it stays connected
+
+- Sign-in pages under way survive a restart of the connector: the page
+  carries its own signed request, and codes are kept in `state.json`.
+- When Claude renews its access and the answer is lost, the old renewal
+  token works for 2 more minutes, so Claude does not have to sign in again.
+- Deploys restart the connector only when its code or settings changed.
+- The MCP endpoint keeps no session, so any call can go to a fresh process.
 
 ## Take access away
 
@@ -112,7 +130,9 @@ type in a document while Claude edits it, both changes are kept.
     minutes without use. Set `JD_RENDER=off` in
     `/etc/jezodrive/jezodrive.env` to switch it off on a small server.
   - The deploy health check prints a "slide previews" line.
-- `lib/auth.js`: the OAuth provider. Tokens are stored only as SHA-256 hashes.
+- `lib/auth.js`: the OAuth provider and the sign-in page (same look as the
+  drive's sign-in pages, English, German or Slovak from the browser).
+  Tokens and codes are stored only as SHA-256 hashes.
   - Redirects are only allowed to claude.ai, claude.com and loopback
     addresses.
   - After 5 wrong passwords, sign-in is locked for 15 minutes.
@@ -120,14 +140,14 @@ type in a document while Claude edits it, both changes are kept.
 - Service: `deploy/systemd/jezodrive-connector.service`, user `jdconnector`,
   port 3100. Data is in `/var/lib/jezodrive-connector`:
   - `config.json`: password hash and folder link.
-  - `state.json`: clients and token hashes.
+  - `state.json`: clients, token and code hashes, the key that signs open
+    sign-in pages.
   - This folder is not backed up. If it is lost, run the set-up again.
 - nginx sends `/claude/` and `/.well-known/oauth-` to it
   (`deploy/nginx/jezodrive.conf.template`).
 
 Your account pins the pads Claude creates the next time your drive is open.
-Until then they are unpinned, and CryptPad removes unpinned pads after 90
-days without use.
+Nothing is removed for not being used (docs/STORAGE.md, "Deleting").
 
 ## Tests
 

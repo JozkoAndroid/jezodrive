@@ -147,14 +147,15 @@ const form = (o) => new URLSearchParams(o).toString();
             assert.ok(r.content.some((c) => (c.type === 'text' && c.text.length > 50) || c.type === 'image'));
         });
     }
-    await step('refresh token rotates', async () => {
+    await step('refresh token rotates (the old one still works for 2 minutes)', async () => {
         const r = await fetch(asm.token_endpoint, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' },
             body: form({ grant_type: 'refresh_token', refresh_token: tokens.refresh_token, client_id: client.client_id }) });
         const t2 = await r.json();
         assert.strictEqual(r.status, 200, JSON.stringify(t2));
         const reuse = await fetch(asm.token_endpoint, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' },
             body: form({ grant_type: 'refresh_token', refresh_token: tokens.refresh_token, client_id: client.client_id }) });
-        assert.strictEqual(reuse.status, 400);
+        // A lost answer must not sign Claude out: the old token works once more.
+        assert.strictEqual(reuse.status, 200);
         await mcp.close();
         mcp = await connect(t2.access_token);
         assert.match(await call('list_documents', {}), /E2E deck/);

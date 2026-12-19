@@ -81,3 +81,58 @@ test('redirect allow-list', () => {
     assert.ok(!redirectAllowed('https://evil.example/cb'));
     assert.ok(redirectAllowed('https://example.org/cb', ['example.org']));
 });
+
+test('sign-in survives a connector restart; refresh tokens have a short grace', async () => {
+    const os = require('os');
+    const fs = require('fs');
+    const path = require('path');
+    const { Provider } = require('../lib/auth');
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'jd-auth-'));
+    const file = path.join(dir, 'state.json');
+    const passwordHash = hashPassword('pw for the test');
+    const make = () => new Provider({ file, getConfig: () => ({ passwordHash }), loginPath: '/claude/oauth/login' });
+    const fakeRes = (headers) => {
+        const res = { req: { headers: headers || {} }, statusCode: 200, h: {}, body: '', loc: '' };
+        res.setHeader = (k, v) => { res.h[k] = v; };
+        res.status = (c) => { res.statusCode = c; return res; };
+        res.type = () => res;
+        res.send = (b) => { res.body = b; return res; };
+        res.redirect = (c, l) => { res.statusCode = c; res.loc = l; };
+        return res;
+    };
+    let p = make();
+    const client = p.clientsStore.registerClient({ client_id: 'c1', client_name: 'Claude', redirect_uris: ['https://claude.ai/api/mcp/auth_callback'], client_id_issued_at: 1 });
+    const params = { redirectUri: 'https://claude.ai/api/mcp/auth_callback', codeChallenge: 'ch', state: 'st', scopes: [] };
+    const r1 = fakeRes({ 'accept-language': 'sk-SK,sk;q=0.9,en;q=0.5' });
+    await p.authorize(client, params, r1);
+    assert.match(r1.body, /lang="sk"/);
+    assert.match(r1.h['Content-Security-Policy'], /form-action 'self' https:\/\/claude\.ai/);
+    const pending = /name="pending" value="([^"]+)"/.exec(r1.body)[1];
+
+    p = make(); // restart between showing the page and the sign-in
+    const r2 = fakeRes();
+    p.login({ headers: {}, body: { pending, password: 'pw for the test' } }, r2);
+    assert.strictEqual(r2.statusCode, 302);
+    const code = new URL(r2.loc).searchParams.get('code');
+    assert.strictEqual(new URL(r2.loc).searchParams.get('state'), 'st');
+
+    const r3 = fakeRes(); // the same page cannot be used twice
+    p.login({ headers: {}, body: { pending, password: 'pw for the test' } }, r3);
+    assert.strictEqual(r3.statusCode, 400);
+    assert.match(r3.body, /expired/);
+    const r4 = fakeRes(); // a forged page is refused
+    p.login({ headers: {}, body: { pending: pending.replace(/.$/, (c) => (c === 'A' ? 'B' : 'A')), password: 'pw for the test' } }, r4);
+    assert.strictEqual(r4.statusCode, 400);
+
+    p = make(); // restart between the sign-in and the token request
+    assert.strictEqual(await p.challengeForAuthorizationCode(client, code), 'ch');
+    const tok = await p.exchangeAuthorizationCode(client, code, 'v', params.redirectUri);
+    await assert.rejects(p.exchangeAuthorizationCode(client, code, 'v', params.redirectUri));
+    await p.verifyAccessToken(tok.access_token);
+
+    const t2 = await p.exchangeRefreshToken(client, tok.refresh_token);
+    const t3 = await p.exchangeRefreshToken(client, tok.refresh_token); // answer to t2 was lost
+    assert.notStrictEqual(t2.access_token, t3.access_token);
+    await p.verifyAccessToken(t3.access_token);
+    fs.rmSync(dir, { recursive: true, force: true });
+});
