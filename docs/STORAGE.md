@@ -74,6 +74,11 @@ Nightly at 03:30 (`deploy/bin/jezodrive-backup`), two top folders:
 - `JezoDrive files`: the owner's drive as normal files (rich text .html,
   slides and Markdown .md, sheets and documents in their Office format,
   uploads as they are, folders as in the drive). This is the folder to open.
+  It can live in a second MEGA account of its own: run
+  `sudo jezodrive-files-account` on the server and type that account's login
+  there (no two-factor login). The backup then uploads it there and removes it
+  from the first account; if the second account fails, the backup still
+  succeeds and the copy tries again the next night.
 - `jezodrive-backups`: the server backup, encrypted, with technical names.
   Only for restoring; its `READ ME.txt` says so in plain words.
 

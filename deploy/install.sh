@@ -234,7 +234,7 @@ note "code: $APP   data: $DATA   settings: $ETC"
 
 install_helpers() {
     local f changed=0
-    for f in jezodrive-deploy jezodrive-duckdns jezodrive-backup jezodrive-restore jezodrive-status jezodrive-connector; do
+    for f in jezodrive-deploy jezodrive-duckdns jezodrive-backup jezodrive-restore jezodrive-status jezodrive-connector jezodrive-files-account; do
         install -o root -g root -m 755 "$APP/deploy/bin/$f" "/usr/local/bin/$f"
     done
     for f in "$APP"/deploy/systemd/*; do

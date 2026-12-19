@@ -38,7 +38,7 @@ sync_file() {
 step "Server helpers and services"
 # jq: used by jezodrive-backup and jezodrive-status.
 command -v jq >/dev/null || apt-get install -y -q jq >/dev/null || echo "could not install jq (apt busy?); next deploy tries again"
-for f in jezodrive-deploy jezodrive-duckdns jezodrive-backup jezodrive-restore jezodrive-status jezodrive-connector; do
+for f in jezodrive-deploy jezodrive-duckdns jezodrive-backup jezodrive-restore jezodrive-status jezodrive-connector jezodrive-files-account; do
     sync_file "$APP/deploy/bin/$f" "/usr/local/bin/$f" 755 || true
 done
 units_changed=0

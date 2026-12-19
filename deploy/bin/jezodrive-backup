@@ -17,7 +17,8 @@
 #                       everything else, small: logins (block/), pins,
 #                       decrees, the connector, config (kept KEEP_DAYS days)
 # The owner's drive as normal files goes to its own top folder,
-# "JezoDrive files/", so it is the one folder a person opens on MEGA:
+# "JezoDrive files/", in a second MEGA account if one is set up
+# (sudo jezodrive-files-account), so it is the one folder a person opens:
 # documents exported like Settings > Download my drive, uploads as they are,
 # newest copy only. Made in the owner's browser (www/common/jd-readable.js),
 # unpacked by the connector in /var/lib/jezodrive-connector/readable.
@@ -31,6 +32,7 @@ set -euo pipefail
 
 REMOTE="jezodrive-mega"
 DEST="${REMOTE}:jezodrive-backups"
+FILES_REMOTE="jezodrive-files"            # optional second MEGA account
 FILES_DEST="${REMOTE}:JezoDrive files"
 KEEP_DAYS=14
 RCLONE_CONF=${RCLONE_CONF:-/root/.config/rclone/rclone.conf}
@@ -121,22 +123,39 @@ echo "Mirror updated: mirror/"
 # 2b. The readable copy, newest only (no changes/ history: it is not needed
 #     to restore). Size-only like above; files that changed but kept their
 #     size are listed by the connector and uploaded again by name.
+#     It goes to the second MEGA account (remote jezodrive-files, set up with
+#     sudo jezodrive-files-account) when there is one, otherwise next to the
+#     backup. A failure here is reported but does not fail the backup.
 CONN="$ROOT/var/lib/jezodrive-connector"
+files_where="next to the backup"
+if rc listremotes 2>/dev/null | grep -qx "${FILES_REMOTE}:"; then
+    FILES_DEST="${FILES_REMOTE}:JezoDrive files"
+    files_where="second MEGA account"
+fi
 if [ -d "$CONN/readable" ]; then
     sending="$CONN/readable-changed.sending"
     if [ -f "$CONN/readable-changed.txt" ]; then
         mv "$CONN/readable-changed.txt" "$tmp/readable-changed.txt"
         cat "$tmp/readable-changed.txt" >> "$sending"
     fi
+    files_ok=yes
     rc sync "$CONN/readable" "$FILES_DEST" \
-        --size-only --retries 3 --transfers 4 --stats-one-line --stats 0
-    if [ -s "$sending" ]; then
+        --size-only --retries 3 --transfers 4 --stats-one-line --stats 0 || files_ok=no
+    if [ "$files_ok" = yes ] && [ -s "$sending" ]; then
         sort -u "$sending" > "$tmp/readable-send.txt"
         rc copy "$CONN/readable" "$FILES_DEST" --files-from-raw "$tmp/readable-send.txt" \
-            --ignore-times --no-traverse --retries 3 --stats-one-line --stats 0
+            --ignore-times --no-traverse --retries 3 --stats-one-line --stats 0 || files_ok=no
     fi
-    rm -f "$sending"
-    echo "Readable copy updated: JezoDrive files/"
+    if [ "$files_ok" = yes ]; then
+        rm -f "$sending"
+        echo "Readable copy updated: JezoDrive files ($files_where)"
+        # Moved to the second account: free the space in the backup account
+        if [ "$files_where" != "next to the backup" ]; then
+            rc purge "${REMOTE}:JezoDrive files" 2>/dev/null || true
+        fi
+    else
+        echo "WARNING: the readable copy could not be uploaded ($files_where); the next night tries again" >&2
+    fi
 fi
 
 # 2c. A note for whoever opens the backup folder on MEGA.
@@ -153,7 +172,8 @@ link and version, come back after a failure.
   state/     logins, settings and the Claude connector, one file per night
 
 Your own documents as normal files you can open are in the folder
-"JezoDrive files" next to this one.
+"JezoDrive files": next to this one, or in the second MEGA account
+when one is set up (sudo jezodrive-files-account on the server).
 NOTE
 rc copyto "$tmp/READ ME.txt" "$DEST/READ ME.txt" --retries 3 || true
 rc purge "$DEST/readable" 2>/dev/null || true   # old place of JezoDrive files

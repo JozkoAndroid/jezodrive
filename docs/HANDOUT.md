@@ -192,6 +192,8 @@ with them by link.
   makes it once a day when you open JezoDrive; Settings > Advanced >
   Readable copy shows when, and makes one on request. It is for reading
   only; restoring uses the encrypted copy.
+  To keep it in a second MEGA account: on the server run
+  `sudo jezodrive-files-account` and type that account's email and password.
 - At 85 % of the disk or 80 % of MEGA, GitHub opens a "needs attention"
   issue and emails you. What to do then: [STORAGE.md](STORAGE.md), "When
   space runs low".

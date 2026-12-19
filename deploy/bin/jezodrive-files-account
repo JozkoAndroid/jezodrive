@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+# Second MEGA account for "JezoDrive files", the readable copy of the owner's
+# drive (documents as normal files, uploads as they are, folders as in the
+# drive). The encrypted server backup stays in the first account
+# (jezodrive-mega). The nightly backup (jezodrive-backup) uses this account
+# once it exists and then removes "JezoDrive files" from the first one.
+#
+#   sudo jezodrive-files-account           set up or change the login
+#   sudo jezodrive-files-account --remove  stop using it (the copy goes back
+#                                          next to the backup)
+#
+# The login is typed here, on the server, and saved only in rclone's config
+# (root only). Never paste it into a chat.
+set -euo pipefail
+
+RCLONE_CONF=${RCLONE_CONF:-/root/.config/rclone/rclone.conf}
+REMOTE=jezodrive-files
+rc() { rclone --config "$RCLONE_CONF" "$@"; }
+
+if [ "$(id -u)" != 0 ]; then echo "Run it with sudo: sudo jezodrive-files-account"; exit 1; fi
+
+if [ "${1:-}" = "--remove" ]; then
+    rc config delete "$REMOTE" >/dev/null 2>&1 || true
+    echo "Removed. From tonight the readable copy goes next to the backup again."
+    echo "The files already in the second MEGA account stay there until you delete them."
+    exit 0
+fi
+
+echo "Second MEGA account for JezoDrive files (your drive as normal files)."
+echo "Use a MEGA account WITHOUT two-factor login: the nightly job cannot type a code."
+echo
+install -d -m 700 "$(dirname "$RCLONE_CONF")"
+for attempt in 1 2 3; do
+    read -r -p "MEGA email of the second account: " user
+    read -r -s -p "Its MEGA password (not shown): " pass; echo
+    obscured=$(rclone obscure - <<< "$pass")
+    unset pass
+    rc config delete "$REMOTE" >/dev/null 2>&1 || true
+    (umask 077; printf '[%s]\ntype = mega\nuser = %s\npass = %s\n\n' "$REMOTE" "$user" "$obscured" >> "$RCLONE_CONF")
+    unset obscured
+    chmod 600 "$RCLONE_CONF"
+    if rc mkdir "$REMOTE:JezoDrive files" 2>/dev/null; then
+        echo "Login works."
+        read -r -p "Upload JezoDrive files there now? [Y/n] " now
+        if [ "${now:-Y}" != n ] && [ "${now:-Y}" != N ]; then
+            echo "Running the backup (a few minutes)..."
+            if systemctl start jezodrive-backup.service; then
+                echo "Done. Open the second MEGA account: the folder \"JezoDrive files\" is there."
+            else
+                echo "The backup reported a problem. Details: sudo journalctl -u jezodrive-backup -n 30"
+            fi
+        else
+            echo "It moves there with tonight's backup (03:30)."
+        fi
+        exit 0
+    fi
+    rc config delete "$REMOTE" >/dev/null 2>&1 || true
+    echo "Login failed (attempt $attempt of 3): wrong email or password, or two-factor login is on."
+done
+exit 1
