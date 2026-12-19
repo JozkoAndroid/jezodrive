@@ -2189,6 +2189,7 @@ define([
         if (padType !== 'teams' && accountName) {
             options.push({
                 tag: 'a',
+                attributes: {'class': 'jd-more-item'}, // JezoDrive: under More
                 content: h('span', [Icons.get('users')], Messages.type.teams),
                 action: function () {
                     Common.openURL('/teams/');
@@ -2198,6 +2199,7 @@ define([
         if (padType !== 'calendar' && accountName) {
             options.push({
                 tag: 'a',
+                attributes: {'class': 'jd-more-item'}, // JezoDrive: under More
                 content: h('span', [Icons.get('calendar')], Messages.calendar),
                 action: function () {
                     Common.openURL('/calendar/');
@@ -2253,6 +2255,7 @@ define([
                 'target': '_blank',
                 'rel': 'noopener',
                 'href': 'https://docs.cryptpad.org',
+                'class': 'jd-more-item', // JezoDrive: under More
             },
             content: h('span', [Icons.get('documentation')], Messages.docs_link)
         });
@@ -2284,6 +2287,7 @@ define([
 
         options.push({
             tag: 'a',
+            attributes: {'class': 'jd-more-item'}, // JezoDrive: under More
             content: h('span',[Icons.get('homepage')], Messages.homePage),
             action: function () {
                 Common.openURL('/index.html');
@@ -2347,7 +2351,7 @@ define([
             options.push({
                 tag: 'a',
                 attributes: {
-                    'class': 'cp-toolbar-menu-logout-everywhere',
+                    'class': 'cp-toolbar-menu-logout-everywhere jd-more-item', // JezoDrive: under More
                 },
                 content: h('span',[Icons.get('logout-everywhere')], Messages.logoutEverywhere),
                 action: function () {
@@ -2409,6 +2413,29 @@ define([
                 return true;
             };
         });
+        // JezoDrive: rarely used entries (Teams, Calendar, ...) fold away
+        // under "More", just above the log-out part
+        var jdMore = options.filter(function (o) {
+            return o && o.attributes && /\bjd-more-item\b/.test(o.attributes['class'] || '');
+        });
+        if (jdMore.length > 1) {
+            options = options.filter(function (o) { return jdMore.indexOf(o) === -1; });
+            var jdAt = options.map(function (o) { return o && o.tag; }).lastIndexOf('hr');
+            if (jdAt === -1) { jdAt = options.length; }
+            var jdToggle = {
+                tag: 'a',
+                attributes: {'class': 'jd-more-toggle', 'aria-expanded': 'false'},
+                content: h('span', [Icons.get('chevron-down'), Messages.jd_more]),
+                action: function (e) {
+                    var $menu = $(e.target).closest('.cp-dropdown-content');
+                    var open = !$menu.hasClass('jd-more-open');
+                    $menu.toggleClass('jd-more-open', open);
+                    $menu.find('a.jd-more-toggle').attr('aria-expanded', String(open));
+                    return false; // keep the menu open
+                }
+            };
+            options.splice.apply(options, [jdAt, 0, jdToggle].concat(jdMore));
+        }
         var dropdownConfigUser = {
             text: $userButton[0],
             options: options, // Entries displayed in the menu

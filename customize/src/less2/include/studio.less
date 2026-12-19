@@ -40,6 +40,14 @@
     }
     .studio_drive();
 
+    // User menu: rarely used entries fold away under More (common-ui-elements.js)
+    .cp-dropdown-content:not(.jd-more-open) li:has(> a.jd-more-item) { display: none !important; }
+    .cp-dropdown-content a.jd-more-toggle {
+        color: @jd_muted;
+        svg { transition: transform .15s; }
+    }
+    .cp-dropdown-content.jd-more-open a.jd-more-toggle svg { transform: rotate(180deg); }
+
     // New-document screen: Create is the one ink button; the chosen template
     // is marked like the selected drive folder (CryptPad's mixed colours were
     // unreadable in dark mode)

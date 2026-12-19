@@ -31,6 +31,7 @@ define(['/common/translations/messages.js'], function (Messages) {
 
     // Studio drive (DESIGN.md, "Words")
     Messages.jd_drive_continue = "Pick up where you left off";
+    Messages.jd_more = "More"; // user menu: rarely used entries
     Messages.jd_drive_recentFiles = "Recent files";
     Messages.fm_rootName = "My files";
 
