@@ -1,0 +1,113 @@
+/*
+ * SPDX-FileCopyrightText: 2026 JezoDrive contributors
+ *
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+
+// Quick open (Ctrl+K, File > Open a document): www/common/jd-quick-open.js
+@import (reference) "./colortheme-all.less";
+
+.studio_quickopen () {
+    .jd-qo {
+        position: fixed;
+        inset: 0;
+        z-index: 100200;
+        display: flex;
+        justify-content: center;
+        align-items: flex-start;
+        padding: 12vh 16px 16px;
+        font-family: inherit;
+    }
+    .jd-qo-backdrop {
+        position: absolute;
+        inset: 0;
+        background: fade(#000, 32%);
+    }
+    .jd-qo-panel {
+        position: relative;
+        width: 100%;
+        max-width: 600px;
+        max-height: 76vh;
+        display: flex;
+        flex-direction: column;
+        background: @jd_raise;
+        color: @jd_text;
+        border: 1px solid @jd_border;
+        border-radius: 14px;
+        box-shadow: 0 12px 40px fade(#000, 24%);
+        overflow: hidden;
+    }
+    .jd-qo-field {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 0 16px;
+        border-bottom: 1px solid @jd_rule;
+        svg { width: 20px; height: 20px; color: @jd_muted; flex: none; }
+        input.jd-qo-input {
+            flex: 1;
+            min-width: 0;
+            height: 56px !important;
+            border: 0 !important;
+            outline: none !important;
+            box-shadow: none !important;
+            background: transparent !important;
+            color: @jd_text !important;
+            font-size: 17px !important;
+            padding: 0 !important;
+            margin: 0;
+            &::-webkit-search-cancel-button { display: none; }
+        }
+    }
+    ul.jd-qo-list {
+        list-style: none;
+        margin: 0;
+        padding: 6px;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+    }
+    li.jd-qo-item {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        min-height: 44px;
+        padding: 6px 10px;
+        border-radius: 8px;
+        cursor: pointer;
+        > svg:first-child { width: 20px; height: 20px; flex: none; color: @jd_muted; }
+        .jd-qo-name {
+            flex: 1;
+            min-width: 0;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            font-size: 15px;
+        }
+        svg.jd-qo-star { width: 14px; height: 14px; flex: none; color: #d99a00; fill: currentColor; }
+        .jd-qo-meta {
+            flex: none;
+            max-width: 40%;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            color: @jd_muted;
+            font-size: 13px;
+        }
+        &.jd-qo-sel { background: @jd_hover; }
+    }
+    .jd-qo-status { padding: 18px 20px; color: @jd_muted; font-size: 15px; }
+    .jd-qo-hint {
+        padding: 8px 16px;
+        border-top: 1px solid @jd_rule;
+        color: @jd_muted;
+        font-size: 12px;
+    }
+    @media (max-width: 600px) {
+        .jd-qo { padding: 8px; }
+        .jd-qo-panel { max-height: 80vh; }
+        .jd-qo-hint { display: none; }
+        li.jd-qo-item { min-height: 48px; }
+        li.jd-qo-item .jd-qo-meta { max-width: 34%; }
+    }
+    @media (hover: none) { .jd-qo-hint { display: none; } }
+}

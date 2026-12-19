@@ -8,6 +8,7 @@
 // which every CryptPad app runs. App-specific restyles live next to the app.
 @import (reference) "./colortheme-all.less";
 @import (reference) "./studio-drive.less";
+@import (reference) "./studio-quickopen.less";
 
 // Logo <img>s (About dialog, support messages) follow the system's dark mode,
 // not the theme chosen in JezoDrive: flip them when the two differ, or they go
@@ -39,6 +40,7 @@
         }
     }
     .studio_drive();
+    .studio_quickopen();
 
     // User menu: rarely used entries fold away under More (common-ui-elements.js)
     .cp-dropdown-content:not(.jd-more-open) li:has(> a.jd-more-item) { display: none !important; }

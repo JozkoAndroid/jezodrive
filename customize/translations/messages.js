@@ -35,6 +35,12 @@ define(['/common/translations/messages.js'], function (Messages) {
     Messages.jd_star = "Star";
     Messages.jd_unstar = "Remove star";
     Messages.jd_starred = "Starred";
+    Messages.jd_quick_placeholder = "Type a document name";
+    Messages.jd_quick_title = "Open a document";
+    Messages.jd_quick_hint = "Arrow keys choose, Enter opens, Esc closes";
+    Messages.jd_quick_none = "No document matches";
+    Messages.jd_quick_empty = "No documents in My files yet";
+    Messages.jd_quick_menu = "Open a document";
     Messages.jd_drive_recentFiles = "Recent files";
     Messages.fm_rootName = "My files";
 

@@ -34,6 +34,12 @@ define(['/common/translations/messages.sk.js'], function (Messages) {
     Messages.jd_star = "Označiť hviezdičkou";
     Messages.jd_unstar = "Odstrániť hviezdičku";
     Messages.jd_starred = "S hviezdičkou";
+    Messages.jd_quick_placeholder = "Napíšte názov dokumentu";
+    Messages.jd_quick_title = "Otvoriť dokument";
+    Messages.jd_quick_hint = "Šípky vyberajú, Enter otvorí, Esc zavrie";
+    Messages.jd_quick_none = "Žiadny dokument sa nezhoduje";
+    Messages.jd_quick_empty = "V Mojich súboroch ešte nie sú dokumenty";
+    Messages.jd_quick_menu = "Otvoriť dokument";
     Messages.jd_drive_recentFiles = "Nedávne súbory";
     Messages.fm_rootName = "Moje súbory";
 

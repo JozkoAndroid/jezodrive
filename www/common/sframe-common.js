@@ -35,7 +35,8 @@ define([
     '/components/localforage/dist/localforage.min.js',
     '/common/hyperscript.js',
     '/common/extensions.js',
-    '/common/common-icons.js'
+    '/common/common-icons.js',
+    '/common/jd-quick-open.js'
 ], function (
     $,
     ApiConfig,
@@ -68,7 +69,8 @@ define([
     localForage,
     h,
     Ext,
-    Icons
+    Icons,
+    QuickOpen
 ) {
     // Chainpad Netflux Inner
     var funcs = {};
@@ -784,6 +786,12 @@ define([
         $(w).keydown(function (e) {
             // Ctrl || Meta (mac)
             if (e.ctrlKey || (navigator.platform === "MacIntel" && e.metaKey)) {
+                // JezoDrive: Ctrl+K quick open. Not inside the rich text
+                // editor's frame, where Ctrl+K inserts a link.
+                if (e.which === 75 && !e.shiftKey && !e.altKey && w === window) {
+                    e.preventDefault();
+                    return void funcs.jdQuickOpen();
+                }
                 // Ctrl+E: New pad modal
                 var priv = ctx.metadataMgr.getPrivateData();
                 if (e.which === 69 && isApp) {
@@ -796,6 +804,8 @@ define([
             }
         });
     };
+
+    funcs.jdQuickOpen = function () { QuickOpen.open(funcs); };
 
     funcs.isAdmin = function () {
         var privateData = ctx.metadataMgr.getPrivateData();

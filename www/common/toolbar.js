@@ -1059,6 +1059,14 @@ MessengerUI, Messages, Pages, PadTypes, Icons) {
         var $button = Common.createButton('newpad', true);
         var $newPad = UIElements.getEntryFromButton($button);
         toolbar.$drawer.append($newPad);
+        // JezoDrive: File > Open a document, the same list as Ctrl+K
+        if (Common.jdQuickOpen) {
+            var $qo = $(h('button.cp-toolbar-icon-jdquick', {
+                title: Messages.jd_quick_menu + ' (Ctrl+K)'
+            }, [ Icons.get('search'), h('span.cp-toolbar-name', Messages.jd_quick_menu) ]));
+            $qo.click(function () { Common.jdQuickOpen(); });
+            toolbar.$drawer.append(UIElements.getEntryFromButton($qo));
+        }
         return $newPad;
     };
 

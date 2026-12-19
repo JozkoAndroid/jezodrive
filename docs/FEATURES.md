@@ -54,6 +54,7 @@ printer. The office apps make the PDF themselves and download it.
 | Star | Right-click a document (phones: the ... button) > Star. A star shows next to its name; the cover on Recent has a filled star, tap it to remove the star. Stored in your drive, so every device sees it. Desktop: hover an unstarred cover to star it |
 | Recent files | Everything you opened, newest first, grouped by day, week, month |
 | Several windows (Windows app) or tabs | Changing the language or colour theme in one updates all the others at once |
+| Quick open (everywhere) | **Ctrl+K** (Mac: Cmd+K) in the drive or any document, or File > Open a document (phones). Lists everything in My files and shared folders, starred first, then most recent; type part of a name, arrow keys choose, Enter opens it in a new tab (Windows app: a new window; Android: the same window, Back returns). The open document is left out. Inside rich text and the Office editors Ctrl+K still inserts a link: use the File menu there |
 
 ## The same feature in several places
 

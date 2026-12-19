@@ -1198,6 +1198,44 @@ define([
                 });
                 sframeChan.on('EV_OPEN_URL', openURL);
 
+                // JezoDrive: Ctrl+K quick open (www/common/jd-quick-open.js).
+                // The inner page gets names and types only; the links (they
+                // hold the keys) stay here and are opened by their number.
+                var jdQuickHrefs = [];
+                sframeChan.on('Q_JD_QUICK_LIST', function (data, cb) {
+                    Cryptpad.getSecureFilesList({ types: [], where: ['root'] }, function (err, list) {
+                        if (err || !list) { return void cb({ error: err || 'EEMPTY' }); }
+                        var here = secret && secret.channel; // not the open document
+                        var items = Object.keys(list).map(function (id) {
+                            var d = list[id];
+                            var href = d && (d.href || d.roHref);
+                            if (!href || d.static || (here && d.channel === here)) { return; }
+                            var parsed = Utils.Hash.parsePadUrl(href);
+                            if (!parsed.type) { return; }
+                            return {
+                                href: href,
+                                title: d.filename || d.title || '',
+                                type: parsed.type,
+                                fileType: d.fileType,
+                                atime: d.atime || 0,
+                                star: Boolean(d.jdStar),
+                                ro: !d.href
+                            };
+                        }).filter(Boolean).sort(function (a, b) {
+                            return b.atime - a.atime;
+                        });
+                        jdQuickHrefs = items.map(function (it) { return it.href; });
+                        cb({ data: items.map(function (it, i) {
+                            return { i: i, title: it.title, type: it.type, fileType: it.fileType,
+                                     atime: it.atime, star: it.star, ro: it.ro };
+                        }) });
+                    });
+                });
+                sframeChan.on('EV_JD_QUICK_OPEN', function (data) {
+                    var href = data && jdQuickHrefs[data.i];
+                    if (href) { openURL(href); }
+                });
+
                 // JezoDrive: downloads and printing in the Android app
                 // (sframe-common.js sends them; window.JezoNative does them).
                 sframeChan.on('Q_JD_NATIVE_SAVE', function (data, cb) {

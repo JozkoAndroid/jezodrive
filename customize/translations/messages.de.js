@@ -33,6 +33,12 @@ define(['/common/translations/messages.de.js'], function (Messages) {
     Messages.jd_star = "Mit Stern markieren";
     Messages.jd_unstar = "Stern entfernen";
     Messages.jd_starred = "Mit Stern";
+    Messages.jd_quick_placeholder = "Dokumentname eingeben";
+    Messages.jd_quick_title = "Dokument öffnen";
+    Messages.jd_quick_hint = "Pfeiltasten wählen, Enter öffnet, Esc schließt";
+    Messages.jd_quick_none = "Kein Dokument passt";
+    Messages.jd_quick_empty = "Noch keine Dokumente in Meine Dateien";
+    Messages.jd_quick_menu = "Dokument öffnen";
     Messages.jd_drive_recentFiles = "Zuletzt verwendet";
     Messages.fm_rootName = "Meine Dateien";
 
