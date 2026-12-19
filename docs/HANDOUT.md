@@ -186,6 +186,12 @@ with them by link.
 - Every night at 03:30 a copy goes to MEGA, and the backup proves it can
   be read back (test restore). A lost server comes back in about 30
   minutes: `deploy/README.md`, "Rebuild fast".
+- MEGA also has a **readable copy** of your own drive in
+  `jezodrive-backups/readable`: every document as a normal file you can
+  open there (Word, Excel, Markdown, HTML, your uploads). Your computer
+  makes it once a day when you open JezoDrive; Settings > Advanced >
+  Readable copy shows when, and makes one on request. It is for reading
+  only; restoring uses the encrypted copy.
 - At 85 % of the disk or 80 % of MEGA, GitHub opens a "needs attention"
   issue and emails you. What to do then: [STORAGE.md](STORAGE.md), "When
   space runs low".

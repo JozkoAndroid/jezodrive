@@ -66,3 +66,12 @@ Each has the default I went with; change it by answering.
    a few hundred bytes; it has no owner, so nobody can delete it), and the
    sign-in test registered one test client in the connector (removed
    automatically after 50 newer ones). Default: leave them, harmless.
+16. **Readable copy on MEGA instead of the encrypted backup.** Built the
+   readable copy (MEGA `jezodrive-backups/readable/`, see docs/STORAGE.md).
+   Kept the encrypted backup next to it, against your idea of replacing it:
+   (1) encryption cannot be switched off in CryptPad, it is how every
+   document is stored; (2) it does not double the size, the server's data is
+   large because it keeps every change, the readable copy has only the
+   latest version; (3) the readable copy cannot be restored into JezoDrive,
+   so without the encrypted backup a dead server would lose every account,
+   link and share. No new MEGA account is needed. Default: keep both.

@@ -1245,6 +1245,73 @@ define([
                     cb({ href: new URL(it.roHref, window.location.origin).href });
                 });
 
+                // JezoDrive: readable copy of the owner's drive for the MEGA
+                // backup (jd-readable.js, connector/lib/readable.js). Owner
+                // only. The inner page gets the drive as for Settings >
+                // Download my drive; the signature is made here and is only
+                // good for this one upload.
+                var jdIsOwner = function () {
+                    return Boolean(edPublic && edPrivate && Array.isArray(ApiConfig.adminKeys) &&
+                        ApiConfig.adminKeys.indexOf(edPublic) !== -1);
+                };
+                sframeChan.on('Q_JD_READABLE_STATUS', function (data, cb) {
+                    if (!jdIsOwner()) { return void cb({ error: 'EFORBIDDEN' }); }
+                    fetch('/claude/readable/status', { cache: 'no-store' }).then(function (r) {
+                        return r.ok ? r.json() : { error: 'E' + r.status };
+                    }).then(cb, function () { cb({ error: 'ENETWORK' }); });
+                });
+                sframeChan.on('Q_JD_READABLE_DATA', function (data, cb) {
+                    if (!jdIsOwner()) { return void cb({ error: 'EFORBIDDEN' }); }
+                    Cryptpad.getUserObject(null, function (obj) {
+                        if (!obj || obj.error) { return void cb({ error: (obj && obj.error) || 'EDRIVE' }); }
+                        var result = { uo: obj, sf: {} };
+                        var sfs = (obj.drive && obj.drive.sharedFolders) || {};
+                        nThen(function (waitFor) {
+                            Object.keys(sfs).forEach(function (id) {
+                                Cryptpad.getSharedFolder({ id: id }, waitFor(function (f) {
+                                    result.sf[id] = f;
+                                }));
+                            });
+                        }).nThen(function () { cb(result); });
+                    });
+                });
+                sframeChan.on('Q_JD_READABLE_UPLOAD', function (data, cb) {
+                    if (!jdIsOwner()) { return void cb({ error: 'EFORBIDDEN' }); }
+                    var blob = data && data.blob;
+                    if (!(blob instanceof Blob) || !blob.size) { return void cb({ error: 'EINVAL' }); }
+                    var hex = function (buf) {
+                        return Array.prototype.map.call(new Uint8Array(buf), function (b) {
+                            return ('0' + b.toString(16)).slice(-2);
+                        }).join('');
+                    };
+                    var key = Utils.Util.decodeBase64(edPrivate);
+                    var sign = function (msg) {
+                        var sig = Utils.Crypto.Nacl.sign.detached(Utils.Util.decodeUTF8(msg), key);
+                        return Utils.Util.encodeBase64(sig);
+                    };
+                    blob.arrayBuffer().then(function (buf) {
+                        return window.crypto.subtle.digest('SHA-256', buf);
+                    }).then(function (digest) {
+                        var time = Date.now();
+                        return fetch('/claude/readable', {
+                            method: 'POST',
+                            body: blob,
+                            headers: {
+                                'Content-Type': 'application/zip',
+                                'X-JD-Key': edPublic,
+                                'X-JD-Time': String(time),
+                                'X-JD-Sighead': sign('jd-readable-head:' + time + ':' + blob.size),
+                                'X-JD-Sig': sign('jd-readable:' + time + ':' + hex(digest)),
+                                'X-JD-Failed': String(Number(data.failed) || 0)
+                            }
+                        });
+                    }).then(function (r) {
+                        return r.json().catch(function () { return { error: 'E' + r.status }; });
+                    }).then(cb, function (e) {
+                        cb({ error: 'ENETWORK', message: String(e && e.message) });
+                    });
+                });
+
                 // JezoDrive: downloads and printing in the Android app
                 // (sframe-common.js sends them; window.JezoNative does them).
                 sframeChan.on('Q_JD_NATIVE_SAVE', function (data, cb) {

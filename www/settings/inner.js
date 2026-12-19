@@ -127,6 +127,7 @@ define([
             'cp-settings-resettips',
             'jd-settings-h-data',
             'cp-settings-drive-backup',
+            'cp-settings-jd-readable',
             'cp-settings-drive-import-local',
             'cp-settings-trim-history',
             'cp-settings-cache',
@@ -213,6 +214,40 @@ define([
             $name.text(Messages.settings_anonymous);
         }
         $div.append($label).append($name);
+        return $div;
+    };
+
+    // JezoDrive: readable copy of the drive for the MEGA backup, owner only
+    // (jd-readable.js, docs/STORAGE.md). The drive also makes it once a day.
+    create['jd-readable'] = function () {
+        if (!common.isAdmin || !common.isAdmin()) { return; }
+        var $div = $('<div>', { 'class': 'cp-settings-jd-readable cp-sidebarlayout-element' });
+        $('<label>').text(Messages.jd_readable_title).appendTo($div);
+        $('<span>', { 'class': 'cp-sidebarlayout-description' }).text(Messages.jd_readable_hint).appendTo($div);
+        var $state = $('<p>', { 'class': 'jd-readable-state', 'aria-live': 'polite' }).appendTo($div);
+        var $btn = $(h('button.btn.btn-primary', { type: 'button' }, [
+            Icons.get('cloud-upload'),
+            h('span', Messages.jd_readable_now)
+        ])).appendTo($div);
+        var when = function (iso) { return new Date(iso).toLocaleString(); };
+        var failed = function (e) { $state.text(Messages._getKey('jd_readable_failed', [String(e)])); };
+        require(['/common/jd-readable.js'], function (Readable) {
+            Readable.status(common, function (e, st) {
+                if (e) { return void failed(e); }
+                $state.text(st.last ? Messages._getKey('jd_readable_last', [when(st.last)]) : Messages.jd_readable_none);
+            });
+            $btn.on('click', function () {
+                $btn.prop('disabled', true);
+                $state.text(Messages.jd_readable_working);
+                Readable.make(common, null, function (e, res) {
+                    $btn.prop('disabled', false);
+                    if (e) { return void failed(e); }
+                    $state.text(Messages._getKey('jd_readable_done', [
+                        res.files, (res.bytes / 1048576).toFixed(1) + ' MB', when(res.last)
+                    ]));
+                });
+            });
+        });
         return $div;
     };
 

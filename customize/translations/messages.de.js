@@ -49,6 +49,14 @@ define(['/common/translations/messages.de.js'], function (Messages) {
     Messages.jd_embed_failedHint = "Es wurde gelöscht, ist mit einem Passwort geschützt, oder dieser Link hat keinen Zugriff.";
     Messages.jd_embed_noView = "Dieses Dokument hat keinen Nur-Lesen-Link und kann nicht in Folien gezeigt werden.";
     Messages.jd_embed_empty = "Dieses Dokument ist leer.";
+    Messages.jd_readable_title = "Lesbare Kopie für die Sicherung";
+    Messages.jd_readable_hint = "Einmal am Tag, wenn du JezoDrive am Computer öffnest, wird eine lesbare Kopie deines Drives (wie der Download oben) auf dem Server gespeichert. Die nächtliche Sicherung legt sie auf MEGA in den Ordner jezodrive-backups/readable, wo sich jede Datei normal öffnen lässt. Nur die neueste Kopie wird behalten.";
+    Messages.jd_readable_last = "Letzte Kopie: {0}";
+    Messages.jd_readable_none = "Noch keine Kopie.";
+    Messages.jd_readable_now = "Jetzt eine Kopie erstellen";
+    Messages.jd_readable_working = "Die Kopie wird erstellt. Das kann ein paar Minuten dauern; lass diese Seite offen.";
+    Messages.jd_readable_done = "Gespeichert {2}: {0} Dateien, {1}. Sie kommt mit der nächsten nächtlichen Sicherung auf MEGA.";
+    Messages.jd_readable_failed = "Die Kopie konnte nicht erstellt werden ({0}).";
     Messages.jd_drive_recentFiles = "Zuletzt verwendet";
     Messages.fm_rootName = "Meine Dateien";
 

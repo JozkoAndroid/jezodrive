@@ -16,6 +16,7 @@ define([
     '/common/proxy-manager.js',
     '/customize/application_config.js',
     '/customize/messages.js',
+    '/common/jd-readable.js',
 
     'css!/components/bootstrap/dist/css/bootstrap.min.css',
     'less!/drive/app-drive.less',
@@ -32,7 +33,8 @@ define([
     SFCommon,
     ProxyManager,
     AppConfig,
-    Messages)
+    Messages,
+    Readable)
 {
     var APP = {};
     var SHARED_FOLDER_NAME = Messages.fm_sharedFolderName;
@@ -332,6 +334,9 @@ define([
                 toolbar: toolbar,
                 APP: APP
             });
+            // JezoDrive: the owner's daily readable copy for the MEGA backup
+            // (jd-readable.js; computers only, in the background)
+            if (!privateData.offline) { Readable.auto(common); }
 
             var onDisconnect = function (noAlert) {
                 setEditable(false);

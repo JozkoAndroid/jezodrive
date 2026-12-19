@@ -19,6 +19,7 @@ const Render = require('./lib/render');
 const { Drive } = require('./lib/drive');
 const { createServer } = require('./lib/tools');
 const store = require('./lib/store');
+const { createReadable } = require('./lib/readable');
 
 const settings = (env = process.env) => {
     const fallback = env.MAIN_DOMAIN ? `https://${env.MAIN_DOMAIN}` : '';
@@ -28,6 +29,9 @@ const settings = (env = process.env) => {
     return {
         publicUrl,
         wsUrl: env.JD_WS_URL || 'ws://127.0.0.1:3000/cryptpad_websocket',
+        // CryptPad's own HTTP server, for /api/config (the owner's key)
+        apiBase: String(env.JD_API_BASE || (env.JD_WS_URL || 'ws://127.0.0.1:3000/cryptpad_websocket')
+            .replace(/^ws(s?):/, 'http$1:').replace(/\/cryptpad_websocket\/?$/, '')).replace(/\/+$/, ''),
         dataDir,
         configFile: path.join(dataDir, 'config.json'),
         stateFile: path.join(dataDir, 'state.json'),
@@ -137,6 +141,12 @@ const createApp = (s, log = console.log) => {
             res.status(500).json({ ok: false, error: String(e.message).split('\n')[0] });
         }
     });
+
+    // Readable copy of the owner's drive for the MEGA backup (lib/readable.js).
+    // The body is streamed to disk, so no body parser here.
+    const readable = createReadable({ dataDir: s.dataDir, apiBase: s.apiBase, log });
+    app.get('/claude/readable/status', readable.status);
+    app.post('/claude/readable', readable.upload);
 
     app.use((req, res) => res.status(404).type('text').send('Not found'));
     return { app, provider, getDrive };

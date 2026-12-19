@@ -12,6 +12,12 @@
 #                       documents, removed on the server after 14 days by
 #                       jezodrive-purge-deleted) is mirrored without this, so
 #                       a purged document leaves MEGA the next night.
+#   readable/           the owner's drive as normal files (documents
+#                       exported like Settings > Download my drive, uploads
+#                       as they are), newest copy only. Made in the owner's
+#                       browser (www/common/jd-readable.js), unpacked by the
+#                       connector in /var/lib/jezodrive-connector/readable.
+#                       Only for reading: restoring uses mirror/ and state/.
 #   state/jezodrive-state-<stamp>.tar.gz
 #                       everything else, small: logins (block/), pins,
 #                       decrees, the connector, config (kept KEEP_DAYS days)
@@ -88,6 +94,7 @@ tar --warning=no-file-changed -czf "$archive" -C "${ROOT:-/}" \
     --exclude=var/lib/jezodrive/data/archive \
     --exclude=var/lib/jezodrive/data/blobstage \
     --exclude=var/lib/jezodrive/data/logs \
+    --exclude='var/lib/jezodrive-connector/readable*' \
     "${paths[@]}" || status=$?
 if [ "$status" -gt 1 ]; then
     echo "tar failed with exit code $status" >&2
@@ -108,6 +115,27 @@ for d in datastore blob data/archive; do
         --size-only --retries 3 --transfers 4 --stats-one-line --stats 0
 done
 echo "Mirror updated: mirror/"
+
+# 2b. The readable copy, newest only (no changes/ history: it is not needed
+#     to restore). Size-only like above; files that changed but kept their
+#     size are listed by the connector and uploaded again by name.
+CONN="$ROOT/var/lib/jezodrive-connector"
+if [ -d "$CONN/readable" ]; then
+    sending="$CONN/readable-changed.sending"
+    if [ -f "$CONN/readable-changed.txt" ]; then
+        mv "$CONN/readable-changed.txt" "$tmp/readable-changed.txt"
+        cat "$tmp/readable-changed.txt" >> "$sending"
+    fi
+    rc sync "$CONN/readable" "$DEST/readable" \
+        --size-only --retries 3 --transfers 4 --stats-one-line --stats 0
+    if [ -s "$sending" ]; then
+        sort -u "$sending" > "$tmp/readable-send.txt"
+        rc copy "$CONN/readable" "$DEST/readable" --files-from-raw "$tmp/readable-send.txt" \
+            --ignore-times --no-traverse --retries 3 --stats-one-line --stats 0
+    fi
+    rm -f "$sending"
+    echo "Readable copy updated: readable/"
+fi
 
 # 3. Forget what is older than KEEP_DAYS. Folders and archives are dated by
 #    name, so this does not depend on MEGA's timestamps.
