@@ -62,6 +62,8 @@ systemctl enable --now --quiet jezodrive-status.timer
 # Deleted documents, files and accounts: removed 14 days after deletion
 # (archiveRetentionTime in config.js), daily after the backup.
 systemctl enable --now --quiet jezodrive-purge-deleted.timer
+# A new readable copy of the owner's drive goes to MEGA within minutes
+systemctl enable --now --quiet jezodrive-files.path
 systemctl start jezodrive-status.service || true
 
 step "nginx"

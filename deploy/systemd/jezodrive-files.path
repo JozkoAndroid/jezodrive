@@ -1,0 +1,10 @@
+[Unit]
+Description=JezoDrive: upload a new readable copy to MEGA when one is saved
+
+[Path]
+# The connector writes this file last, after the new copy is in place
+PathChanged=/var/lib/jezodrive-connector/readable.json
+Unit=jezodrive-files.service
+
+[Install]
+WantedBy=multi-user.target

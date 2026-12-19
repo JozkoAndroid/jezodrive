@@ -97,16 +97,19 @@ can read it without the accounts' keys. `JezoDrive files` is the opposite: every
 file opens on MEGA (web or app), but it cannot be put back into JezoDrive.
 Both are kept: one is for restoring, the other for reading.
 
-- Made by the owner's browser, where the keys are: once a day when the owner
-  opens the drive on a computer (two minutes after it loads, in the
-  background; never on phones), or with Settings > Advanced > Readable copy >
-  Make a copy now.
+- Made by the owner's browser, where the keys are, while the drive is open
+  on a computer (first check two minutes after it loads, then every 20
+  minutes, in the background; never on phones): again when the last copy is
+  an hour old, or a day old once a copy is over 100 MB. Or with Settings >
+  Advanced > Readable copy > Make a copy now. It is a snapshot: what changes
+  later (a new document, a deleted one) shows up with the next copy.
 - The browser signs it with the owner's account key; the connector
   (`connector/lib/readable.js`) accepts it only with a signature from a key
   in the site's admin list, and unpacks it to
-  `/var/lib/jezodrive-connector/readable`. The nightly backup copies that
-  folder to `JezoDrive files` on MEGA; files that disappeared from the drive
-  disappear there too.
+  `/var/lib/jezodrive-connector/readable`. About a minute after a copy is
+  saved, `jezodrive-files.path` runs `jezodrive-backup --files-only`, which
+  uploads it to `JezoDrive files` on MEGA (the nightly backup does it too);
+  files that disappeared from the drive disappear there too.
 - Only the owner's drive (My files and shared folders in it), not other
   accounts. Limit 1 GB per copy.
 - Space: encryption is not what makes the data large. The server keeps every

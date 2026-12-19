@@ -53,12 +53,12 @@ define(['/common/translations/messages.js'], function (Messages) {
     Messages.jd_embed_noView = "This document has no view-only link, so it cannot be shown in slides.";
     Messages.jd_embed_empty = "This document is empty.";
     Messages.jd_readable_title = "Readable copy for the backup";
-    Messages.jd_readable_hint = "Once a day, when you open JezoDrive on a computer, a readable copy of your drive (the same as the download above) is saved on the server. The nightly backup puts it on MEGA in the folder “JezoDrive files”, where every file opens normally. Only the newest copy is kept.";
+    Messages.jd_readable_hint = "While JezoDrive is open on a computer, a readable copy of your drive (the same as the download above) is saved every hour, or once a day when it is over 100 MB. A few minutes later it is on MEGA in the folder “JezoDrive files”, where every file opens normally. Only the newest copy is kept.";
     Messages.jd_readable_last = "Last copy: {0}";
     Messages.jd_readable_none = "No copy yet.";
     Messages.jd_readable_now = "Make a copy now";
     Messages.jd_readable_working = "Making the copy. This can take a few minutes; keep this page open.";
-    Messages.jd_readable_done = "Saved {2}: {0} files, {1}. It goes to MEGA with the next nightly backup.";
+    Messages.jd_readable_done = "Saved {2}: {0} files, {1}. It is on MEGA in a few minutes.";
     Messages.jd_readable_failed = "The copy could not be made ({0}).";
     Messages.jd_drive_recentFiles = "Recent files";
     Messages.fm_rootName = "My files";

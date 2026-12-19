@@ -1,0 +1,12 @@
+[Unit]
+Description=JezoDrive: upload "JezoDrive files" (readable copy) to MEGA
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+# Let a quick second copy land first; then one upload covers both
+ExecStartPre=/bin/sleep 60
+ExecStart=/usr/local/bin/jezodrive-backup --files-only
+Nice=10
+IOSchedulingClass=idle

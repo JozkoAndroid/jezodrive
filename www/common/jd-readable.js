@@ -8,7 +8,10 @@ define([
 ], function (Backup) {
     var R = {};
     var MAX = 1024 * 1024 * 1024; // the server takes up to 1 GiB
-    var DAY = 20 * 60 * 60 * 1000; // "once a day", a little early is fine
+    var HOUR = 60 * 60 * 1000;
+    var DAY = 20 * HOUR; // "once a day", a little early is fine
+    var BIG = 100 * 1024 * 1024; // above this, a copy once a day is enough
+    var SIZE = 'jd-readable-bytes';
     var LOCK = 'jd-readable-running';
     var running = false;
 
@@ -55,26 +58,35 @@ define([
         });
     };
 
-    // Called by the drive: once a day, on a computer, in the background.
+    // Called by the drive: on a computer, in the background, while the drive
+    // is open. A small drive is copied again when the last copy is an hour
+    // old, so MEGA follows the drive closely; a big one (over 100 MB) once a
+    // day. The server uploads each new copy to MEGA within minutes.
     R.auto = function (common) {
         if (!R.isOwner(common)) { return; }
         var mq = window.matchMedia && window.matchMedia('(pointer: fine)');
         if (!mq || !mq.matches) { return; } // not on phones: data and battery
-        setTimeout(function () {
+        var check = function () {
             if (document.hidden || running) { return; }
+            var bytes = 0;
             try {
                 var t = Number(localStorage.getItem(LOCK));
                 if (t && Date.now() - t < 30 * 60 * 1000) { return; } // another tab
+                bytes = Number(localStorage.getItem(SIZE)) || 0;
             } catch (x) { /* no storage */ }
+            var every = bytes > BIG ? DAY : HOUR;
             R.status(common, function (e, s) {
                 if (e) { return void console.warn('Readable copy: status', e); }
-                if (s.last && Date.now() - new Date(s.last).getTime() < DAY) { return; }
+                if (s.last && Date.now() - new Date(s.last).getTime() < every) { return; }
                 R.make(common, null, function (e2, res) {
                     if (e2) { return void console.warn('Readable copy failed', e2); }
+                    try { localStorage.setItem(SIZE, String(res.bytes || 0)); } catch (x) { /* no storage */ }
                     console.log('Readable copy saved', res);
                 });
             });
-        }, 2 * 60 * 1000);
+        };
+        setTimeout(check, 2 * 60 * 1000);
+        setInterval(check, 20 * 60 * 1000);
     };
 
     return R;

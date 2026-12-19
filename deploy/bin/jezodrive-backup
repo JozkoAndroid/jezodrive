@@ -2,6 +2,8 @@
 # Nightly backup of JezoDrive data to MEGA (rclone remote "jezodrive-mega").
 # CryptPad stores only encrypted documents, so MEGA holds ciphertext.
 # Run by jezodrive-backup.timer; by hand: sudo jezodrive-backup
+# jezodrive-backup --files-only uploads only "JezoDrive files" (started by
+# jezodrive-files.path a moment after the owner's browser saves a new copy).
 #
 # Layout on MEGA (folder jezodrive-backups/), see docs/STORAGE.md:
 #   mirror/             the big, mostly append-only data, one copy:
@@ -70,6 +72,51 @@ write_status() {    # $1 = ok|failed
     mv "$STATUS_DIR/backup.json.tmp" "$STATUS_DIR/backup.json"
 }
 
+# The readable copy, newest only (no changes/ history: it is not needed
+#     to restore). Size-only like above; files that changed but kept their
+#     size are listed by the connector and uploaded again by name.
+#     It goes to the second MEGA account (remote jezodrive-files, set up with
+#     sudo jezodrive-files-account) when there is one, otherwise next to the
+#     backup. A failure here is reported but does not fail the backup.
+upload_files() {
+    local files_where files_ok sending
+    CONN="$ROOT/var/lib/jezodrive-connector"
+    files_where="next to the backup"
+    if rc listremotes 2>/dev/null | grep -qx "${FILES_REMOTE}:"; then
+        FILES_DEST="${FILES_REMOTE}:JezoDrive files"
+        files_where="second MEGA account"
+    fi
+    if [ -d "$CONN/readable" ]; then
+        sending="$CONN/readable-changed.sending"
+        if [ -f "$CONN/readable-changed.txt" ]; then
+            mv "$CONN/readable-changed.txt" "$tmp/readable-changed.txt"
+            cat "$tmp/readable-changed.txt" >> "$sending"
+        fi
+        files_ok=yes
+        rc sync "$CONN/readable" "$FILES_DEST" \
+            --size-only --retries 3 --transfers 4 --stats-one-line --stats 0 || files_ok=no
+        if [ "$files_ok" = yes ] && [ -s "$sending" ]; then
+            sort -u "$sending" > "$tmp/readable-send.txt"
+            rc copy "$CONN/readable" "$FILES_DEST" --files-from-raw "$tmp/readable-send.txt" \
+                --ignore-times --no-traverse --retries 3 --stats-one-line --stats 0 || files_ok=no
+        fi
+        if [ "$files_ok" = yes ]; then
+            rm -f "$sending"
+            echo "Readable copy updated: JezoDrive files ($files_where)"
+            # Moved to the second account: free the space in the backup account
+            if [ "$files_where" != "next to the backup" ]; then
+                rc purge "${REMOTE}:JezoDrive files" 2>/dev/null || true
+            fi
+        else
+            echo "WARNING: the readable copy could not be uploaded ($files_where); the next run tries again" >&2
+        fi
+    fi
+}
+
+# One run at a time (the nightly backup and the upload after a new copy)
+exec 9>/run/jezodrive-backup.lock 2>/dev/null || exec 9>"${TMPDIR:-/tmp}/jezodrive-backup.lock"
+flock 9
+
 if ! rc listremotes 2>/dev/null | grep -qx "${REMOTE}:"; then
     echo "No rclone remote '${REMOTE}'. Set it up with: sudo bash /opt/jezodrive/deploy/install.sh --reconfigure-backup" >&2
     exit 1
@@ -83,6 +130,14 @@ finish() {
     [ "$code" -eq 0 ] || write_status failed || true
 }
 trap finish EXIT
+
+# --files-only: just upload a new readable copy (jezodrive-files.path starts
+# this when the connector saves one), no status change
+if [ "${1:-}" = "--files-only" ]; then
+    trap 'rm -rf "$tmp"' EXIT
+    upload_files
+    exit 0
+fi
 
 # 1. Small state archive. Hot copy while CryptPad runs; tar exits 1 when a
 #    file changed while it was read: accept that.
@@ -120,43 +175,8 @@ for d in datastore blob data/archive; do
 done
 echo "Mirror updated: mirror/"
 
-# 2b. The readable copy, newest only (no changes/ history: it is not needed
-#     to restore). Size-only like above; files that changed but kept their
-#     size are listed by the connector and uploaded again by name.
-#     It goes to the second MEGA account (remote jezodrive-files, set up with
-#     sudo jezodrive-files-account) when there is one, otherwise next to the
-#     backup. A failure here is reported but does not fail the backup.
-CONN="$ROOT/var/lib/jezodrive-connector"
-files_where="next to the backup"
-if rc listremotes 2>/dev/null | grep -qx "${FILES_REMOTE}:"; then
-    FILES_DEST="${FILES_REMOTE}:JezoDrive files"
-    files_where="second MEGA account"
-fi
-if [ -d "$CONN/readable" ]; then
-    sending="$CONN/readable-changed.sending"
-    if [ -f "$CONN/readable-changed.txt" ]; then
-        mv "$CONN/readable-changed.txt" "$tmp/readable-changed.txt"
-        cat "$tmp/readable-changed.txt" >> "$sending"
-    fi
-    files_ok=yes
-    rc sync "$CONN/readable" "$FILES_DEST" \
-        --size-only --retries 3 --transfers 4 --stats-one-line --stats 0 || files_ok=no
-    if [ "$files_ok" = yes ] && [ -s "$sending" ]; then
-        sort -u "$sending" > "$tmp/readable-send.txt"
-        rc copy "$CONN/readable" "$FILES_DEST" --files-from-raw "$tmp/readable-send.txt" \
-            --ignore-times --no-traverse --retries 3 --stats-one-line --stats 0 || files_ok=no
-    fi
-    if [ "$files_ok" = yes ]; then
-        rm -f "$sending"
-        echo "Readable copy updated: JezoDrive files ($files_where)"
-        # Moved to the second account: free the space in the backup account
-        if [ "$files_where" != "next to the backup" ]; then
-            rc purge "${REMOTE}:JezoDrive files" 2>/dev/null || true
-        fi
-    else
-        echo "WARNING: the readable copy could not be uploaded ($files_where); the next night tries again" >&2
-    fi
-fi
+# 2b. The readable copy (function upload_files above).
+upload_files
 
 # 2c. A note for whoever opens the backup folder on MEGA.
 cat > "$tmp/READ ME.txt" <<'NOTE'

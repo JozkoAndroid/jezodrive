@@ -52,12 +52,12 @@ define(['/common/translations/messages.sk.js'], function (Messages) {
     Messages.jd_embed_noView = "Tento dokument nemá odkaz len na čítanie, preto ho nemožno zobraziť v snímkach.";
     Messages.jd_embed_empty = "Tento dokument je prázdny.";
     Messages.jd_readable_title = "Čitateľná kópia pre zálohu";
-    Messages.jd_readable_hint = "Raz denne, keď otvoríte JezoDrive na počítači, sa na serveri uloží čitateľná kópia vášho disku (rovnaká ako stiahnutie vyššie). Nočná záloha ju uloží na MEGA do priečinka „JezoDrive files“, kde sa každý súbor otvorí normálne. Uchováva sa iba najnovšia kópia.";
+    Messages.jd_readable_hint = "Kým je JezoDrive otvorený na počítači, každú hodinu sa uloží čitateľná kópia vášho disku (rovnaká ako stiahnutie vyššie), pri viac ako 100 MB raz denne. O niekoľko minút je na MEGA v priečinku „JezoDrive files“, kde sa každý súbor otvorí normálne. Uchováva sa iba najnovšia kópia.";
     Messages.jd_readable_last = "Posledná kópia: {0}";
     Messages.jd_readable_none = "Zatiaľ žiadna kópia.";
     Messages.jd_readable_now = "Vytvoriť kópiu teraz";
     Messages.jd_readable_working = "Kópia sa vytvára. Môže to trvať niekoľko minút; nechajte túto stránku otvorenú.";
-    Messages.jd_readable_done = "Uložené {2}: {0} súborov, {1}. Na MEGA sa dostane pri najbližšej nočnej zálohe.";
+    Messages.jd_readable_done = "Uložené {2}: {0} súborov, {1}. Na MEGA bude o niekoľko minút.";
     Messages.jd_readable_failed = "Kópiu sa nepodarilo vytvoriť ({0}).";
     Messages.jd_drive_recentFiles = "Nedávne súbory";
     Messages.fm_rootName = "Moje súbory";

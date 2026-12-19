@@ -189,8 +189,9 @@ with them by link.
 - MEGA also has a **readable copy** of your own drive in
   the MEGA folder `JezoDrive files`: every document as a normal file you can
   open there (Word, Excel, Markdown, HTML, your uploads). Your computer
-  makes it once a day when you open JezoDrive; Settings > Advanced >
-  Readable copy shows when, and makes one on request. It is for reading
+  makes it every hour while JezoDrive is open on it, and it reaches MEGA a
+  few minutes later; Settings > Advanced > Readable copy shows when, and
+  makes one on request. It is for reading
   only; restoring uses the encrypted copy.
   To keep it in a second MEGA account: on the server run
   `sudo jezodrive-files-account` and type that account's email and password.

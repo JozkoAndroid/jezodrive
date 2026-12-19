@@ -90,7 +90,7 @@ page with a back button. Old links (`/settings/#security`) still work.
 | General | Language (English, Deutsch, Slovenčina), Color theme (Automatic, Light, Dark), Download for Windows, Download for Android |
 | Account | Account name, Display name, Avatar; Security: Change password (closed until tapped), 2FA, Log out other sessions; Delete account (closed until tapped) |
 | Documents | Spellcheck, page width, open links directly (Rich text), comment notifications |
-| Advanced | Editors: cursors, code indent/brackets/spellcheck/font size, kanban tag filter; Files: storing documents, duplicates, thumbnails, download limit, after-login page, tips; Data: backup, readable copy for the MEGA backup (owner only; also made by itself once a day when the owner opens the drive on a computer, docs/STORAGE.md), import, history trim, cache, remove owned documents, public signing key; last, the rarely used ones: Contacts, Public profile, Calendar, calendar reminders |
+| Advanced | Editors: cursors, code indent/brackets/spellcheck/font size, kanban tag filter; Files: storing documents, duplicates, thumbnails, download limit, after-login page, tips; Data: backup, readable copy for the MEGA backup (owner only; also made by itself every hour while the drive is open on a computer, on MEGA minutes later, docs/STORAGE.md), import, history trim, cache, remove owned documents, public signing key; last, the rarely used ones: Contacts, Public profile, Calendar, calendar reminders |
 
 The profile's website link and description are edited on the profile page
 itself (Settings > Advanced > Public profile), not twice. Old links to
