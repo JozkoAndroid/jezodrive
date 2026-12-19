@@ -1,6 +1,6 @@
 # Keeps the JezoDrive server running. Every 15 minutes (each run starts the
-# next one itself, see the job "next"; the schedule and the A1 chain only
-# restart this chain when it has died):
+# next one itself, see the job "next"; the schedule, the A1 chain and the
+# second chain guard.yml only restart this chain when it has died):
 # - watch: Oracle stops Always Free servers it finds idle for 7 days (it
 #   emails a warning first). This job starts any stopped "jezodrive*" server
 #   and opens an issue saying so. It also restarts the "Create Oracle server"
@@ -136,6 +136,24 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
+      # The second chain (guard.yml) restarts this one when it dies; this
+      # one restarts that one: started when it has not run for 90 minutes.
+      - name: Keep the second chain going
+        run: |
+          api="repos/$GITHUB_REPOSITORY/actions"
+          state=$(gh api "$api/workflows/guard.yml" --jq .state) || exit 0
+          [ "$state" = active ] || { echo "Watch the site check is $state."; exit 0; }
+          for s in queued in_progress pending waiting; do
+            n=$(gh api "$api/workflows/guard.yml/runs?status=$s" --jq .total_count) || exit 0
+            [ "$n" = 0 ] || { echo "The second chain is $s."; exit 0; }
+          done
+          last=$(gh api "$api/workflows/guard.yml/runs?per_page=1" --jq '.workflow_runs[0].created_at // empty') || exit 0
+          if [ -n "$last" ] && [ $(( $(date +%s) - $(date -d "$last" +%s) )) -lt 5400 ]; then
+            echo "The second chain ran $(( ($(date +%s) - $(date -d "$last" +%s)) / 60 )) minutes ago."; exit 0
+          fi
+          echo "The second chain had stopped; starting it again."
+          gh api -X POST "$api/workflows/guard.yml/dispatches" -f ref=main || true
+
       - name: Start the next check 15 minutes after this one began
         run: |
           set -euo pipefail

@@ -10,8 +10,14 @@ name: Deploy
 on:
   push:
     branches: [main]
+    # Only what runs on the server deploys (each deploy restarts the app).
     paths-ignore:
       - '**.md'
+      - 'docs/**'
+      - 'apps/**'
+      - '.github/**'
+      - 'scripts/qa/**'
+      - 'connector/test/**'
   workflow_dispatch:
 
 permissions:

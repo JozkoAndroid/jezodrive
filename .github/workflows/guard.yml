@@ -1,0 +1,75 @@
+# A second, independent chain that keeps "Keep server running" (the site
+# check, server-watchdog.yml) going. Until the A1 server exists, the A1 chain
+# (oracle-launch.yml) also restarts the site check; once it exists that chain
+# ends, and this one takes over. The two chains restart each other: the site
+# check starts this one again when it has not run for 90 minutes.
+#
+# Each run: if the site check has not run for 25 minutes and none is waiting,
+# start it (and open an issue when it had been stopped for over 2 hours).
+# Then wait until 60 minutes after this run began and start the next run.
+# GitHub's own schedule (below) only matters when both chains have died.
+name: Watch the site check
+
+on:
+  schedule:
+    - cron: '41 * * * *'
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  issues: write
+
+concurrency:
+  group: guard
+  cancel-in-progress: false
+
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Start the site check when it has stopped
+        run: |
+          set -uo pipefail
+          api="repos/$GITHUB_REPOSITORY/actions"
+          wf=server-watchdog.yml
+          state=$(gh api "$api/workflows/$wf" --jq .state) || { echo "GitHub did not answer; next run tries again."; exit 0; }
+          [ "$state" = active ] || { echo "Keep server running is $state (switched off on purpose?)."; exit 0; }
+          busy=0
+          for s in queued in_progress pending waiting; do
+            n=$(gh api "$api/workflows/$wf/runs?status=$s" --jq .total_count) || n=0
+            busy=$((busy + n))
+          done
+          last=$(gh api "$api/workflows/$wf/runs?per_page=1" --jq '.workflow_runs[0].created_at // empty') || last=""
+          age=999999
+          [ -n "$last" ] && age=$(( $(date +%s) - $(date -d "$last" +%s) ))
+          if [ "$busy" -gt 0 ] || [ "$age" -lt 1500 ]; then
+            echo "The site check is running (last start $((age / 60)) minutes ago)."
+            exit 0
+          fi
+          echo "The site check had stopped ($((age / 60)) minutes); starting it again."
+          gh api -X POST "$api/workflows/$wf/dispatches" -f ref=main
+          if [ "$age" -gt 7200 ]; then
+            gh issue create --repo "$GITHUB_REPOSITORY" \
+              --title "The site check had stopped for $((age / 3600)) hours" \
+              --body "@${{ github.repository_owner }} GitHub had stopped the 15-minute site check (Keep server running) for about $((age / 3600)) hours. It has been started again; nothing to do. Close this issue. Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          fi
+
+      - name: Start the next watch 60 minutes after this one began
+        if: always()
+        run: |
+          set -euo pipefail
+          api="repos/$GITHUB_REPOSITORY/actions"
+          state=$(gh api "$api/workflows/guard.yml" --jq .state)
+          [ "$state" = active ] || { echo "This workflow is $state: no next run."; exit 0; }
+          started=$(gh api "$api/runs/$GITHUB_RUN_ID" --jq .run_started_at)
+          wait=$(( $(date -d "$started" +%s) + 3600 - $(date +%s) ))
+          if [ "$wait" -gt 0 ]; then sleep "$wait"; fi
+          for s in queued pending waiting; do
+            n=$(gh api "$api/workflows/guard.yml/runs?status=$s" --jq .total_count)
+            if [ "$n" != 0 ]; then echo "A run is already $s."; exit 0; fi
+          done
+          gh api -X POST "$api/workflows/guard.yml/dispatches" -f ref=main
+          echo "Next watch started."
