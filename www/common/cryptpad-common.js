@@ -2872,6 +2872,9 @@ define([
             var msgEv, postMsg;
             var noWorker = AppConfig.disableWorkers || false;
             var noSharedWorker = false;
+            // JezoDrive: after a stuck load (EV_JD_RELOAD), this tab keeps a
+            // worker of its own instead of the shared one.
+            try { noSharedWorker = sessionStorage.getItem('jd-own-worker') === '1'; } catch (e) { /* none */ }
             if (localStorage.CryptPad_noWorkers) {
                 noWorker = localStorage.CryptPad_noWorkers === '1';
                 console.error('WebWorker/SharedWorker state forced to ' + !noWorker);

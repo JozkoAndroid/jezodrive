@@ -31,6 +31,12 @@ define(['/common/translations/messages.sk.js'], function (Messages) {
     // Studio drive
     Messages.jd_drive_starred = "S hviezdičkou";
     Messages.jd_drive_starHint = "Zatiaľ nič s hviezdičkou. Ak chcete mať dokument tu, otvorte jeho ponuku (pravé kliknutie alebo na telefóne dlhé podržanie) a zvoľte „Označiť hviezdičkou“.";
+    // Loading watchdog (customize/loading.js)
+    Messages.jd_loading_retrying = "Stále sa načítava. Skúšame znova…";
+    Messages.jd_loading_stuck = "Načítanie sa zaseklo. Skontrolujte pripojenie na internet a skúste to znova.";
+    Messages.jd_loading_retry = "Skúsiť znova";
+    Messages.jd_loading_repair = "Opraviť a načítať znova";
+    Messages.jd_loading_repairHint = "Oprava vymaže iba kópiu uloženú v tomto zariadení. Vaše súbory zostanú v bezpečí na serveri.";
     Messages.jd_more = "Viac"; // user menu: rarely used entries
     Messages.jd_star = "Označiť hviezdičkou";
     Messages.jd_unstar = "Odstrániť hviezdičku";

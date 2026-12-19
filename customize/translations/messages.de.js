@@ -30,6 +30,12 @@ define(['/common/translations/messages.de.js'], function (Messages) {
     // Studio drive
     Messages.jd_drive_starred = "Mit Stern";
     Messages.jd_drive_starHint = "Noch nichts mit Stern. Damit ein Dokument hier bleibt, öffne sein Menü (Rechtsklick oder auf dem Handy lange drücken) und wähle „Mit Stern markieren“.";
+    // Loading watchdog (customize/loading.js)
+    Messages.jd_loading_retrying = "Lädt noch. Neuer Versuch…";
+    Messages.jd_loading_stuck = "Das Laden hängt. Prüfe deine Internetverbindung und versuche es erneut.";
+    Messages.jd_loading_retry = "Erneut versuchen";
+    Messages.jd_loading_repair = "Reparieren und neu laden";
+    Messages.jd_loading_repairHint = "Reparieren löscht nur die Kopie auf diesem Gerät. Deine Dateien bleiben sicher auf dem Server.";
     Messages.jd_more = "Mehr"; // user menu: rarely used entries
     Messages.jd_star = "Mit Stern markieren";
     Messages.jd_unstar = "Stern entfernen";

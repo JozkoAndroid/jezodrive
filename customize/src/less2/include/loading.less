@@ -140,6 +140,35 @@
         svg {
             margin: 0;
         }
+        // JezoDrive: stuck loading (customize/loading.js)
+        .jd-loading-stuck p { margin: 0; }
+        .jd-loading-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+            margin: 0.75rem 0;
+            button {
+                font: inherit;
+                font-size: 15px;
+                min-height: 40px;
+                padding: 0 1rem;
+                border-radius: @variables_radius;
+                border: 1px solid @cp_loading-color;
+                background: transparent;
+                color: @cp_loading-fg;
+                cursor: pointer;
+                &.jd-primary {
+                    background: @cp_loading-fg;
+                    border-color: @cp_loading-fg;
+                    color: @cp_loading-bg;
+                }
+                &:disabled { opacity: 0.6; cursor: default; }
+            }
+        }
+        .jd-loading-hint {
+            font-size: 13px;
+            color: @cp_loading-color;
+        }
     }
     #cp-loading-status {
         display: flex;

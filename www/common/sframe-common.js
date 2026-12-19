@@ -940,6 +940,15 @@ define([
                 });
             });
 
+            // JezoDrive: Try again / Repair on a stuck loading screen
+            window.jdLoadingRetry = function (repair) {
+                ctx.sframeChan.event('EV_JD_RELOAD', { repair: repair });
+            };
+            window.jdLoadingStuck = function (cb) {
+                ctx.sframeChan.query('Q_JD_LOADING_STUCK', null, function (err, res) {
+                    cb(Boolean(!err && res && res.retrying));
+                });
+            };
             ctx.sframeChan.on('EV_LOADING_INFO', function (data) {
                 //UI.updateLoadingProgress(data, 'drive');
                 UI.updateLoadingProgress(data);

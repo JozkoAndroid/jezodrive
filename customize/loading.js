@@ -84,6 +84,95 @@ define([
         return bar;
     };
 
+    // JezoDrive: watchdog. When loading makes no progress (a lost
+    // connection, a stuck shared worker), the page retries once by itself
+    // with a worker of its own; if it is still stuck, the screen says so and
+    // offers Try again and Repair. The outer page does the reload
+    // (EV_JD_RELOAD in sframe-common-outer.js). docs/LESSONS.md
+    var jdLast = Date.now();
+    var jdStep = 'start';
+    var jdProgress = 0;
+    var jdState = 'wait'; // wait, retrying, stuck
+    var jdWatch;
+    var jdLimit = function () { return jdStep === 'pad' ? 60000 : 25000; };
+    var jdMsg = function () { return document.querySelector('#cp-loading-message'); };
+    var jdClear = function () {
+        var m = jdMsg();
+        if (m && m.querySelector('.jd-loading-stuck')) {
+            m.innerHTML = '';
+            m.setAttribute('style', 'display:none;');
+        }
+    };
+    var jdRetry = function (repair) {
+        if (typeof(window.jdLoadingRetry) === 'function') {
+            return void window.jdLoadingRetry(Boolean(repair));
+        }
+        try { window.top.location.reload(); } catch (e) { window.location.reload(); }
+    };
+    var jdShow = function (text, actions) {
+        var m = jdMsg();
+        if (!m) { return; }
+        var box = document.createElement('div');
+        box.className = 'jd-loading-stuck';
+        var p = document.createElement('p');
+        p.textContent = text;
+        box.appendChild(p);
+        if (actions) {
+            var row = document.createElement('div');
+            row.className = 'jd-loading-actions';
+            var mk = function (label, primary, repair) {
+                var b = document.createElement('button');
+                b.type = 'button';
+                if (primary) { b.className = 'jd-primary'; }
+                b.textContent = label;
+                b.addEventListener('click', function () {
+                    row.querySelectorAll('button').forEach(function (x) { x.disabled = true; });
+                    jdRetry(repair);
+                });
+                row.appendChild(b);
+            };
+            mk(Messages.jd_loading_retry, true, false);
+            mk(Messages.jd_loading_repair, false, true);
+            box.appendChild(row);
+            var hint = document.createElement('p');
+            hint.className = 'jd-loading-hint';
+            hint.textContent = Messages.jd_loading_repairHint + ' (' + jdStep + ' ' +
+                Math.floor(Number(jdProgress) || 0) + ')';
+            box.appendChild(hint);
+        }
+        m.innerHTML = '';
+        m.appendChild(box);
+        m.setAttribute('style', 'display:block;');
+    };
+    var jdSeen = function (data) {
+        jdLast = Date.now();
+        jdStep = data.type;
+        jdProgress = data.progress;
+        if (jdState === 'stuck') { jdClear(); jdState = 'wait'; } // moving again
+    };
+    var jdTick = function () {
+        var root = document.getElementById('cp-loading');
+        if (!root || !root.parentNode) { return; }
+        if (root.classList.contains('cp-loading-hidden') ||
+                root.classList.contains('cp-loading-empty') ||
+                !root.querySelector('.cp-loading-progress')) {
+            return void clearInterval(jdWatch); // loaded, or another screen
+        }
+        if (root.querySelector('input, #cp-loading-password-prompt')) { return; }
+        if (document.hidden || jdState !== 'wait') { return; }
+        if (Date.now() - jdLast < jdLimit()) { return; }
+        jdState = 'stuck';
+        var stuck = function () { jdShow(Messages.jd_loading_stuck, true); };
+        // The outer page retries once by itself (the storage in this frame
+        // does not last), then the screen offers the buttons.
+        if (typeof(window.jdLoadingStuck) !== 'function' || jdStep === 'pad') { return void stuck(); }
+        window.jdLoadingStuck(function (retrying) {
+            if (!retrying) { return void stuck(); }
+            jdState = 'retrying';
+            jdShow(Messages.jd_loading_retrying);
+        });
+    };
+
     var isOffline = false;
     var updateLoadingProgress = function (data) {
         if (!built || !data) { return; }
@@ -112,6 +201,7 @@ define([
         if (c < current) { return console.debug(data); }
         if (c === current && progress > data.progress) { return console.debug(data); }
         progress = data.progress;
+        jdSeen(data); // JezoDrive: watchdog
 
         try {
             var el1 = document.querySelector('.cp-loading-spinner-container');
@@ -152,6 +242,7 @@ define([
     };
     return function () {
         built = true;
+        if (!jdWatch) { jdLast = Date.now(); jdWatch = setInterval(jdTick, 2000); } // JezoDrive
         var intr;
         var append = function () {
             if (!document.body) { return; }

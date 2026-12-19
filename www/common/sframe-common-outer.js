@@ -240,6 +240,32 @@ define([
                 };
 
                 var addFirstHandlers = () => {
+                    // JezoDrive: the loading screen asks for a fresh start
+                    // when loading is stuck (customize/loading.js). This tab
+                    // then uses a worker of its own, so a stuck shared worker
+                    // cannot hold it again; "repair" also clears the cache.
+                    var jdFresh = function () {
+                        try {
+                            sessionStorage.setItem('jd-own-worker', '1');
+                            sessionStorage.setItem('jd-load-retry', String(Date.now()));
+                        } catch (e) { /* none */ }
+                    };
+                    // Stuck the first time in 5 minutes: retry by itself
+                    sframeChan.on('Q_JD_LOADING_STUCK', function (data, cb) {
+                        var last = 0;
+                        try { last = Number(sessionStorage.getItem('jd-load-retry')) || 0; } catch (e) { last = Date.now(); }
+                        if (Date.now() - last < 5 * 60 * 1000) { return void cb({ retrying: false }); }
+                        jdFresh();
+                        cb({ retrying: true });
+                        setTimeout(function () { window.location.reload(); }, 1500);
+                    });
+                    sframeChan.on('EV_JD_RELOAD', function (data) {
+                        jdFresh();
+                        var go = Utils.Util.once(function () { window.location.reload(); });
+                        if (!data || !data.repair) { return void go(); }
+                        setTimeout(go, 4000); // a stuck cache must not block the repair
+                        try { Utils.Cache.clear(go); } catch (e) { go(); }
+                    });
                     sframeChan.on('Q_SETTINGS_CHECK_PASSWORD', function (data, cb) {
                         var blockHash = Utils.LocalStore.getBlockHash();
                         var userHash = Utils.LocalStore.getUserHash();

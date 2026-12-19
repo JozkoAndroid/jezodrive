@@ -32,6 +32,12 @@ define(['/common/translations/messages.js'], function (Messages) {
     // Studio drive (DESIGN.md, "Words")
     Messages.jd_drive_starred = "Starred";
     Messages.jd_drive_starHint = "Nothing starred yet. To keep a document here, open its menu (right-click, or press and hold on a phone) and choose Star.";
+    // Loading watchdog (customize/loading.js)
+    Messages.jd_loading_retrying = "Still loading. Trying again…";
+    Messages.jd_loading_stuck = "Loading is stuck. Check your internet connection, then try again.";
+    Messages.jd_loading_retry = "Try again";
+    Messages.jd_loading_repair = "Repair and reload";
+    Messages.jd_loading_repairHint = "Repair clears only the copy saved on this device. Your files stay safe on the server.";
     Messages.jd_more = "More"; // user menu: rarely used entries
     Messages.jd_star = "Star";
     Messages.jd_unstar = "Remove star";
