@@ -9,7 +9,7 @@ menu (desktop, English); PDF export was clicked in every app.
 
 | Button | What it does |
 | --- | --- |
-| Logo | Back to the drive. Windows app: brings the main window to the front (one drive window) |
+| Logo | Back to the drive. Windows app: brings the main window to the front (one drive window). Guests (no account): every document they opened from a link is in their drive, kept in that browser |
 | Title (pencil) | Rename the document |
 | File | Menu below |
 | Share | Link for others: edit or view only, with or without an account. **Access** inside it (owners, password, delete, history size) |
@@ -70,7 +70,7 @@ printer. The office apps make the PDF themselves and download it.
 | Access (owners, password, delete) | Inside Share (new); right-click > Access in the drive | Yes, same dialog | Not in the bar any more (moved into Share) | Share > Access > Password |
 | Export | File > Export; right-click > Download in the drive | Yes for files | Drive Download saves documents in their app format without asking; Export asks for name and format | Right-click a kanban > Download: `.json` |
 | PDF | File > Save as PDF (or print) in every app; office Export > .pdf | Yes | Office: a PDF file at once; others: the print window | Sheet > File > Save as PDF |
-| Versions | File > History (every change, scroll back); File > Snapshots (named versions you save) | No | History is automatic, snapshots are on purpose | Snapshot "Before exam" |
+| Versions | File > History (every change, scroll back); File > Snapshots (named versions you save). The drive has no history button any more: deleted files go to the trash first | No | History is automatic, snapshots are on purpose | Snapshot "Before exam" |
 | Copies | File > Make a copy; right-click > Make a copy; Save as template | Copies yes | A template shows up when you create a new document of that type | Save a slide deck as template "Lesson" |
 | Delete | File > Move to trash; right-click > Move to trash; Access > Delete (owners: for everyone) | No | Trash only removes it from your drive; Access > Delete destroys it for everybody | Move to trash, then empty the trash |
 | Tags | File > Tags; right-click > Tags | Yes | none | Tag `#school`, then search `#school` |

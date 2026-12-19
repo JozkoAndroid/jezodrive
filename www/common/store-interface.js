@@ -125,6 +125,8 @@ const factory = function (Channel, NodeWS) {
                     console.error(e.message);
                 };
                 worker.onmessage = function (ev) {
+                    // JezoDrive: the worker's hello is not a message (like SW_READY)
+                    if (ev.data === "WW_READY") { return; }
                     msgEv.fire(ev);
                 };
                 postMsg = function (data) {

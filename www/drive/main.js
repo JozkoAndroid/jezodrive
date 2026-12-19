@@ -58,6 +58,25 @@ define([
             Cryptpad.loadSharedFolder(id, data, cb);
         };
         var addRpc = function (sframeChan, Cryptpad, Utils) {
+            // JezoDrive: documents a guest opened from a link before having a
+            // drive (sframe-common-outer.js, JD_guest_opened) go into it now.
+            if (!Utils.LocalStore.isLoggedIn() && !window.CryptPad_newSharedFolder) {
+                var jdList = [];
+                try { jdList = JSON.parse(localStorage.JD_guest_opened || '[]'); } catch (e) { /* none */ }
+                if (Array.isArray(jdList) && jdList.length) {
+                    delete localStorage.JD_guest_opened;
+                    jdList.slice().reverse().forEach(function (o) {
+                        if (!o || !o.href || !o.channel) { return; }
+                        Cryptpad.setPadTitle({
+                            href: o.href,
+                            title: String(o.title || ''),
+                            channel: o.channel,
+                            path: ['root'],
+                            forceSave: true
+                        }, function () {});
+                    });
+                }
+            }
             // JezoDrive: files opened with the Windows or Android app
             // (apps/README.md). They wait in the app until someone is logged
             // in; the drive frame says when it is ready, then uploads them.

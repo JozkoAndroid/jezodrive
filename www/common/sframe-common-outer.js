@@ -1851,9 +1851,26 @@ define([
                 });
             };
 
+            // JezoDrive: a guest without a drive yet remembers, in this
+            // browser, the documents opened from a link; the drive puts them
+            // in the guest's drive on the next visit (www/drive/main.js).
+            // Not password protected or self-destructing ones, not forms.
+            var jdRememberGuest = function (title) {
+                if (Utils.LocalStore.isLoggedIn() || password || burnAfterReading) { return; }
+                if (!parsed || ['drive', 'file', 'form', 'debug'].indexOf(parsed.type) !== -1) { return; }
+                if (!currentPad.href || !secret.channel) { return; }
+                try {
+                    var list = JSON.parse(localStorage.JD_guest_opened || '[]');
+                    if (!Array.isArray(list)) { list = []; }
+                    list = list.filter(function (o) { return o && o.channel !== secret.channel; });
+                    list.unshift({ href: currentPad.href, title: title, channel: secret.channel, t: Date.now() });
+                    localStorage.JD_guest_opened = JSON.stringify(list.slice(0, 30));
+                } catch (e) { /* storage full or off */ }
+            };
             sframeChan.on('Q_SET_PAD_TITLE_IN_DRIVE', function (newData, cb) {
                 var newTitle = newData.title || newData.defaultTitle;
                 currentTitle = newTitle;
+                jdRememberGuest(newTitle);
                 setDocumentTitle();
                 var data = {
                     password: password,
@@ -1876,6 +1893,20 @@ define([
             });
 
             Cryptpad.autoStore.onStoreRequest.reg(function (data) {
+                // JezoDrive: a guest (no account) keeps every document opened
+                // from a link in the drive of this browser, without being
+                // asked, so the logo leads back to it. Not self-destructing
+                // documents, not forms filled in by visitors.
+                var jdForm = parsed && parsed.type === 'form' && readOnly;
+                if (data && !data.stored && !Utils.LocalStore.isLoggedIn() && !burnAfterReading && !jdForm) {
+                    return void setPadTitle({
+                        password: password,
+                        title: currentTitle,
+                        channel: secret.channel,
+                        path: initialPathInDrive,
+                        forceSave: true
+                    }, function () {});
+                }
                 sframeChan.event("EV_AUTOSTORE_DISPLAY_POPUP", data);
             });
             sframeChan.on('Q_AUTOSTORE_STORE', function (obj, cb) {

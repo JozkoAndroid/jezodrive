@@ -30,7 +30,7 @@ const entries = () => {
         });
     };
     ['www', 'customize', 'customize.dist'].forEach((d) => walk(path.join(ROOT, d)));
-    return Array.from(found).sort();
+    return Array.from(found).filter((u) => fs.existsSync(fileFor(u))).sort(); // some are stale names
 };
 
 // The server's lookup: /customize/ first in customize/, then customize.dist/

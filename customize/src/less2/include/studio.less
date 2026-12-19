@@ -100,6 +100,7 @@
     .cp-toolbar-container .cp-toolbar .cp-toolbar-top:not(:has(.cp-toolbar-title)) .cp-toolbar-link a.cp-toolbar-link-logo {
         @media (max-width: 600px) {
             width: 150px;
+            @media (max-width: 300px) { width: 124px; } // still room for the icons
             &::before {
                 -webkit-mask-image: url('/customize/logo/wordmark-outline.svg');
                 mask-image: url('/customize/logo/wordmark-outline.svg');
@@ -356,6 +357,27 @@
                     svg { margin: 0; }
                 }
                 button.cp-app-drive-toolbar-filter { width: 40px; padding: 0; }
+            }
+            // Very small phones: Files and New as icons too, so the list/grid
+            // button stays on screen (it was pushed off under 320 px). The
+            // label stays readable for screen readers.
+            @media (max-width: 340px) {
+                button.cp-toolbar-icon-files .cp-toolbar-name,
+                button.cp-app-drive-toolbar-new .cp-button-name {
+                    position: absolute;
+                    width: 1px;
+                    height: 1px;
+                    overflow: hidden;
+                    clip: rect(0 0 0 0);
+                    white-space: nowrap;
+                }
+                button.cp-toolbar-icon-files, button.cp-app-drive-toolbar-new {
+                    width: 40px;
+                    padding: 0;
+                    gap: 0;
+                    justify-content: center;
+                    svg { margin: 0; }
+                }
             }
             // PDF editor: Save is the primary action, muted until there are edits
             button.jd-pdf-save {

@@ -3937,11 +3937,8 @@ define([
             var $toolbar = APP.toolbar.$bottom;
             APP.toolbar.$bottomL.html('');
             APP.toolbar.$bottomR.html('');
-            if (APP.histConfig && (APP.loggedIn || !APP.newSharedFolder)) {
-                // ANON_SHARED_FOLDER
-                var $hist = common.createButton('history', true, {histConfig: APP.histConfig});
-                APP.toolbar.$bottomR.append($hist);
-            }
+            // JezoDrive: no drive history button (a timeline nobody could
+            // use); deleted files still go to the trash first.
             if (APP.$burnThisDrive) {
                 APP.toolbar.$bottomR.append(APP.$burnThisDrive);
             }
