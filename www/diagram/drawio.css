@@ -96,9 +96,3 @@ body {
   padding: 0;
   vertical-align: baseline;
 }
-
-/* JezoDrive: draw.io's simple toolbar makes the zoom box 20px high, too
-   small to tap on a phone; the full toolbar uses 28px. */
-.geSimple .geButton.geZoomInput {
-  height: 28px;
-}

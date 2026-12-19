@@ -43,6 +43,17 @@ define([
     var onFrameworkReady = function (framework) {
         var EMPTY_DRAWIO = "<mxfile type=\"embed\"><diagram id=\"bWoO5ACGZIaXrIiKNTKd\" name=\"Page-1\"><mxGraphModel dx=\"1259\" dy=\"718\" grid=\"1\" gridSize=\"10\" guides=\"1\" tooltips=\"1\" connect=\"1\" arrows=\"1\" fold=\"1\" page=\"1\" pageScale=\"1\" pageWidth=\"827\" pageHeight=\"1169\" math=\"0\" shadow=\"0\"><root><mxCell id=\"0\"/><mxCell id=\"1\" parent=\"0\"/></root></mxGraphModel></diagram></mxfile>";
         var drawioFrame = document.querySelector('#cp-app-diagram-content');
+        // JezoDrive: draw.io runs in its own frame, so drawio.css does not reach it.
+        // The simple toolbar's zoom box is 20px high, too small to tap: 28px as in
+        // the full toolbar.
+        drawioFrame.addEventListener('load', function () {
+            try {
+                var doc = drawioFrame.contentDocument;
+                var style = doc.createElement('style');
+                style.textContent = '.geSimple .geButton.geZoomInput { height: 28px; }';
+                doc.head.appendChild(style);
+            } catch (e) { /* not reachable: keep draw.io's own size */ }
+        });
         var x2js = new X2JS();
         var lastContent = x2js.xml2js(EMPTY_DRAWIO);
         var drawIoInitalized = false;
