@@ -1839,7 +1839,22 @@ define([
                     $innerblock.css('margin-top', '');
                 }
             } else {
-                $innerblock.css('max-height', Math.floor(wh - topPos - 1)+'px');
+                // JezoDrive: a button low on the screen (the drive's floating
+                // bar) opens its menu upwards when there is more room above
+                $innerblock.css({ top: '', 'max-height': '' });
+                var jdBelow = wh - topPos - 1;
+                var jdAbove = button.top - 8;
+                var jdOp = $innerblock[0].offsetParent;
+                if (jdOp && $innerblock.outerHeight() > jdBelow && jdAbove > jdBelow) {
+                    var opRect = jdOp.getBoundingClientRect();
+                    $innerblock.css({
+                        top: 'auto',
+                        bottom: Math.round(opRect.bottom - button.top + 6) + 'px',
+                        'max-height': Math.floor(jdAbove) + 'px'
+                    });
+                } else {
+                    $innerblock.css('max-height', Math.floor(jdBelow)+'px');
+                }
             }
             // JezoDrive: keep the menu inside the screen; on phones a menu
             // opened from a button on the right was cut off at the edge

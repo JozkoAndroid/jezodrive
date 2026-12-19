@@ -319,6 +319,12 @@
         padding-right: 8px;
         @media (max-width: 600px) { padding-left: 8px; }
     }
+    // Room under the last row and the folder list for the floating bar,
+    // and pop-up messages above it
+    html & #cp-app-drive-content, html & #cp-app-drive-tree { padding-bottom: 88px; }
+    html &:has(.jd-floatbar) .alertify-logs { bottom: calc(84px + env(safe-area-inset-bottom, 0px)) !important; }
+    // Typing (search, rename): the keyboard would push the bar over the results
+    html.jd-touch &:has(input:focus, textarea:focus) .cp-toolbar-bottom.jd-floatbar { display: none; }
     html & #cp-app-drive-content div.cp-app-drive-content-list {
         padding-left: 0;
         li {

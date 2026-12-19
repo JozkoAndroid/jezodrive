@@ -3931,11 +3931,18 @@ define([
                 if (!APP.mobile()) {
                     APP.$splitter.toggle(APP.$tree.is(':visible'));
                 }
+                // JezoDrive: the button is in the bottom bar now; on phones
+                // the folder list opens at the top of the page, so show it
+                if (APP.$tree.is(':visible')) {
+                    try { APP.$tree[0].scrollIntoView({ block: 'nearest' }); } catch (e) {}
+                }
                 checkCollapseButton();
             });
         };
         var createToolbar = function () {
             var $toolbar = APP.toolbar.$bottom;
+            // JezoDrive: New, Upload, Files and Filter float at the bottom
+            $toolbar.addClass('jd-floatbar');
             APP.toolbar.$bottomL.html('');
             APP.toolbar.$bottomR.html('');
             // JezoDrive: no drive history button (a timeline nobody could

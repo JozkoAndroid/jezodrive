@@ -49,6 +49,7 @@ printer. The office apps make the PDF themselves and download it.
 | Part | What it does |
 | --- | --- |
 | Search (top bar) | Type two letters: matching names, tags (`#school`) and folders appear. Enter searches at once, Esc clears and goes back to Recent, Ctrl+F jumps into it. Phones: the magnifier button opens the search page |
+| Bottom bar | Files (folder list), **New**, Upload, Filter and list/grid float at the bottom of the drive on every screen size; their menus open upwards. In Templates, New makes a template. Hidden while typing on a phone |
 | New, Upload | On every drive page; from Recent they save in My files |
 | Starred (Recent) | Starred documents only (up to 12, a thumbnail if this device made one, otherwise the type icon), then the big + card; a short hint when nothing is starred. Recent files below lists everything you opened. Right-click a cover, or press and hold it on a phone, for the file menu. Phones: one row that scrolls sideways |
 | Star | Right-click a document (phones: press and hold, or the ... button) > Star. A star shows next to its name; the cover on Recent has a filled star, tap it to remove the star. Stored in your drive, so every device sees it. Desktop: hover an unstarred cover to star it |

@@ -506,6 +506,38 @@
                     svg { margin: 0; }
                 }
             }
+            // Drive: Files, New, Upload, Filter and the view button float at
+            // the bottom of the screen on every size, like most Android apps
+            // (drive-ui.js adds the class)
+            &.jd-floatbar {
+                position: fixed;
+                left: 12px;
+                right: 12px;
+                bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+                z-index: 900;
+                width: max-content;
+                max-width: calc(100% - 24px);
+                box-sizing: border-box;
+                margin: 0 auto;
+                padding: 6px;
+                gap: 2px;
+                flex-wrap: nowrap;
+                border: 1px solid @jd_border;
+                border-radius: 999px;
+                background: @jd_raise;
+                box-shadow: 0 10px 30px rgba(0, 0, 0, .18), 0 2px 8px rgba(0, 0, 0, .08);
+                button { height: 40px; }
+                // The bar is the raised surface: Upload needs no pill of its own
+                button.cp-app-drive-toolbar-upload {
+                    background: transparent;
+                    border-color: transparent;
+                    &:hover { background: @jd_hover; border-color: transparent; }
+                }
+                .cp-toolbar-bottom-left { padding-left: 0; }
+                .cp-toolbar-bottom-right { padding-right: 0; }
+                .cp-toolbar-bottom-mid { margin: 0; &:empty { display: none; } }
+                .cp-toolbar-bottom-left:empty, .cp-toolbar-bottom-right:empty { display: none; }
+            }
             // PDF editor: Save is the primary action, muted until there are edits
             button.jd-pdf-save {
                 background: @jd_ink;
