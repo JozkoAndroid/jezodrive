@@ -30,6 +30,9 @@ define(['/common/translations/messages.de.js'], function (Messages) {
     // Studio drive
     Messages.jd_drive_continue = "Mach weiter, wo du aufgehört hast";
     Messages.jd_more = "Mehr"; // user menu: rarely used entries
+    Messages.jd_star = "Mit Stern markieren";
+    Messages.jd_unstar = "Stern entfernen";
+    Messages.jd_starred = "Mit Stern";
     Messages.jd_drive_recentFiles = "Zuletzt verwendet";
     Messages.fm_rootName = "Meine Dateien";
 

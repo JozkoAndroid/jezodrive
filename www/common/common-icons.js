@@ -221,6 +221,9 @@ define([
         // JezoDrive: app downloads in Settings
         "jd-monitor": "monitor",
         "jd-smartphone": "smartphone",
+        // JezoDrive: starred documents (drive shelf)
+        "jd-star": "star",
+        "jd-star-off": "star-off",
         "apps-settings": "wrench",
         "administration": "monitor-cog",
         "support": "life-buoy",

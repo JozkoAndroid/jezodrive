@@ -34,6 +34,44 @@
         gap: 24px;
         max-width: 1180px;
     }
+    .jd-deck-item {
+        position: relative;
+        display: flex;
+        min-width: 0;
+        > button.jd-deck { width: 100%; }
+    }
+    // Star on a cover: always shown when starred, on hover otherwise
+    button.jd-deck-star {
+        position: absolute;
+        top: 8px;
+        right: 8px;
+        width: 32px;
+        height: 32px;
+        padding: 0;
+        margin: 0;
+        border: 0;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: fade(@jd_bg, 88%);
+        color: @jd_muted;
+        box-shadow: @jd_shadow;
+        cursor: pointer;
+        opacity: 0;
+        transition: opacity .15s ease;
+        svg { width: 18px; height: 18px; }
+        &.jd-on { opacity: 1; color: #d99a00; svg { fill: currentColor; } }
+        &:focus-visible { opacity: 1; outline: 2px solid @jd_focus; outline-offset: 2px; }
+    }
+    .jd-deck-item:hover button.jd-deck-star { opacity: 1; }
+    @media (hover: none) {
+        button.jd-deck-star:not(.jd-on) { display: none; }
+    }
+    .cp-app-drive-element-state svg.jd-star-mark {
+        color: #d99a00;
+        fill: currentColor;
+    }
     button.jd-deck {
         appearance: none;
         background: none;
@@ -102,7 +140,7 @@
             scrollbar-width: none;
             &::-webkit-scrollbar { display: none; }
         }
-        button.jd-deck { flex: 0 0 42%; scroll-snap-align: start; }
+        .jd-deck-item, .jd-shelf-row > button.jd-deck { flex: 0 0 42%; scroll-snap-align: start; }
         .jd-deck-cover svg.jd-deck-cover-icon { width: 36px !important; height: 36px !important; }
         button.jd-deck-new .jd-deck-cover svg { width: 32px; height: 32px; }
     }

@@ -50,7 +50,8 @@ printer. The office apps make the PDF themselves and download it.
 | --- | --- |
 | Search (top bar) | Type two letters: matching names, tags (`#school`) and folders appear. Enter searches at once, Esc clears and goes back to Recent, Ctrl+F jumps into it. Phones: the magnifier button opens the search page |
 | New, Upload | On every drive page; from Recent they save in My files |
-| Pick up where you left off (Recent) | Your last three documents of any type as covers (a thumbnail if this device made one, otherwise the type icon), then the big + card. Phones: one row that scrolls sideways |
+| Pick up where you left off (Recent) | Starred documents first (any age, up to 12), then your latest documents until there are three covers (a thumbnail if this device made one, otherwise the type icon), then the big + card. Phones: one row that scrolls sideways |
+| Star | Right-click a document (phones: the ... button) > Star. A star shows next to its name; the cover on Recent has a filled star, tap it to remove the star. Stored in your drive, so every device sees it. Desktop: hover an unstarred cover to star it |
 | Recent files | Everything you opened, newest first, grouped by day, week, month |
 | Several windows (Windows app) or tabs | Changing the language or colour theme in one updates all the others at once |
 

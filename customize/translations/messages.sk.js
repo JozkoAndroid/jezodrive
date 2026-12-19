@@ -31,6 +31,9 @@ define(['/common/translations/messages.sk.js'], function (Messages) {
     // Studio drive
     Messages.jd_drive_continue = "Pokračujte tam, kde ste prestali";
     Messages.jd_more = "Viac"; // user menu: rarely used entries
+    Messages.jd_star = "Označiť hviezdičkou";
+    Messages.jd_unstar = "Odstrániť hviezdičku";
+    Messages.jd_starred = "S hviezdičkou";
     Messages.jd_drive_recentFiles = "Nedávne súbory";
     Messages.fm_rootName = "Moje súbory";
 

@@ -554,6 +554,19 @@ define([
                     Icons.get(tags),
                     Messages.fc_hashtag
                 ])),
+                // JezoDrive: a starred document stays on the shelf
+                h('li', h('a.cp-app-drive-context-jdstar.dropdown-item.cp-app-drive-context-editable', {
+                    'tabindex': '-1',
+                }, [
+                    Icons.get('jd-star'),
+                    Messages.jd_star
+                ])),
+                h('li', h('a.cp-app-drive-context-jdunstar.dropdown-item.cp-app-drive-context-editable', {
+                    'tabindex': '-1',
+                }, [
+                    Icons.get('jd-star-off'),
+                    Messages.jd_unstar
+                ])),
                 $separator.clone()[0],
                 h('li', h('a.cp-app-drive-context-makeacopy.dropdown-item.cp-app-drive-context-editable', {
                     'tabindex': '-1',
@@ -1471,12 +1484,19 @@ define([
                 // is not compatible
                 var containsFolder = false;
                 var hide = [];
+                var jdStarred = 0, jdUnstarred = 0;
                 if (!APP.team) {
                     hide.push('savelocal');
                 }
                 paths.forEach(function (p) {
                     var path = p.path;
                     var $element = p.element;
+                    if ($element.is('.cp-app-drive-element-file') && !$element.is('.cp-app-drive-static')) {
+                        var jdData = manager.getFileData(manager.find(path)) || {};
+                        if (jdData.jdStar) { jdStarred++; } else { jdUnstarred++; }
+                    } else {
+                        hide.push('jdstar', 'jdunstar');
+                    }
 
                     if (APP.$content.data('readOnlyFolder') &&
                             manager.isSubpath(path, currentPath)) { editable = false; }
@@ -1609,6 +1629,8 @@ define([
                         editable = false;
                     }
                 });
+                if (!jdUnstarred) { hide.push('jdstar'); }
+                if (!jdStarred) { hide.push('jdunstar'); }
                 if (paths.length > 1) {
                     hide.push('properties', 'access');
                     hide.push('rename');
@@ -1647,10 +1669,10 @@ define([
                     show = ['open', 'openfolder', 'openro', 'preview', 'openincode', 'expandall', 'collapseall',
                             'color', 'download', 'share', 'savelocal', 'rename', 'delete',
                             'makeacopy', 'openinsheet', 'openindoc', 'openinpresentation',
-                            'deleteowned', 'removesf', 'access', 'properties', 'hashtag'];
+                            'deleteowned', 'removesf', 'access', 'properties', 'hashtag', 'jdstar', 'jdunstar'];
                     break;
                 case 'default':
-                    show = ['open', 'openro', 'preview', 'openincode', 'openinsheet', 'openindoc', 'openinpresentation', 'share', 'download', 'openparent', 'delete', 'deleteowned', 'properties', 'access', 'hashtag', 'makeacopy', 'savelocal', 'rename'];
+                    show = ['open', 'openro', 'preview', 'openincode', 'openinsheet', 'openindoc', 'openinpresentation', 'share', 'download', 'openparent', 'delete', 'deleteowned', 'properties', 'access', 'hashtag', 'jdstar', 'jdunstar', 'makeacopy', 'savelocal', 'rename'];
                     break;
                 case 'trashtree': {
                     show = ['empty'];
@@ -2422,6 +2444,9 @@ define([
             if (data.expire) {
                 var $expire = $expirableIcon.clone().appendTo($state);
                 $expire.attr('title', Messages._getKey('fm_expirablePad', [new Date(data.expire).toLocaleString()]));
+            }
+            if (data.jdStar) { // JezoDrive: starred, stays on the shelf
+                $(Icons.get('jd-star', { 'class': 'jd-star-mark', title: Messages.jd_starred })).appendTo($state);
             }
             _addOwnership($element, $state, data);
 
@@ -4287,6 +4312,23 @@ define([
         // covers above the Recent list. A document without a thumbnail in
         // this browser shows its type icon and title on a plain cover.
         var JD_SHELF_SIZE = 3;
+        var JD_SHELF_MAX = 12; // starred documents, at most
+        // Star or unstar documents (ids in the drive). The mark is stored with
+        // the document's entry in the drive, so every device sees it.
+        var jdSetStar = function (ids, on) {
+            var hrefs = ids.map(function (id) {
+                var data = manager.getFileData(id);
+                return data && !data.static && (data.href || data.roHref);
+            }).filter(Boolean);
+            if (!hrefs.length) { return; }
+            nThen(function (w) {
+                hrefs.forEach(function (href) {
+                    common.setPadAttribute('jdStar', on ? true : undefined, w(), href);
+                });
+            }).nThen(function () {
+                refresh();
+            });
+        };
         // The "+ New" card on Recent: every document type, saved in the
         // drive's root folder (Recent is not a folder).
         var jdOpenNewDialog = function () {
@@ -4304,15 +4346,24 @@ define([
             triggerEnter('li.cp-app-drive-new-doc', $modal);
             window.setTimeout(function () { modal.show(); });
         };
-        var jdDeckShelf = function ($list, toShow, allPaths) {
-            var decks = toShow.filter(function (obj) {
+        // Starred documents first, then the latest ones until the shelf has
+        // JD_SHELF_SIZE covers.
+        var jdDeckShelf = function ($list, toShow, allPaths, starred) {
+            var usable = function (obj) {
                 var data = manager.getFileData(obj.id);
                 var href = data && (data.href || data.roHref);
                 if (!href) { return false; }
                 return !(allPaths[obj.id] || []).every(function (path) {
                     return manager.isPathIn(path, [TRASH]);
                 });
-            }).slice(0, JD_SHELF_SIZE);
+            };
+            var decks = (starred || []).filter(usable).slice(0, JD_SHELF_MAX);
+            var seen = decks.map(function (obj) { return obj.id; });
+            toShow.filter(function (obj) {
+                return seen.indexOf(obj.id) === -1 && usable(obj);
+            }).slice(0, Math.max(0, JD_SHELF_SIZE - decks.length)).forEach(function (obj) {
+                decks.push(obj);
+            });
             var canCreate = APP.editable && APP.loggedIn;
             if (!decks.length && !canCreate) { return []; }
             var cards = decks.map(function (obj) {
@@ -4331,7 +4382,19 @@ define([
                     $thumb.addClass('jd-deck-thumb').attr({ alt: '', draggable: false });
                     $(cover).addClass('jd-deck-cover-img');
                 });
-                return card;
+                if (!APP.editable || !APP.loggedIn) { return h('div.jd-deck-item', card); }
+                var label = data.jdStar ? Messages.jd_unstar : Messages.jd_star;
+                var star = h('button.jd-deck-star' + (data.jdStar ? '.jd-on' : ''), {
+                    type: 'button',
+                    title: label,
+                    'aria-label': label,
+                    'aria-pressed': data.jdStar ? 'true' : 'false'
+                }, Icons.get('jd-star'));
+                $(star).on('click', function (e) {
+                    e.stopPropagation();
+                    jdSetStar([obj.id], !data.jdStar);
+                });
+                return h('div.jd-deck-item', [card, star]);
             });
             if (canCreate) {
                 var newCard = h('button.jd-deck.jd-deck-new', { type: 'button' }, [
@@ -4392,9 +4455,23 @@ define([
                 i++;
             });
 
+            // JezoDrive: starred documents (any age) go on the shelf first
+            var jdChannels = [];
+            var starred = manager.getRecentPads().filter(function (arr) {
+                var file = arr[1];
+                if (!file || !file.jdStar) { return false; }
+                var ch = file.channel || arr[0];
+                if (jdChannels.indexOf(ch) !== -1) { return false; }
+                jdChannels.push(ch);
+                return true;
+            }).map(function (arr) { return { id: arr[0], file: arr[1] }; });
+            if (typeFilter) {
+                var starFilter = filterPads(starred.map(function (o) { return o.id; }), typeFilter, false, true);
+                starred = starred.filter(function (o) { return starFilter.indexOf(o.id) !== -1; });
+            }
             let ids = toShow.map(obj => { return obj.id; });
-            var allPaths = manager.findFiles(ids);
-            var shelved = jdDeckShelf($list, toShow, allPaths);
+            var allPaths = manager.findFiles(ids.concat(starred.map(function (o) { return o.id; })));
+            var shelved = jdDeckShelf($list, toShow, allPaths, starred);
             toShow.forEach(obj => {
                 let file = obj.file;
                 let id = obj.id;
@@ -5648,6 +5725,12 @@ define([
                         return void logError(e);
                     }
                 });
+            }
+            else if ($this.hasClass("cp-app-drive-context-jdstar") ||
+                     $this.hasClass("cp-app-drive-context-jdunstar")) {
+                jdSetStar(paths.map(function (p) {
+                    return manager.find(p.path);
+                }), $this.hasClass("cp-app-drive-context-jdstar"));
             }
             else if ($this.hasClass("cp-app-drive-context-hashtag")) {
                 var hrefs = paths.map(function (p) {
