@@ -275,6 +275,10 @@
         .cp-toolbar-container .cp-toolbar .cp-toolbar-bottom button.jd-preview-toggle { display: none; }
     }
 
+    // JezoDrive: Embed (inner.js mkDocEmbed) right after Insert (order 5);
+    // the toolbar sorts its buttons by this order (UIElements.reorderDOM)
+    .cp-toolbar-bottom-left button.cp-toolbar-jd-docembed { order: 6; }
+
     /* Slide position (print mode) */
     // JezoDrive: one 16:9 page per slide (@page in print-landscape.css), with
     // the same proportions as the screen (font 11.25% of the slide width) so
@@ -356,6 +360,9 @@
     div#cp-app-slide-modal {
         display: none;
         background-color: @slide-default-bg;
+        // JezoDrive: the modal sits outside the app container, so without this
+        // it takes the default dark text, unreadable in the dark theme.
+        color: @cryptpad_text_col;
 
         .cp-app-slide-isempty {
             display: flex;

@@ -17,6 +17,7 @@ define([
     'cm/lib/codemirror',
     '/common/common-ui-elements.js',
     '/common/common-icons.js',
+    '/common/jd-doc-embed.js',
 
     'css!/components/bootstrap/dist/css/bootstrap.min.css',
     'css!/customize/src/print-landscape.css',
@@ -62,7 +63,8 @@ define([
     Messages,
     CMeditor,
     UIElements,
-    Icons)
+    Icons,
+    DocEmbed)
 {
     window.CodeMirror = CMeditor;
 
@@ -646,6 +648,38 @@ define([
         });
     };
 
+    // JezoDrive: Embed puts a document from the drive on the slide (read
+    // only, scrollable, refreshed every 30 seconds; jd-doc-embed.js)
+    var mkDocEmbed = function (framework, editor) {
+        var common = framework._.sfCommon;
+        DocEmbed.attach(common);
+        if (!common.isLoggedIn()) { return; }
+        var $btn = $(h('button.cp-toolbar-jd-docembed', { title: Messages.jd_embed_title }, [
+            Icons.get('jd-doc-embed'),
+            h('span.cp-toolbar-name', Messages.jd_embed_button)
+        ]));
+        $btn.on('click', function () {
+            common.jdQuickOpen({
+                title: Messages.jd_embed_pick,
+                types: ['pad', 'code', 'slide', 'kanban'],
+                pick: function (url) {
+                    var cur = editor.getCursor();
+                    var prev = cur.line > 0 ? editor.getLine(cur.line - 1) : '';
+                    var before = cur.ch > 0 ? '\n\n' : (prev.trim() ? '\n' : '');
+                    editor.replaceSelection(before + '```embed 60\n' + url + '\n```\n');
+                    editor.focus();
+                }
+            });
+        });
+        // placed after Insert by its CSS order (app-slide.less)
+        framework._.toolbar.$bottomL.append($btn);
+        var update = function () {
+            $btn.toggle(!framework.isLocked() && !framework.isReadOnly());
+        };
+        framework.onEditableChange(update);
+        update();
+    };
+
     var mkMarkdownToolbar = function (framework, editor) {
         var $codeMirrorContainer = $('#cp-app-slide-editor-container');
         var markdownTb = framework._.sfCommon.createMarkdownToolbar(editor);
@@ -811,6 +845,7 @@ define([
         var colors = mkColorConfiguration(framework, $modal, slideOptions);
         mkDesignButton(framework, editor);
         mkFilePicker(framework, editor);
+        mkDocEmbed(framework, editor);
         var $previewButton = mkSlidePreviewPane(framework, $contentContainer);
         mkStudioEditor(framework, editor);
 

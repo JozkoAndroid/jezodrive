@@ -268,22 +268,103 @@ define([
         var pct = parseFloat(frame.style.height) || 60;
         return Math.min(60, 687.5 / pct).toFixed(2) + 'vh';
     };
+    /*  JezoDrive document embeds: an embed block holding only the link of a
+        JezoDrive document shows that document, read only, in the same
+        sandboxed host page. The slide app sets DiffMd.jdDocEmbed (see
+        www/common/jd-doc-embed.js): load(url, colors, cb(err, page)) builds
+        the page, update(url, cb(err, page)) gets fresh content, open(url)
+        opens the document. Without it the embed shows a plain card. */
+    DiffMd.jdDocEmbed = undefined;
+    var jdDocUrl = function (code) {
+        var str = String(code || '').trim();
+        if (!/^https?:\/\/\S+$/.test(str)) { return; }
+        var main = String(ApiConfig.httpUnsafeOrigin || '').replace(/\/$/, '');
+        var u;
+        try { u = new URL(str); } catch (e) { return; }
+        if (!main || u.origin !== main) { return; }
+        if (!/^\/[a-z]+\/$/.test(u.pathname) || !/^#\/\d\//.test(u.hash)) { return; }
+        return str;
+    };
+    var jdDocFallback = function () {
+        return '<style>body{margin:0;display:flex;align-items:center;justify-content:center;' +
+            'height:100vh;font-size:max(12px,6vh);text-align:center;padding:1em;box-sizing:border-box}' +
+            'button{padding:.3em 1em;border-radius:999px;border:1px solid currentColor;background:none;' +
+            'color:inherit;cursor:pointer}</style><div><p>' + Util.fixHTML(Messages.jd_embed_cant || '') +
+            '</p><button onclick="parent.postMessage(JSON.stringify({type:\'cp-jd-embed-open\'}),\'*\')">' +
+            Util.fixHTML(Messages.jd_embed_open || 'Open') + '</button></div>';
+    };
+    var postCode = function (win, frame, code) {
+        win.postMessage(JSON.stringify({
+            type: 'cp-jd-embed-code',
+            code: code,
+            colors: embedColors(frame),
+            textSize: embedTextSize(frame)
+        }), '*');
+    };
+    // Shown documents are fetched again every 30 seconds while visible, so
+    // changes made meanwhile appear without losing the scroll position.
+    var JD_DOC_REFRESH = 30000;
+    setInterval(function () {
+        var api = DiffMd.jdDocEmbed;
+        if (!api || !api.update || document.visibilityState === 'hidden') { return; }
+        Array.prototype.slice.call(document.querySelectorAll('iframe.cp-jd-embed')).forEach(function (frame) {
+            if (!frame._jdDoc || !frame._jdDocLive || frame._jdDocBusy || !frame.offsetParent) { return; }
+            if (!frame.contentWindow) { return; }
+            frame._jdDocBusy = true;
+            api.update(frame._jdDoc, function (err, body) {
+                frame._jdDocBusy = false;
+                if (err || typeof(body) !== 'string' || body === frame._jdDocBody) { return; }
+                frame._jdDocBody = body;
+                if (!frame.contentWindow) { return; }
+                frame.contentWindow.postMessage(JSON.stringify({ type: 'cp-jd-doc-update', body: body }), '*');
+            });
+        });
+    }, JD_DOC_REFRESH);
+
     // cp-jd-embed-done: the code has loaded (frame._jdDone, used by printing).
+    var EMBED_MSGS = ['cp-jd-embed-ready', 'cp-jd-embed-done', 'cp-jd-embed-open', 'cp-jd-embed-refresh'];
     window.addEventListener('message', function (ev) {
         if (typeof(ev.data) !== 'string' || ev.data.indexOf('cp-jd-embed-') === -1) { return; }
         var data;
         try { data = JSON.parse(ev.data); } catch (e) { return; }
-        if (!data || (data.type !== 'cp-jd-embed-ready' && data.type !== 'cp-jd-embed-done')) { return; }
+        if (!data || EMBED_MSGS.indexOf(data.type) === -1) { return; }
         Array.prototype.slice.call(document.querySelectorAll('iframe.cp-jd-embed')).some(function (frame) {
             if (frame.contentWindow !== ev.source) { return; }
             if (data.type === 'cp-jd-embed-done') {
                 frame._jdDone = true;
                 return true;
             }
+            var api = DiffMd.jdDocEmbed;
+            if (data.type === 'cp-jd-embed-open') {
+                if (frame._jdDoc && api && api.open) { api.open(frame._jdDoc); }
+                return true;
+            }
+            if (data.type === 'cp-jd-embed-refresh') {
+                delete frame._jdCode;
+                frame.setAttribute('src', EMBED_SRC);
+                return true;
+            }
             frame._jdDone = false;
             frame._jdCode = frame.getAttribute('data-jd-code') || '';
             var colors = embedColors(frame);
             frame._jdColors = JSON.stringify(colors);
+            var doc = jdDocUrl(frame._jdCode);
+            frame._jdDoc = doc;
+            if (doc) {
+                var win = ev.source;
+                if (!api || !api.load) {
+                    postCode(win, frame, jdDocFallback());
+                    return true;
+                }
+                api.load(doc, colors, function (err, page) {
+                    if (frame.contentWindow !== win) { return; } // reloaded meanwhile
+                    page = page || {};
+                    frame._jdDocLive = Boolean(page.live);
+                    frame._jdDocBody = page.body;
+                    postCode(win, frame, page.html || jdDocFallback());
+                });
+                return true;
+            }
             ev.source.postMessage(JSON.stringify({
                 type: 'cp-jd-embed-code',
                 code: frame._jdCode,

@@ -1201,7 +1201,7 @@ define([
                 // JezoDrive: Ctrl+K quick open (www/common/jd-quick-open.js).
                 // The inner page gets names and types only; the links (they
                 // hold the keys) stay here and are opened by their number.
-                var jdQuickHrefs = [];
+                var jdQuickItems = [];
                 sframeChan.on('Q_JD_QUICK_LIST', function (data, cb) {
                     Cryptpad.getSecureFilesList({ types: [], where: ['root'] }, function (err, list) {
                         if (err || !list) { return void cb({ error: err || 'EEMPTY' }); }
@@ -1214,6 +1214,7 @@ define([
                             if (!parsed.type) { return; }
                             return {
                                 href: href,
+                                roHref: d.roHref || (parsed.type === 'file' ? d.href : undefined),
                                 title: d.filename || d.title || '',
                                 type: parsed.type,
                                 fileType: d.fileType,
@@ -1224,7 +1225,7 @@ define([
                         }).filter(Boolean).sort(function (a, b) {
                             return b.atime - a.atime;
                         });
-                        jdQuickHrefs = items.map(function (it) { return it.href; });
+                        jdQuickItems = items;
                         cb({ data: items.map(function (it, i) {
                             return { i: i, title: it.title, type: it.type, fileType: it.fileType,
                                      atime: it.atime, star: it.star, ro: it.ro };
@@ -1232,8 +1233,16 @@ define([
                     });
                 });
                 sframeChan.on('EV_JD_QUICK_OPEN', function (data) {
-                    var href = data && jdQuickHrefs[data.i];
-                    if (href) { openURL(href); }
+                    var it = data && jdQuickItems[data.i];
+                    if (it) { openURL(it.href); }
+                });
+                // Choosing a document to show in slides: its view link only,
+                // because everyone who sees the slides can read the link
+                sframeChan.on('Q_JD_QUICK_PICK', function (data, cb) {
+                    var it = data && jdQuickItems[data.i];
+                    if (!it) { return void cb({ error: 'EINVAL' }); }
+                    if (!it.roHref) { return void cb({ error: 'ENOVIEW' }); }
+                    cb({ href: new URL(it.roHref, window.location.origin).href });
                 });
 
                 // JezoDrive: downloads and printing in the Android app

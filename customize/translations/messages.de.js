@@ -39,6 +39,16 @@ define(['/common/translations/messages.de.js'], function (Messages) {
     Messages.jd_quick_none = "Kein Dokument passt";
     Messages.jd_quick_empty = "Noch keine Dokumente in Meine Dateien";
     Messages.jd_quick_menu = "Dokument öffnen";
+    Messages.jd_embed_button = "Einbetten";
+    Messages.jd_embed_title = "Ein Dokument aus deinem Drive auf der Folie zeigen";
+    Messages.jd_embed_pick = "Wähle ein Dokument für die Folie";
+    Messages.jd_embed_open = "Öffnen";
+    Messages.jd_embed_refresh = "Aktualisieren";
+    Messages.jd_embed_cant = "Diese Art von Dokument öffnet sich in ihrer eigenen App.";
+    Messages.jd_embed_failed = "Dokument nicht verfügbar";
+    Messages.jd_embed_failedHint = "Es wurde gelöscht, ist mit einem Passwort geschützt, oder dieser Link hat keinen Zugriff.";
+    Messages.jd_embed_noView = "Dieses Dokument hat keinen Nur-Lesen-Link und kann nicht in Folien gezeigt werden.";
+    Messages.jd_embed_empty = "Dieses Dokument ist leer.";
     Messages.jd_drive_recentFiles = "Zuletzt verwendet";
     Messages.fm_rootName = "Meine Dateien";
 

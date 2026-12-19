@@ -224,6 +224,7 @@ define([
         // JezoDrive: starred documents (drive shelf)
         "jd-star": "star",
         "jd-star-off": "star-off",
+        "jd-doc-embed": "app-window",
         "apps-settings": "wrench",
         "administration": "monitor-cog",
         "support": "life-buoy",

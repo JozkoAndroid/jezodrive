@@ -40,6 +40,16 @@ define(['/common/translations/messages.sk.js'], function (Messages) {
     Messages.jd_quick_none = "Žiadny dokument sa nezhoduje";
     Messages.jd_quick_empty = "V Mojich súboroch ešte nie sú dokumenty";
     Messages.jd_quick_menu = "Otvoriť dokument";
+    Messages.jd_embed_button = "Vložiť dokument";
+    Messages.jd_embed_title = "Zobraziť dokument z vášho úložiska na snímke";
+    Messages.jd_embed_pick = "Vyberte dokument, ktorý sa zobrazí na snímke";
+    Messages.jd_embed_open = "Otvoriť";
+    Messages.jd_embed_refresh = "Obnoviť";
+    Messages.jd_embed_cant = "Tento druh dokumentu sa otvára vo vlastnej aplikácii.";
+    Messages.jd_embed_failed = "Dokument nie je dostupný";
+    Messages.jd_embed_failedHint = "Bol zmazaný, je chránený heslom alebo tento odkaz nemá prístup.";
+    Messages.jd_embed_noView = "Tento dokument nemá odkaz len na čítanie, preto ho nemožno zobraziť v snímkach.";
+    Messages.jd_embed_empty = "Tento dokument je prázdny.";
     Messages.jd_drive_recentFiles = "Nedávne súbory";
     Messages.fm_rootName = "Moje súbory";
 

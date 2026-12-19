@@ -41,6 +41,16 @@ define(['/common/translations/messages.js'], function (Messages) {
     Messages.jd_quick_none = "No document matches";
     Messages.jd_quick_empty = "No documents in My files yet";
     Messages.jd_quick_menu = "Open a document";
+    Messages.jd_embed_button = "Embed";
+    Messages.jd_embed_title = "Show a document from your drive on the slide";
+    Messages.jd_embed_pick = "Choose a document to show on the slide";
+    Messages.jd_embed_open = "Open";
+    Messages.jd_embed_refresh = "Refresh";
+    Messages.jd_embed_cant = "This kind of document opens in its own app.";
+    Messages.jd_embed_failed = "Document not available";
+    Messages.jd_embed_failedHint = "It was deleted, is protected by a password, or this link has no access.";
+    Messages.jd_embed_noView = "This document has no view-only link, so it cannot be shown in slides.";
+    Messages.jd_embed_empty = "This document is empty.";
     Messages.jd_drive_recentFiles = "Recent files";
     Messages.fm_rootName = "My files";
 

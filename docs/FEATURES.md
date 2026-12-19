@@ -27,7 +27,7 @@ Properties, Help.
 
 | App | Own buttons | Export formats | PDF |
 | --- | --- | --- | --- |
-| Markdown slides | Theme (Design, Options, colours), Insert, Tools, Preview, Present | .md | Print window, one 16:9 page per slide |
+| Markdown slides | Theme (Design, Options, colours), Insert, **Embed** (show a document from the drive on the slide: rich text, code, Markdown, kanban, other slides; read only, scrolls, refreshes every 30 s), Tools, Preview, Present | .md | Print window, one 16:9 page per slide |
 | Document (Word) | OnlyOffice toolbar | .docx .odt .pdf | PDF file, one click |
 | Sheet (Excel) | OnlyOffice toolbar | .xlsx .ods .pdf | PDF file, one click |
 | Presentation (PowerPoint) | OnlyOffice toolbar | .pptx .odp .pdf | PDF file, one click |

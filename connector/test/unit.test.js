@@ -62,6 +62,9 @@ test('slide check', () => {
     assert.match(p, /unknown layout "sideways"/);
     assert.match(p, /embed height "150"/);
     assert.match(checkDeck('# A\n\n```js\nx\n\n---\n\ny\n```').problems.join('\n'), /not closed/);
+    const doc = (mode) => checkDeck('# A\n\n```embed 60\nhttps://x.org/pad/#/2/pad/' + mode + '/abc/\n```').problems;
+    assert.match(doc('edit').join('\n'), /edit link/);
+    assert.deepStrictEqual(doc('view'), []);
 });
 
 test('password hashing', () => {

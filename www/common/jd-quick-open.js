@@ -80,7 +80,10 @@ define([
         }
     };
 
-    QO.open = function (common) {
+    // opts (optional): pick(url) receives the chosen document's view link
+    // instead of opening it; types limits the list; title names the dialog.
+    QO.open = function (common, opts) {
+        opts = opts || {};
         if (current) { return void current.input.focus(); }
         var sframeChan = common.getSframeChannel();
         var items = [];
@@ -99,7 +102,8 @@ define([
         });
         var list = h('ul.jd-qo-list#jd-qo-list', { role: 'listbox' });
         var status = h('div.jd-qo-status', { 'aria-live': 'polite' }, Messages.loading);
-        var panel = h('div.jd-qo-panel', { role: 'dialog', 'aria-modal': 'true', 'aria-label': Messages.jd_quick_title }, [
+        var panel = h('div.jd-qo-panel', { role: 'dialog', 'aria-modal': 'true', 'aria-label': opts.title || Messages.jd_quick_title }, [
+            opts.title ? h('div.jd-qo-head', opts.title) : undefined,
             h('div.jd-qo-field', [ Icons.get('search'), input ]),
             list,
             status,
@@ -110,6 +114,15 @@ define([
 
         var openItem = function (it) {
             if (!it) { return; }
+            if (typeof(opts.pick) === 'function') {
+                return void sframeChan.query('Q_JD_QUICK_PICK', { i: it.i }, function (err, res) {
+                    QO.close();
+                    if (err || !res || res.error || !res.href) {
+                        return void UI.warn(Messages.jd_embed_noView);
+                    }
+                    opts.pick(res.href);
+                });
+            }
             sframeChan.event('EV_JD_QUICK_OPEN', { i: it.i });
             QO.close();
         };
@@ -174,6 +187,9 @@ define([
                 return void $(status).text(Messages.error).show();
             }
             items = res.data || [];
+            if (Array.isArray(opts.types)) {
+                items = items.filter(function (it) { return opts.types.indexOf(it.type) !== -1; });
+            }
             render();
         });
     };

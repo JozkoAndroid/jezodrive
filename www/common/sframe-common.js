@@ -805,7 +805,7 @@ define([
         });
     };
 
-    funcs.jdQuickOpen = function () { QuickOpen.open(funcs); };
+    funcs.jdQuickOpen = function (opts) { QuickOpen.open(funcs, opts); };
 
     funcs.isAdmin = function () {
         var privateData = ctx.metadataMgr.getPrivateData();

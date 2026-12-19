@@ -43,7 +43,14 @@ const checkSlide = (text, n, out) => {
                     say(`code block has ${codeLines} lines; more than ${MAX_CODE_LINES} gets small. Shorten it or split the slide.`);
                 }
                 fence = null;
-            } else { codeLines++; }
+            } else {
+                codeLines++;
+                // a document from the drive (docs/slides-format.md): the link
+                // is visible to everyone who sees the slides
+                if (fenceLang === 'embed' && /^\s*https?:\/\/\S+#\/\d\/[a-z]+\/edit\//.test(line)) {
+                    say('embed shows a document through its edit link, so every viewer could edit it. Use the view link.');
+                }
+            }
             return;
         }
         const d = /^\s*<!--\s*(theme|layout)\s*:\s*([a-z0-9-]+)\s*-->\s*$/i.exec(line);
