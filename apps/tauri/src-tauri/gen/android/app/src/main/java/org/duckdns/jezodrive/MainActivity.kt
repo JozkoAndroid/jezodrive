@@ -147,12 +147,11 @@ class MainActivity : TauriActivity() {
    * the start page picks the link up when it loads (JezoWebViewClient).
    */
   private fun openLink(link: String) {
-    val view = webView
-    if (view == null) {
-      pendingLink = link
-      return
-    }
-    view.loadUrl(startWith(link))
+    // Kept until the link's page really starts (JezoWebViewClient): if the
+    // app's own start-up load replaces ours, the start page or the drive
+    // sends it on. Without this the widget sometimes only opened the drive.
+    pendingLink = link
+    webView?.loadUrl(startWith(link))
   }
 
   fun startWith(link: String): String = "$LOCAL_START?next=" + android.net.Uri.encode(link)

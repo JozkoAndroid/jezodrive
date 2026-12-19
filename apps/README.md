@@ -68,8 +68,10 @@ open window.
 ### Home-screen widget
 
 Long-press the home screen > **Widgets** > **JezoDrive** > drag **New in JezoDrive**
-onto the screen. **+ Document** and **+ Slides** open a new document in the app; the
-logo opens your drive.
+onto the screen. **+ Document** and **+ Slides** open the new-document screen in the
+app (blank or one of your templates, then **Create**); the logo opens your drive.
+From 1.1.2 this also works when the app was closed: before, it sometimes only opened
+the drive.
 
 ### Shared links open in the app
 

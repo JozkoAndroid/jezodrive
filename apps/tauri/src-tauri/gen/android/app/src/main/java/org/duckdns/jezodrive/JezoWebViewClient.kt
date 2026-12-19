@@ -61,12 +61,16 @@ class JezoWebViewClient(
   }
 
   override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
-    // A link that opened the app before the WebView existed: the first start
-    // page goes there instead of to the drive.
+    // A link that opened the app (widget, shared link) and has not shown yet.
+    // Done once its page starts; a plain start page or the drive that starts
+    // instead (app start-up, or a load that replaced ours) goes to it.
     val link = activity.pendingLink
-    if (link != null && url.startsWith(MainActivity.LOCAL_START) && !url.contains("next=")) {
-      activity.pendingLink = null
-      view.post { view.loadUrl(activity.startWith(link)) }
+    if (link != null) {
+      if (url.startsWith(link.substringBefore('#'))) {
+        activity.pendingLink = null
+      } else if ((url.startsWith(MainActivity.LOCAL_START) && !url.contains("next=")) || url == MainActivity.DRIVE_URL) {
+        view.post { view.loadUrl(activity.startWith(link)) }
+      }
     }
     if (!url.startsWith(MainActivity.ORIGIN + "/")) activity.setPageColor(null)
     inner.onPageStarted(view, url, favicon)

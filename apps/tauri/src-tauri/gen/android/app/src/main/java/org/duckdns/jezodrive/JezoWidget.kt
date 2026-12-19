@@ -10,10 +10,11 @@ import android.net.Uri
 import android.widget.RemoteViews
 
 /**
- * Home-screen widget: "+ Document" and "+ Slides" open a new document in the
- * app, the logo opens the drive. Each button sends the same https link a
- * shared link would (MainActivity.handleIntent), so it goes through the start
- * page and its offline screen.
+ * Home-screen widget: "+ Document" and "+ Slides" open the new-document
+ * screen (blank or a template, then Create), the logo opens the drive. Each
+ * button sends the same https link a shared link would
+ * (MainActivity.handleIntent), so it goes through the start page and its
+ * offline screen.
  */
 class JezoWidget : AppWidgetProvider() {
   override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
