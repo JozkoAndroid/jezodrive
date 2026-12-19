@@ -85,6 +85,14 @@ server {
         return 302 https://github.com/JozkoAndroid/jezodrive/releases/latest/download/JezoDrive.apk;
     }
 
+    # Android App Links: lets the JezoDrive app open drive links (the
+    # signing key's public fingerprint, apps/tauri/README.md).
+    location = /.well-known/assetlinks.json {
+        alias /opt/jezodrive/deploy/nginx/assetlinks.json;
+        default_type application/json;
+        add_header Cache-Control "max-age=3600" always;
+    }
+
     # Disk and backup status for the site check (deploy/bin/jezodrive-status):
     # percentages and times only.
     location = /jd-status.json {

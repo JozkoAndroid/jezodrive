@@ -123,8 +123,39 @@ class MainActivity : TauriActivity() {
 
   private fun handleIntent(intent: Intent?) {
     if (intent == null || intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+    val link = siteLink(intent)
+    if (link != null) {
+      openLink(link)
+      return
+    }
     JezoFiles.readIntent(this, intent) { added -> if (added > 0) notifyPage() }
   }
+
+  /** A JezoDrive link opened in another app (App Links), still to be shown. */
+  @Volatile var pendingLink: String? = null
+
+  private fun siteLink(intent: Intent): String? {
+    if (intent.action != Intent.ACTION_VIEW) return null
+    val data = intent.data ?: return null
+    if (data.scheme != "https" || data.host?.lowercase() != "jezodrive.duckdns.org") return null
+    return data.toString()
+  }
+
+  /**
+   * Opens a shared link (with its #key) through the start page, which checks that
+   * the site answers and shows the offline screen if not. Before the WebView exists
+   * the start page picks the link up when it loads (JezoWebViewClient).
+   */
+  private fun openLink(link: String) {
+    val view = webView
+    if (view == null) {
+      pendingLink = link
+      return
+    }
+    view.loadUrl(startWith(link))
+  }
+
+  fun startWith(link: String): String = "$LOCAL_START?next=" + android.net.Uri.encode(link)
 
   /** Files are waiting: the drive takes them now, other JezoDrive pages make way for the drive. */
   fun notifyPage() {

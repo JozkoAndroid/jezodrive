@@ -71,6 +71,37 @@
                 <data android:mimeType="text/x-markdown" />
                 <data android:mimeType="text/plain" />
             </intent-filter>
+            <!-- JezoDrive links open in the app (Android App Links, verified through
+                 https://jezodrive.duckdns.org/.well-known/assetlinks.json). Only the app
+                 pages: /claude/ (the connector's sign-in for Claude) stays in the browser. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:host="jezodrive.duckdns.org" />
+                <data android:pathPrefix="/drive/" />
+                <data android:pathPrefix="/pad/" />
+                <data android:pathPrefix="/code/" />
+                <data android:pathPrefix="/slide/" />
+                <data android:pathPrefix="/sheet/" />
+                <data android:pathPrefix="/doc/" />
+                <data android:pathPrefix="/presentation/" />
+                <data android:pathPrefix="/kanban/" />
+                <data android:pathPrefix="/whiteboard/" />
+                <data android:pathPrefix="/diagram/" />
+                <data android:pathPrefix="/form/" />
+                <data android:pathPrefix="/file/" />
+                <data android:pathPrefix="/poll/" />
+                <data android:pathPrefix="/calendar/" />
+                <data android:pathPrefix="/todo/" />
+                <data android:pathPrefix="/teams/" />
+                <data android:pathPrefix="/contacts/" />
+                <data android:pathPrefix="/profile/" />
+                <data android:pathPrefix="/settings/" />
+                <data android:pathPrefix="/register/" />
+                <data android:pathPrefix="/login/" />
+            </intent-filter>
             <!-- tauri-file-associations. AUTO-GENERATED. DO NOT REMOVE. -->
             <!-- tauri-file-associations. AUTO-GENERATED. DO NOT REMOVE. -->
         </activity>

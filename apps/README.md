@@ -65,6 +65,18 @@ open window.
   to make it the default), or use **Share** > **JezoDrive**. Several files can be
   shared at once.
 
+### Shared links open in the app
+
+From version 1.1.0, a JezoDrive link tapped in mail, chat or the browser opens in the
+app (drive, documents, invites). Android checks this once, at install, against
+https://jezodrive.duckdns.org/.well-known/assetlinks.json (the public fingerprint of
+the app's signing key). If links still open in the browser: Android **Settings** >
+**Apps** > **JezoDrive** > **Open by default** > turn on **Open supported links**.
+Links to /claude/ (Claude's sign-in) always stay in the browser.
+
+On Windows, links open in the browser: a classic installer (NSIS) cannot claim web
+links; only a Microsoft Store (MSIX) package can.
+
 ## Updates
 
 - Website changes: live immediately, nothing to install.
