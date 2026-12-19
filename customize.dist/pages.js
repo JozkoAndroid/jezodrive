@@ -156,14 +156,12 @@ define([
         return h('footer.cp-footer', [
             // JezoDrive: our name and home; the version and the button lead to
             // our source code. CryptPad is credited in the About dialog.
+            // The logo is a mask in the text colour (jd-pages.less): an <img> SVG
+            // follows the system's dark mode, not the theme chosen here.
             h('div.cp-footer-left', [
                 h('a', {href:"/", role: 'button'}, [
                     h('div.cp-logo-foot', [
-                        h('img', {
-                            src: '/customize/CryptPad_logo.svg',
-                            "aria-hidden": true,
-                            alt: ''
-                        }),
+                        h('span.jd-logo-mark', { "aria-hidden": true }),
                         h('span.logo-font', 'JezoDrive')
                     ])
                 ]),
@@ -174,7 +172,8 @@ define([
                 h('div.cp-logo-btns', [
                     footLink(customURLs.source, 'footer_source', null, 'link'),
                     donateButton,
-                ])
+                ]),
+                h('a.jd-footer-contact', {href: '/contact.html'}, Msg.contact) // JezoDrive
             ]),
             h('div.cp-footer-right', [
                 h('div.cp-footer-language', [
@@ -197,8 +196,9 @@ define([
             ]);
         }
 
+        var onLogin = /^\/login\//.test(window.location.pathname); // JezoDrive: no "Log in" on the login page
         if (username === null) {
-            rightLinks = [
+            rightLinks = onLogin ? [registerLink] : [
                 h('a.nav-item.nav-link.cp-login-btn', { href: '/login/', role: 'button'}, [
                     Icons.get('login'),
                     Msg.login_login
@@ -214,13 +214,9 @@ define([
         }
 
         var isHome = ['/', '/index.html'].includes(window.location.pathname);
-        var homeLink = h('a.nav-item.nav-link.cp-back-home' /* .navbar-brand */, { href: '/index.html', role: 'button'}, [
+        var homeLink = h('a.nav-item.nav-link.cp-back-home' /* .navbar-brand */, { href: '/index.html', role: 'button', 'aria-label': Msg.homePage}, [
             Icons.get('chevron-left'),
-            h('img', {
-                src: '/customize/CryptPad_logo.svg',
-                "aria-hidden": true,
-                alt: ''
-            }),
+            h('span.jd-logo-mark', { "aria-hidden": true }), // JezoDrive: mask, see the footer
             Msg.homePage
         ]);
 

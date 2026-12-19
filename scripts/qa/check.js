@@ -15,7 +15,13 @@
  * are reused by later runs.
  *
  * Checks on every page (all frames we own; OnlyOffice's own frame is left out):
- *   covered    a button or link whose centre is hidden under another element
+ *   covered    a button or link with any part (centre, edges, corners) under
+ *              another element, or another element's text over it by > 1 px
+ *   dup        two buttons or links in the same list with the same words
+ *   brand      the words CryptPad or CryptDrive anywhere a user can see them
+ *              (text, tooltips, placeholders, page title)
+ *   logo       our logo drawn as an <img> on a page outside the apps (it then
+ *              follows the system's dark mode, not the theme, and goes faint)
  *   cut        a button or link cut off at the side (not inside a scroller)
  *   spill      text running out of its box
  *   overlap    two pieces of text drawn on top of each other
@@ -24,8 +30,10 @@
  *   small      touch target under 24 px on phone and tablet (warning)
  *   oo         something of ours drawn over the OnlyOffice editor
  *   access     an Access button left in a toolbar (it lives in Share)
- * Then, per language: the File menu of every app offers PDF, and the same
- * toolbar button has the same words in every app. With --samples <dir>
+ * Then, per language: every app has its own name (no two apps called the
+ * same), the File menu of every app offers PDF, and the same toolbar button has
+ * the same words in every app. A logged-in visit to the home page must land in
+ * the drive. With --samples <dir>
  * (notes.docx, grades.xlsx, cells.pptx): an uploaded Office file opens in the
  * same editor as New > Document, Sheet or Presentation.
  *
@@ -56,9 +64,9 @@ const DEVICES = {
 };
 const APPS = ['pad', 'code', 'slide', 'kanban', 'whiteboard', 'diagram', 'form', 'sheet', 'doc', 'presentation'];
 const OFFICE = ['sheet', 'doc', 'presentation'];
-const PAGES = ['home', 'login', 'register', 'notfound', 'drive', 'settings-general', 'settings-account',
+const PAGES = ['home', 'login', 'register', 'notfound', 'contact', 'drive', 'settings-general', 'settings-account',
     'settings-documents', 'settings-notifications', 'settings-advanced', 'teams', 'file'].concat(APPS);
-const ANON = ['home', 'login', 'register', 'notfound'];
+const ANON = ['home', 'login', 'register', 'notfound', 'contact'];
 
 const want = {
     pages: list(arg('pages', PAGES.join(','))),
@@ -203,6 +211,7 @@ const AUDIT = (opt) => {
     }
 
     // Buttons and links: covered, cut off, too small
+    const buttons = [];
     const ia = document.querySelectorAll('button, a[href], input:not([type=hidden]), select, textarea, [role=button], [role=menuitem], [role=tab]');
     ia.forEach((el) => {
         if (!shown(el) || skip(el)) { return; }
@@ -212,12 +221,25 @@ const AUDIT = (opt) => {
             add('cut', 'error', el, { visible: Math.round(c.w) + '/' + Math.round(c.full.width) + 'px' });
         }
         if (!modalOpen || el.closest('.alertify, .cp-modal-container, .cp-modal')) {
-            const x = c.x1 + c.w / 2; const y = c.y1 + c.h / 2;
-            const hit = document.elementFromPoint(x, y);
-            if (hit && hit !== el && !el.contains(hit) && !hit.contains(el) && !skip(hit) &&
-                !(el.labels && Array.from(el.labels).some((l) => l.contains(hit)))) {
-                add('covered', 'error', el, { by: describe(hit) });
-            }
+            // The centre, and for buttons and links also the corners and edge
+            // middles (inset past rounded corners): nothing may sit on any of them.
+            const isText = /^(INPUT|TEXTAREA)$/.test(el.tagName);
+            const rad = parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0;
+            const ix = Math.min(c.w / 2, Math.max(2, rad * 0.4 + 1));
+            const iy = Math.min(c.h / 2, Math.max(2, rad * 0.4 + 1));
+            const xs = isText ? [c.x1 + c.w / 2] : [c.x1 + ix, c.x1 + c.w / 2, c.x2 - ix];
+            const ys = isText ? [c.y1 + c.h / 2] : [c.y1 + iy, c.y1 + c.h / 2, c.y2 - iy];
+            let by = null;
+            xs.forEach((x) => ys.forEach((y) => {
+                if (by) { return; }
+                const hit = document.elementFromPoint(x, y);
+                if (hit && hit !== el && !el.contains(hit) && !hit.contains(el) && !skip(hit) &&
+                    !(el.labels && Array.from(el.labels).some((l) => l.contains(hit)))) {
+                    by = hit;
+                }
+            }));
+            if (by) { add('covered', 'error', el, { by: describe(by) }); }
+            if (!isText) { buttons.push({ el, c }); }
         }
         if (opt.touch && (c.full.width < 24 || c.full.height < 24) && !el.closest('p, li > span, .cp-dropdown-content')) {
             add('small', 'warn', el, { size: Math.round(c.full.width) + 'x' + Math.round(c.full.height) });
@@ -272,6 +294,64 @@ const AUDIT = (opt) => {
         }
     }
 
+    // Text of another element drawn over a button or link, even by 2 px
+    buttons.forEach(({ el, c }) => {
+        const hitText = rects.find((t) => {
+            if (t.el === el || el.contains(t.el) || t.el.contains(el)) { return false; }
+            if (el.labels && Array.from(el.labels).some((l) => l.contains(t.el))) { return false; }
+            const w = Math.min(c.x2, t.x2) - Math.max(c.x1, t.x1);
+            const h = Math.min(c.y2, t.y2) - Math.max(c.y1, t.y1);
+            return w > 1 && h > 1;
+        });
+        if (hitText) { add('covered', 'error', el, { by: 'text ' + describe(hitText.el) }); }
+    });
+
+    // Two buttons or links in the same list with the same words
+    const groups = new Map();
+    ia.forEach((el) => {
+        if (!shown(el) || skip(el) || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) { return; }
+        const label = (el.innerText || el.getAttribute('aria-label') || '').replace(/\s+/g, ' ').trim().toLowerCase();
+        if (label.length < 2) { return; }
+        const box = el.closest('ul, ol, [role=menu], [role=tablist], .cp-app-grid-apps, .cp-dropdown-content, ' +
+            '.cp-toolbar-top, .cp-toolbar-bottom, .cp-sidebarlayout-categories, nav') || el.parentElement;
+        if (!groups.has(box)) { groups.set(box, new Map()); }
+        const g = groups.get(box);
+        const target = el.getAttribute('href') || el.getAttribute('data-type') || '';
+        if (g.has(label) && g.get(label).target !== target) {
+            add('dup', 'error', el, { with: describe(g.get(label).el) });
+        } else if (!g.has(label)) { g.set(label, { el, target }); }
+    });
+
+    // The old names, anywhere a user can see them
+    const BRAND = /crypt ?(pad|drive)/i;
+    // Links that lead to CryptPad's own channels (chat, forum, issues, email)
+    document.querySelectorAll('a[href]').forEach((a) => {
+        if (!shown(a) || skip(a) || a.closest('.jd-credit')) { return; }
+        if (/cryptpad\.(org|fr)|github\.com\/cryptpad|xwiki\.com/i.test(a.getAttribute('href'))) {
+            add('brand', 'error', a, { href: a.getAttribute('href') });
+        }
+    });
+    rects.forEach((t) => {
+        if (BRAND.test(t.el.innerText || '') && !t.el.closest('.jd-credit')) { add('brand', 'error', t.el); }
+    });
+    document.querySelectorAll('[title], [aria-label], [placeholder], [data-original-title]').forEach((el) => {
+        if (!shown(el) || skip(el) || el.closest('.jd-credit')) { return; }
+        const v = ['title', 'aria-label', 'placeholder', 'data-original-title'].map((a) => el.getAttribute(a) || '').join(' ');
+        if (BRAND.test(v)) { add('brand', 'error', el, { attr: v.trim().slice(0, 60) }); }
+    });
+    // Our logo as an <img> outside the apps follows the system's dark mode and
+    // goes faint when the chosen theme differs: it must be a mask
+    if (document.body.classList.contains('html')) {
+        document.querySelectorAll('img').forEach((im) => {
+            if (shown(im) && /CryptPad_logo(_hero)?\.svg|\/api\/logo|\/customize\/logo\//.test(im.getAttribute('src') || '')) {
+                add('logo', 'error', im, { src: im.getAttribute('src') });
+            }
+        });
+    }
+    if (window.top === window && BRAND.test(document.title)) {
+        out.push({ rule: 'brand', level: 'error', what: 'page title "' + document.title + '"' });
+    }
+
     // Our own elements drawn over the OnlyOffice editor
     const oo = document.querySelector('iframe[name="frameEditor"]');
     if (oo && shown(oo)) {
@@ -309,6 +389,7 @@ const urlFor = (page, pads) => {
     if (page === 'login') { return BASE + '/login/'; }
     if (page === 'register') { return BASE + '/register/'; }
     if (page === 'notfound') { return BASE + '/no-such-page/'; }
+    if (page === 'contact') { return BASE + '/contact.html'; }
     if (page === 'drive') { return BASE + '/drive/'; }
     if (page === 'teams') { return BASE + '/teams/'; }
     if (page.startsWith('settings-')) { return BASE + '/settings/#' + page.slice(9); }
@@ -365,6 +446,48 @@ const checkMenus = async (browser, lang, pads) => {
         await ctx.close();
     }
     return out;
+};
+
+// Every app has its own name in this language (no two called the same).
+const checkNames = async (browser, lang) => {
+    const ctx = await newContext(browser, 'desktop', lang, 'light', true);
+    const pg = await ctx.newPage();
+    let res;
+    try {
+        await pg.goto(BASE + '/login/');
+        await settle(pg, 'anon');
+        res = await pg.evaluate((apps) => new Promise((resolve) => {
+            window.require(['/customize/messages.js'], (Msg) => {
+                const names = {};
+                apps.forEach((a) => { names[a] = Msg.type[a]; });
+                const seen = {};
+                const dups = [];
+                apps.forEach((a) => {
+                    const n = String(names[a] || '').toLowerCase();
+                    if (seen[n]) { dups.push(seen[n] + ' = ' + a + ' ("' + names[a] + '")'); } else { seen[n] = a; }
+                });
+                resolve({ names, dups });
+            });
+        }), APPS.concat(['drive', 'file', 'teams', 'contacts']));
+    } catch (e) {
+        res = { error: String(e.message || e).slice(0, 160), dups: ['could not read the names'] };
+    }
+    await ctx.close();
+    return res;
+};
+
+// A logged-in visit to the home page must end up in the drive.
+const checkHomeRedirect = async (browser) => {
+    const ctx = await newContext(browser, 'desktop', 'en', 'light', false);
+    const pg = await ctx.newPage();
+    let url = '';
+    try {
+        await pg.goto(BASE + '/');
+        await pg.waitForURL(/\/drive\//, { timeout: 15000 }).catch(() => {});
+        url = pg.url();
+    } catch (e) { url = String(e.message || e).slice(0, 160); }
+    await ctx.close();
+    return { url, ok: /\/drive\//.test(url) };
 };
 
 // An uploaded Word, Excel or PowerPoint file must open in the same editor as
@@ -507,6 +630,11 @@ const pool = async (items, n, fn) => {
         for (const lang of want.langs) { menus[lang] = await checkMenus(browser, lang, pads); }
     }
     const office = arg('samples', false) ? await checkOffice(browser, path.resolve(String(arg('samples')))) : {};
+    const names = {};
+    for (const lang of want.langs) { names[lang] = await checkNames(browser, lang); }
+    const sameName = [];
+    Object.keys(names).forEach((l) => (names[l].dups || []).forEach((d) => sameName.push(l + ': ' + d)));
+    const homeRedirect = STATE ? await checkHomeRedirect(browser) : { ok: true, url: 'not checked (no --state)' };
     await browser.close();
 
     const summary = {};
@@ -519,10 +647,12 @@ const pool = async (items, n, fn) => {
         if (!menus[l][a].pdf) { noPdf.push(l + ':' + a); }
     }));
     const notSame = Object.keys(office).filter((k) => office[k].same === false);
-    const report = { time: new Date().toISOString(), base: BASE, summary, noPdf, notSame, office, wording, menus, results };
+    const report = { time: new Date().toISOString(), base: BASE, summary, noPdf, notSame, sameName, homeRedirect,
+        names, office, wording, menus, results };
     fs.writeFileSync(path.join(OUT, 'report.json'), JSON.stringify(report, null, 1));
-    console.log(JSON.stringify({ summary, noPdf, office, wordingDiffers: wording }, null, 1));
+    console.log(JSON.stringify({ summary, noPdf, sameName, homeRedirect, office, wordingDiffers: wording }, null, 1));
     console.log('report: ' + path.join(OUT, 'report.json'));
-    const failed = results.some((r) => r.findings.some((f) => f.level === 'error')) || noPdf.length || notSame.length;
+    const failed = results.some((r) => r.findings.some((f) => f.level === 'error')) || noPdf.length || notSame.length ||
+        sameName.length || !homeRedirect.ok;
     process.exit(failed ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(2); });

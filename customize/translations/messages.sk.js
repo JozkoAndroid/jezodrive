@@ -76,5 +76,12 @@ define(['/common/translations/messages.sk.js'], function (Messages) {
     Messages.kanban_moveBoardRight = "Posunúť stĺpec doprava";
     Messages.kanban_moveBoardLeft = "Posunúť stĺpec doľava";
 
+    Messages.jd_homeLine = "Dokumenty, tabuľky, prezentácie a formuláre, ktoré upravujete spoločne.";
+    Messages.jd_homeFiles = "Moje súbory";
+    // Markdown slides had the same name as PowerPoint presentations
+    Messages.type.slide = "Markdown snímky";
+    Messages.jd_contactLead = "Otázky k účtu alebo úložisku: obráťte sa na osobu, ktorá vás pozvala.";
+    Messages.jd_contactSupportHint = "Pošlite správu administrátorom tohto servera.";
+    Messages.jd_contactBugHint = "Niečo v JezoDrive nefunguje? Opíšte to na GitHube.";
     return Messages;
 });

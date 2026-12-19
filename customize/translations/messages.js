@@ -72,5 +72,10 @@ define(['/common/translations/messages.js'], function (Messages) {
     // Loading screen footer, same words as the placeholder in pre-loading.js
     Messages.loading_encrypted = "End-to-end encrypted";
 
+    Messages.jd_homeLine = "Documents, sheets, slides and forms you edit together.";
+    Messages.jd_homeFiles = "My files";
+    Messages.jd_contactLead = "Questions about your account or storage: ask the person who invited you.";
+    Messages.jd_contactSupportHint = "Send a message to the administrators of this server.";
+    Messages.jd_contactBugHint = "Something does not work in JezoDrive? Describe it on GitHub.";
     return Messages;
 });

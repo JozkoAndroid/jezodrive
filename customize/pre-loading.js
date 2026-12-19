@@ -8,6 +8,16 @@
 // jd-wordmark markers is written by scripts/jezodrive-logo.py.
 (function () {
 
+// Signed-in people never see the home page: their drive is their home. Done
+// here, before anything is drawn (Block_hash is what LocalStore.isLoggedIn reads).
+try {
+    if (window.top === window && /^\/(index\.html)?$/.test(window.location.pathname) &&
+        typeof localStorage.Block_hash === 'string') {
+        window.location.replace('/drive/');
+        return;
+    }
+} catch (e) {}
+
 // Pages whose HTML scripts/build.js does not rewrite still say CryptPad.
 if (/CryptPad/.test(document.title)) { document.title = 'JezoDrive'; }
 

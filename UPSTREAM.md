@@ -65,6 +65,10 @@ anything new:
 | `customize.dist/src/pre-loading.css` | `customize/src/pre-loading.css` (no web fonts) |
 | `customize.dist/src/less2/include/loading.less` | `customize/src/less2/include/loading.less` (no Open Sans) |
 | `customize.dist/fonts/open-sans.less` | `customize/fonts/open-sans.less` (Public Sans) |
+| `customize.dist/pages/index.js` | `customize/pages/index.js` (home page, own design) |
+| `customize.dist/src/less2/pages/page-index.less` | `customize/src/less2/pages/page-index.less` |
+| `customize.dist/pages/contact.js` | `customize/pages/contact.js` (no CryptPad channels) |
+| `customize.dist/src/less2/pages/page-contact.less` | `customize/src/less2/pages/page-contact.less` |
 
 `git diff <old-upstream-commit> upstream -- config/ docs/ customize.dist/application_config.js customize.dist/loading.js customize.dist/pre-loading.js customize.dist/messages.js customize.dist/four-oh-four.js customize.dist/src/less2/include/font.less customize.dist/src/less2/pages/page-404.less customize.dist/src/pre-loading.css customize.dist/src/less2/include/loading.less customize.dist/fonts/open-sans.less`
 shows what changed. Push `main` to deploy.

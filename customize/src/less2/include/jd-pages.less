@@ -1,0 +1,153 @@
+/*
+ * SPDX-FileCopyrightText: 2026 JezoDrive contributors
+ *
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+
+// Shared look of the pages outside the apps (home, log in, register, first
+// admin, contact): top bar, footer and the logo mark. Import it by reference
+// and call .jd_pages() inside the page's root rule.
+@import (reference) "./colortheme-all.less";
+
+// The logo drawn as a mask in the text colour. An <img> of an SVG follows the
+// system's dark mode, not the theme chosen in JezoDrive, and goes faint when
+// the two differ (2026-12-19).
+.jd_logo_mask (@file) {
+    display: inline-block;
+    background-color: currentColor;
+    -webkit-mask: url(@file) center / contain no-repeat;
+    mask: url(@file) center / contain no-repeat;
+}
+
+.jd_pages () {
+    background-color: @jd_bg;
+    color: @jd_text;
+
+    .jd-logo-mark {
+        .jd_logo_mask('/customize/logo/favicon.svg');
+        width: 28px;
+        height: 28px;
+        flex: none;
+        color: @jd_text;
+    }
+
+    // Top bar: the log in button, or the user's name
+    nav.navbar {
+        padding: 12px 16px;
+        gap: 8px;
+        justify-content: flex-end;
+        a.nav-item.nav-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            min-height: 44px;
+            padding: 8px 14px;
+            border-radius: 10px;
+            border: 1px solid @jd_border;
+            background-color: @jd_raise;
+            color: @jd_text;
+            font-weight: 500;
+            &:hover { background-color: @jd_hover; }
+            &:focus-visible { outline: 2px solid @jd_focus; outline-offset: 2px; }
+            .lucide { margin: 0; }
+            .jd-logo-mark { width: 22px; height: 22px; }
+        }
+        a.cp-back-home {
+            margin-right: auto;
+            border-color: transparent;
+            background: transparent;
+            // Phones: icon and logo only (the link keeps its aria-label), so the
+            // bar stays one row
+            @media (max-width: 420px) {
+                font-size: 0;
+                gap: 4px;
+                padding: 8px;
+                .lucide { width: 18px; height: 18px; }
+            }
+        }
+    }
+
+    // Footer: wraps into rows on small screens, so nothing sits on a button
+    footer.cp-footer {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px 16px;
+        padding: 10px 16px;
+        background-color: @jd_sunk;
+        border-top: 1px solid @jd_border;
+        box-shadow: none;
+        color: @jd_text;
+        .cp-footer-left, .cp-footer-center, .cp-footer-right {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 8px 14px;
+            min-width: 0;
+            a { margin: 0; }
+        }
+        .cp-logo-foot {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 0;
+            .logo-font {
+                height: auto;
+                font-family: @jd_font_head;
+                font-size: 18px;
+                font-weight: 600;
+                color: @jd_text;
+            }
+        }
+        .cp-footer-version {
+            display: inline-flex;
+            align-items: center;
+            min-height: 32px;
+            padding: 0 4px;
+            font-family: @jd_font_mono;
+            font-size: 13px;
+            color: @jd_muted;
+        }
+        .cp-logo-btns {
+            padding: 0;
+            a {
+                display: inline-flex;
+                align-items: center;
+                min-height: 40px;
+                padding: 6px 14px;
+                border-radius: 10px;
+                background-color: @jd_ink;
+                color: @jd_on-ink;
+                white-space: nowrap;
+                &:hover { background-color: @jd_ink; opacity: 0.88; color: @jd_on-ink; }
+            }
+        }
+        a.jd-footer-contact {
+            color: @jd_text;
+            text-decoration: underline;
+            text-underline-offset: 3px;
+            padding: 8px 2px;
+        }
+        .cp-footer-language {
+            padding: 0;
+            margin: 0;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            .lucide { margin: 0; }
+            select {
+                min-height: 40px;
+                background-color: @jd_raise;
+                color: @jd_text;
+                border: 1px solid @jd_border;
+                border-radius: 10px;
+                padding: 6px 10px;
+            }
+        }
+        @media (max-width: 560px) {
+            justify-content: center;
+            .cp-footer-left, .cp-footer-center, .cp-footer-right { justify-content: center; }
+        }
+    }
+}

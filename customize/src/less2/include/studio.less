@@ -9,9 +9,24 @@
 @import (reference) "./colortheme-all.less";
 @import (reference) "./studio-drive.less";
 
+// Logo <img>s (About dialog, support messages) follow the system's dark mode,
+// not the theme chosen in JezoDrive: flip them when the two differ, or they go
+// faint. Our own pages draw the logo as a mask instead (jd-pages.less).
+.jd_logo_img_flip () when (lightness(@jd_bg) > 50%) {
+    @media (prefers-color-scheme: dark) {
+        img[src*="CryptPad_logo.svg"], img[src*="CryptPad_logo_hero.svg"] { filter: invert(1) hue-rotate(180deg); }
+    }
+}
+.jd_logo_img_flip () when (lightness(@jd_bg) <= 50%) {
+    @media (prefers-color-scheme: light) {
+        img[src*="CryptPad_logo.svg"], img[src*="CryptPad_logo_hero.svg"] { filter: invert(1) hue-rotate(180deg); }
+    }
+}
+
 .studio_main () {
     --LessLoader_require: LessLoader_currentFile();
     -webkit-font-smoothing: antialiased;
+    .jd_logo_img_flip();
     // Touch screens and the Android app: no grey tap flash; a pressed row
     // darkens so every tap is felt (buttons already shrink a little).
     -webkit-tap-highlight-color: transparent;

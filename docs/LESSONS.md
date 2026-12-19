@@ -52,6 +52,15 @@ error here the day it happens: what broke, why, the fix, how to avoid it.
 | Closing registration could lock out the first admin | `RESTRICT_REGISTRATION` also blocks the `/install/` sign-up | Deploy writes the decree only once an `ADD_ADMIN_KEY` line exists, and only once | Check bootstrap paths before closing a door |
 | Fonts downloaded twice after mapping the loading screen to our fonts | LESS adds `?ver=` to font URLs, plain CSS does not, so the browser sees two URLs | No @font-face in pre-loading.css; system font for "Loading..." | Count font requests after any font change |
 
+## Pages outside the apps
+
+| Error | Cause | Fix | Avoid |
+| --- | --- | --- | --- |
+| **(owner)** Faint logo on the home page (2026-12-19) | Logo SVGs pick their colour with `prefers-color-scheme`, which follows the computer's setting, not the theme chosen in JezoDrive; light logo on light page when they differ | Logos on our pages are CSS masks in the text colour; remaining `<img>` logos flip when theme and system differ; QA rule `logo` | Never colour an `<img>` SVG by media query in a themable app; test with system and app theme set opposite |
+| **(owner)** "Prezentácia" twice on the home page | Slovak used the same word for PowerPoint and Markdown slides | Own SK name; QA checks every app name is unique per language | Check names across apps, not only per string |
+| Contact page sent users to CryptPad's chat, forum and email | Upstream page kept | Own contact page; QA rule flags links to CryptPad's sites | Grep links (href), not only visible words, for the old brand |
+| Owner's screenshot did not arrive with a queued message | Images in a message sent while I was working were not kept | Worked from the description, wrote it in QUESTIONS.md | When a referenced screenshot is missing, say so at once and reproduce from the words |
+
 ## Loading bug (CryptPad upstream)
 
 | Error | Cause | Fix | Avoid |
