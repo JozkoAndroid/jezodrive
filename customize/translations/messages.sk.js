@@ -70,5 +70,11 @@ define(['/common/translations/messages.sk.js'], function (Messages) {
     // Loading screen footer, same words as the placeholder in pre-loading.js
     Messages.loading_encrypted = "End-to-end šifrované";
 
+    // Kanban: one word for a column everywhere ("stĺpec", as in "Nový stĺpec");
+    // CryptPad mixed nástenka, tabuľka and a misspelled "tabulu"
+    Messages.kanban_editBoard = "Upraviť tento stĺpec";
+    Messages.kanban_moveBoardRight = "Posunúť stĺpec doprava";
+    Messages.kanban_moveBoardLeft = "Posunúť stĺpec doľava";
+
     return Messages;
 });

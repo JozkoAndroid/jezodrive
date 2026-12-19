@@ -243,6 +243,14 @@
         .lucide-pencil {
             width: 1em;
         }
+        // JezoDrive: finger-sized on touch screens (they were 20 px tall)
+        @media (pointer: coarse) {
+            min-width: 32px;
+            min-height: 32px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
     }
 
     .item-icon-container{ // Board arrows

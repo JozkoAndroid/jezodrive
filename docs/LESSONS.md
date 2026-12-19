@@ -104,6 +104,8 @@ error here the day it happens: what broke, why, the fix, how to avoid it.
 | Slide "too full" bubble covered the slide title | Absolutely positioned over the preview | Own line above the preview | QA check `overlap` |
 | PDF toolbar 6 px wider than a 390 px phone | pdf.js margins; our inline `<style>` was blocked by the viewer's CSP (`style-src 'self'`) | `jd-viewer.css` loaded with a `<link>` | Check `document.styleSheets` when a style has no effect; sandboxed pages block inline styles |
 | Loading text in English for every language | `pre-loading.js` placeholder had fixed words | Words picked from the saved language or the frame's `lang` | Run the matrix in every language |
+| Slovak Kanban called a column "stĺpec", "nástenka", "tabuľka" and "tabulu" (typo) | Upstream translations by different people | One word, "stĺpec", in our Slovak strings | Read every app's buttons in all three languages side by side |
+| Kanban arrows and pencil 20 px tall on phones; "Show text tools" 21 px | Desktop sizes on touch screens | 32 px minimum on touch screens (`pointer: coarse`) | QA warning `small` |
 
 ## Windows and Android apps
 
