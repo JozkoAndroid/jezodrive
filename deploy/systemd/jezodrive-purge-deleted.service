@@ -1,0 +1,20 @@
+[Unit]
+Description=JezoDrive: remove documents, files and accounts deleted more than 14 days ago
+# archiveRetentionTime in config.js; runs after the nightly backup.
+After=cryptpad.service
+
+[Service]
+Type=oneshot
+User=cryptpad
+Group=cryptpad
+WorkingDirectory=/opt/jezodrive
+Environment='PWD="/opt/jezodrive"'
+ExecStart=/usr/bin/node /opt/jezodrive/scripts/jezodrive-purge-deleted.js
+TimeoutStartSec=2h
+Nice=10
+IOSchedulingClass=idle
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/jezodrive

@@ -77,5 +77,6 @@ define(['/common/translations/messages.js'], function (Messages) {
     Messages.jd_contactLead = "Questions about your account or storage: ask the person who invited you.";
     Messages.jd_contactSupportHint = "Send a message to the administrators of this server.";
     Messages.jd_contactBugHint = "Something does not work in JezoDrive? Describe it on GitHub.";
+    Messages.main_title = "JezoDrive";
     return Messages;
 });

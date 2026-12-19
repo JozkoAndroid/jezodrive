@@ -83,5 +83,6 @@ define(['/common/translations/messages.sk.js'], function (Messages) {
     Messages.jd_contactLead = "Otázky k účtu alebo úložisku: obráťte sa na osobu, ktorá vás pozvala.";
     Messages.jd_contactSupportHint = "Pošlite správu administrátorom tohto servera.";
     Messages.jd_contactBugHint = "Niečo v JezoDrive nefunguje? Opíšte to na GitHube.";
+    Messages.main_title = "JezoDrive";
     return Messages;
 });

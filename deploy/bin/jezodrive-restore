@@ -39,6 +39,101 @@ if [ "${1:-}" = "--list" ]; then
     exit 0
 fi
 
+if [ "${1:-}" = "--test" ]; then
+    # Read-only test restore (run nightly after the backup, and once by a
+    # deploy): download one random document, one uploaded file and the
+    # newest state archive into a temporary folder and compare them with the
+    # server. Changes nothing on the server or on MEGA. Prints sizes and
+    # counts only (no names: the output can end up in public Actions logs).
+    STATUS_DIR=${STATUS_DIR:-/var/lib/jezodrive-status}
+    tmp=$(mktemp -d /var/tmp/jezodrive-restore-test.XXXXXX)
+    trap 'rm -rf "$tmp"' EXIT
+    problems=()
+    notes=()
+    record() {   # $1 = ok|failed, $2 = one line
+        mkdir -p "$STATUS_DIR"
+        local now; now=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+        local cur='{}'
+        if [ -s "$STATUS_DIR/backup.json" ] && jq -e . "$STATUS_DIR/backup.json" >/dev/null 2>&1; then
+            cur=$(cat "$STATUS_DIR/backup.json")
+        fi
+        jq -c --arg r "$1" --arg t "$now" --arg d "$2" '.restore_test = {result: $r, time: $t, detail: $d}' \
+            <<<"$cur" > "$STATUS_DIR/backup.json.tmp" && mv "$STATUS_DIR/backup.json.tmp" "$STATUS_DIR/backup.json"
+    }
+    # A document: MEGA's copy must be the start of the server's file
+    # (documents only grow), or equal to it.
+    same_start() {   # $1 = downloaded, $2 = on the server
+        local n; n=$(stat -c %s "$1")
+        [ -e "$2" ] && [ "$n" -gt 0 ] && [ "$(stat -c %s "$2")" -ge "$n" ] && cmp -s -n "$n" "$1" "$2"
+    }
+    docs=$(rc lsf -R --files-only "$SRC/mirror/datastore/" 2>/dev/null | grep -E '^[^/]+/[^/]+\.ndjson$' | grep -v '\.metadata\.ndjson$' || true)
+    if [ -z "$docs" ]; then
+        problems+=("no document in mirror/datastore")
+    else
+        ok_doc=""
+        for f in $(shuf -n 5 <<<"$docs"); do
+            rm -f "$tmp/doc"
+            rc copyto "$SRC/mirror/datastore/$f" "$tmp/doc" --retries 3 || continue
+            # Deleted since the backup: then it is in the archive.
+            local_file="$DATA/datastore/$f"
+            [ -e "$local_file" ] || local_file="$DATA/data/archive/datastore/$f"
+            if ! jq -e . "$tmp/doc" >/dev/null 2>&1; then
+                problems+=("a document from MEGA is not readable JSON")
+                break
+            fi
+            if same_start "$tmp/doc" "$local_file"; then
+                ok_doc="document $(du -h "$tmp/doc" | cut -f1) ($(wc -l < "$tmp/doc") changes) identical to the server copy"
+                break
+            fi
+            [ -e "$local_file" ] || continue   # removed since: try another
+            problems+=("a document from MEGA differs from the server copy")
+            break
+        done
+        [ -n "$ok_doc" ] && notes+=("$ok_doc")
+        [ -n "$ok_doc" ] || [ "${#problems[@]}" -gt 0 ] || problems+=("no document could be compared")
+    fi
+    blobs=$(rc lsf -R --files-only "$SRC/mirror/blob/" 2>/dev/null | grep -E '^[^/]+/[^/]+$' | grep -vE '\.(metadata\.ndjson|activity)$' || true)
+    if [ -n "$blobs" ]; then
+        f=$(shuf -n 1 <<<"$blobs")
+        if rc copyto "$SRC/mirror/blob/$f" "$tmp/blob" --retries 3; then
+            local_file="$DATA/blob/$f"
+            [ -e "$local_file" ] || local_file="$DATA/data/archive/blob/$f"
+            if [ ! -e "$local_file" ]; then
+                notes+=("uploaded file removed since the backup (not compared)")
+            elif cmp -s "$tmp/blob" "$local_file"; then
+                notes+=("uploaded file $(du -h "$tmp/blob" | cut -f1) identical")
+            else
+                problems+=("an uploaded file from MEGA differs from the server copy")
+            fi
+        else
+            problems+=("could not download an uploaded file")
+        fi
+    fi
+    state=$(rc lsf --files-only "$SRC/state/" 2>/dev/null | grep -E '^jezodrive-state-.*\.tar\.gz$' | sort | tail -1 || true)
+    if [ -z "$state" ]; then
+        problems+=("no state archive")
+    elif rc copyto "$SRC/state/$state" "$tmp/state.tar.gz" --retries 3 && tar -tzf "$tmp/state.tar.gz" > "$tmp/list" 2>/dev/null; then
+        if grep -q '^var/lib/jezodrive/block/' "$tmp/list" && grep -q '^var/lib/jezodrive/data/decrees/' "$tmp/list"; then
+            notes+=("state archive $(du -h "$tmp/state.tar.gz" | cut -f1), $(wc -l < "$tmp/list") entries with logins and settings")
+        else
+            problems+=("state archive lacks logins or settings")
+        fi
+    else
+        problems+=("state archive could not be downloaded or opened")
+    fi
+    join() { local out="" x; for x in "$@"; do out="${out:+$out; }$x"; done; printf '%s' "$out"; }
+    if [ "${#problems[@]}" -eq 0 ]; then
+        line="ok: $(join "${notes[@]}")"
+        echo "Restore test $line"
+        record ok "$line"
+        exit 0
+    fi
+    line="failed: $(join "${problems[@]}")"
+    echo "Restore test $line" >&2
+    record failed "$line"
+    exit 1
+fi
+
 # Pick the archive: the state archive of the night asked for, else the
 # newest one, else the newest full archive from the old backup.
 want=${1:-}

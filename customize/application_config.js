@@ -24,6 +24,12 @@ const factory = (AppConfig) => {
     // Languages offered in Settings: English, German, Slovak
     AppConfig.availableLanguages = ['en', 'de', 'sk'];
 
+    // Storage for all accounts together (Admin > Overview keeps the sum of
+    // the limits within it). MEGA's free 20 GB holds one copy of the data
+    // plus 14 days of changes, so the data itself must stay well below
+    // 20 GB (docs/STORAGE.md, docs/QUESTIONS.md).
+    AppConfig.jdTotalStorage = 15 * 1024 * 1024 * 1024;
+
     return AppConfig;
 };
 

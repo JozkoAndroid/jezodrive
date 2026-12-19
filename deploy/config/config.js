@@ -19,19 +19,27 @@ module.exports = {
     adminKeys: [
     ],
 
-    inactiveTime: undefined, // default: 90 days
-    archiveRetentionTime: undefined, // default: 15 days
-    accountRetentionTime: undefined, // default: keep forever
-    disableIntegratedEviction: undefined, // server.js treats undefined as "disabled"
+    // Nothing is ever deleted for inactivity: the integrated eviction stays
+    // off (server.js treats undefined as "disabled"), so inactiveTime and
+    // accountRetentionTime are never used.
+    inactiveTime: undefined,
+    accountRetentionTime: undefined,
+    disableIntegratedEviction: undefined,
+    // A deleted document, file or account (emptied trash, "Delete for
+    // everyone", Admin > Overview > Delete) waits in data/archive for 14 days
+    // and can be restored (Admin > Overview). jezodrive-purge-deleted.timer
+    // then removes it; the next backup removes it from MEGA (docs/STORAGE.md).
+    archiveRetentionTime: 14,
 
     // Single-owner instance: allow bigger files (PDF, PPTX) and a large drive.
     // nginx allows request bodies up to 150 MB (deploy/nginx).
     maxUploadSize: 100 * 1024 * 1024,
     premiumUploadSize: undefined,
-    // No quotas: 1 TB per account is "unlimited" here. The server disk fills
-    // long before that; the site check warns at 85% (docs/STORAGE.md).
-    // The storage line then shows only "X used" (common-ui-elements.js).
-    defaultStorageLimit: 1024 * 1024 * 1024 * 1024,
+    // Storage limit of an account the admin has not given its own limit
+    // (Admin > Overview sets each one; together they stay within the 15 GB
+    // total in customize/application_config.js). docs/STORAGE.md explains
+    // the numbers. A limit of 1 TB or more shows no bar, only "X used".
+    defaultStorageLimit: 1024 * 1024 * 1024,
     // No "Donate" button under the storage bar (it opens CryptPad's donation
     // page, which confuses students; credit stays in the About page).
     removeDonateButton: true,

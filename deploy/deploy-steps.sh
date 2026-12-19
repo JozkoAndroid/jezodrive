@@ -59,6 +59,9 @@ systemctl enable --quiet jezodrive-connector.service
 # Disk and backup status for the site check (served as /jd-status.json).
 install -d -o root -g root -m 755 /var/lib/jezodrive-status
 systemctl enable --now --quiet jezodrive-status.timer
+# Deleted documents, files and accounts: removed 14 days after deletion
+# (archiveRetentionTime in config.js), daily after the backup.
+systemctl enable --now --quiet jezodrive-purge-deleted.timer
 systemctl start jezodrive-status.service || true
 
 step "nginx"
@@ -240,6 +243,28 @@ row "backup timer" "$(systemctl is-active jezodrive-backup.timer || true)"
 last_backup=$(systemctl show jezodrive-backup.service -p ExecMainExitTimestamp --value)
 backup_result=$(systemctl show jezodrive-backup.service -p Result --value)
 row "last backup" "${last_backup:-never} (${backup_result:-?})"
+# The nightly backup ends with a test restore; the first deploy with it runs
+# one right away so the result is known before the next night.
+bjson=/var/lib/jezodrive-status/backup.json
+if systemctl is-enabled --quiet jezodrive-backup.timer 2>/dev/null \
+        && ! jq -e '.restore_test' "$bjson" >/dev/null 2>&1; then
+    timeout 600 /usr/local/bin/jezodrive-restore --test >/dev/null 2>&1 || true
+fi
+systemctl start jezodrive-status.service || true   # Admin > Overview reads it
+row "restore test" "$(jq -r '.restore_test | "\(.time) \(.detail)"' "$bjson" 2>/dev/null || echo never)"
+row "MEGA used" "$(jq -r 'if .mega_used_bytes then "\(.mega_used_bytes / 1073741824 * 10 | floor / 10) GB of \((.mega_total_bytes // 0) / 1073741824 | floor) GB" else "unknown until the next backup" end' "$bjson" 2>/dev/null || echo unknown)"
+row "purge deleted timer" "$(systemctl is-active jezodrive-purge-deleted.timer || true), next $(systemctl show jezodrive-purge-deleted.timer -p NextElapseUSecRealtime --value 2>/dev/null || true)"
+row "deleted, kept 14 days" "$(find /var/lib/jezodrive/data/archive -type f -name '*.ndjson' ! -name '*.metadata.ndjson' 2>/dev/null | wc -l) documents, $(du -sh /var/lib/jezodrive/data/archive 2>/dev/null | cut -f1)"
+# Storage limits set in the admin panel (numbers only, never account keys):
+# explains a storage bar the owner did not expect.
+if [ -s "$decrees" ]; then
+    row "storage decrees" "$(jq -rs 'def gb: (. / 1073741824 * 100 | floor) / 100 | tostring + " GB";
+        [.[] | select(.[0] == "UPDATE_DEFAULT_STORAGE") | .[1][0] | gb] as $d
+        | [.[] | select(.[0] == "SET_QUOTA") | .[1][1].limit | gb] as $q
+        | [.[] | select(.[0] == "RM_QUOTA")] as $r
+        | [.[] | select(.[0] | test("RETENTION|INACTIVE")) | "\(.[0])=\(.[1][0])"] as $t
+        | "default changed: \($d | if length > 0 then join(", ") else "never" end); per-account limits set: \($q | if length > 0 then join(", ") else "none" end); removed: \($r | length); \($t | join(" "))"' "$decrees" 2>/dev/null || echo unreadable)"
+fi
 row "data size" "$(du -sh /var/lib/jezodrive 2>/dev/null | cut -f1)"
 row "disk (/)" "$(df -h --output=avail,size,pcent / | tail -n1 | awk '{print $1 " free of " $2 " (" $3 " used)"}')"
 row "memory free" "$(free -m | awk '/^Mem:/ {print $7 " MB of " $2 " MB"}')"

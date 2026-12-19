@@ -81,3 +81,11 @@ carry a `JezoDrive` comment; `git merge upstream` reports conflicts there.
 `www/lib/pdfjs/modern` is not CryptPad's copy: it is pdf.js 6.5.438 (the PDF
 editor), built by `scripts/build-pdfjs.sh`, plus `web/jd-viewer.js`. Rebuild
 it after an upstream merge that touches that folder. `legacy` stays upstream's.
+
+After a merge, put our name back into the static page titles (the tab shows
+them until the page script has run):
+
+```bash
+files=$(grep -rl "<title[^<]*CryptPad" www customize.dist --include=*.html)
+sed -i -E 's#<title data-localization="main_title">CryptPad:[^<]*</title>#<title data-localization="main_title">JezoDrive</title>#; s#<title>CryptPad</title>#<title>JezoDrive</title>#' $files
+```

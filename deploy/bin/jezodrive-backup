@@ -7,7 +7,11 @@
 #   mirror/             the big, mostly append-only data, one copy:
 #                       datastore/, blob/, data/archive/
 #   changes/<stamp>/    what a night's sync replaced or deleted in mirror/
-#                       (kept KEEP_DAYS days, so a deleted file can come back)
+#                       datastore/ and blob/ (kept KEEP_DAYS days, so an
+#                       older version can come back). data/archive/ (deleted
+#                       documents, removed on the server after 14 days by
+#                       jezodrive-purge-deleted) is mirrored without this, so
+#                       a purged document leaves MEGA the next night.
 #   state/jezodrive-state-<stamp>.tar.gz
 #                       everything else, small: logins (block/), pins,
 #                       decrees, the connector, config (kept KEEP_DAYS days)
@@ -40,16 +44,19 @@ write_status() {    # $1 = ok|failed
         pct=$(( used * 100 / total ))
     else
         used="null"
+        total="null"
     fi
     if [ "$1" = ok ]; then
         last_ok="\"$(date -u +%Y-%m-%dT%H:%M:%SZ)\""
     elif [ -s "$STATUS_DIR/backup.json" ]; then
         last_ok=$(jq -c '.last_ok' "$STATUS_DIR/backup.json" 2>/dev/null || echo null)
     fi
-    local first_seen
+    local first_seen restore_test
     first_seen=$(jq -c '.first_seen // null' "$STATUS_DIR/backup.json" 2>/dev/null || echo null)
-    printf '{"result":"%s","last_ok":%s,"mega_used_bytes":%s,"mega_used_pct":%s,"first_seen":%s}\n' \
-        "$1" "$last_ok" "$used" "$pct" "${first_seen:-null}" > "$STATUS_DIR/backup.json.tmp"
+    restore_test=$(jq -c '.restore_test // null' "$STATUS_DIR/backup.json" 2>/dev/null || echo null)
+    printf '{"result":"%s","last_run":"%s","last_ok":%s,"mega_used_bytes":%s,"mega_total_bytes":%s,"mega_used_pct":%s,"first_seen":%s,"restore_test":%s}\n' \
+        "$1" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$last_ok" "$used" "$total" "$pct" \
+        "${first_seen:-null}" "${restore_test:-null}" > "$STATUS_DIR/backup.json.tmp"
     mv "$STATUS_DIR/backup.json.tmp" "$STATUS_DIR/backup.json"
 }
 
@@ -95,8 +102,9 @@ echo "State: $(du -h "$archive" | cut -f1) -> state/$(basename "$archive")"
 #    moved to changes/<stamp>/ instead of being lost.
 for d in datastore blob data/archive; do
     [ -d "$DATA/$d" ] || continue
-    rc sync "$DATA/$d" "$DEST/mirror/$d" \
-        --backup-dir "$DEST/changes/$stamp/$d" \
+    keep=(--backup-dir "$DEST/changes/$stamp/$d")
+    [ "$d" = data/archive ] && keep=()
+    rc sync "$DATA/$d" "$DEST/mirror/$d" "${keep[@]}" \
         --size-only --retries 3 --transfers 4 --stats-one-line --stats 0
 done
 echo "Mirror updated: mirror/"
@@ -121,3 +129,9 @@ rc delete "$DEST/" --max-depth 1 --min-age "${KEEP_DAYS}d" --include "jezodrive-
 
 write_status ok
 echo "Backup done ($stamp)."
+
+# 4. Prove the backup can be read back: download one document and the state
+#    archive and compare them with the server. jezodrive-restore --test
+#    records the result in backup.json; a failed test does not fail the
+#    backup, but the site check reports it.
+"${RESTORE_BIN:-/usr/local/bin/jezodrive-restore}" --test || echo "Restore test FAILED (see above)." >&2
