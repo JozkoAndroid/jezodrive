@@ -18,6 +18,28 @@ config.myId = 'eviction';
 
 const dryRun = process.argv.includes('--dry-run');
 
+// On failure print one short line for the journal; jezodrive-status copies it
+// into the public /jd-status.json, so document and account ids are cut out.
+const DATA = (config.config && config.config.basePath || '').replace(/\/data\/?$/, '');
+const short = (err) => {
+    const e = err || {};
+    let text = [e.code, e.name, e.message || String(err)].filter(Boolean).join(' ');
+    const at = String(e.stack || '').split('\n').find(l => /^\s+at /.test(l));
+    if (at) { text += ' ' + at.trim(); }
+    if (DATA) { text = text.split(DATA).join('DATA'); }
+    // Ids are long or mix letters and digits; file and folder names do not.
+    return text.replace(/[A-Za-z0-9+\/_=-]{12,}/g, t => t.split('/').map(p =>
+        (p.length >= 24 || (p.length >= 12 && /\d/.test(p))) ? '[id]' : p).join('/')).slice(0, 300);
+};
+const fail = (tag, err) => {
+    console.error('JD_PURGE_FAILED ' + tag + ': ' + short(err));
+    process.exit(1);
+};
+process.on('uncaughtException', e => fail('uncaught', e));
+process.on('unhandledRejection', e => fail('uncaught', e));
+// A store that cannot open (e.g. a folder it may not write) never calls back.
+setTimeout(() => fail('stuck', new Error('not done after 60 minutes')), (+process.env.JD_PURGE_LIMIT_MS || 60 * 60 * 1000));
+
 // Files under dir whose ctime (the time they were moved to the archive) is
 // older than cutoff.
 const removeOld = (dir, cutoff) => {
@@ -42,17 +64,11 @@ const removeOld = (dir, cutoff) => {
 };
 
 Eviction.prepareEnv(config, (err, Env) => {
-    if (err) {
-        console.error('EVICTION_PREPARE_ENV_ERROR', err);
-        process.exit(1);
-    }
+    if (err) { return void fail('prepare', err); }
     Env.DRY_RUN = dryRun;
     const days = Env.archiveRetentionTime;
     Eviction.archived(Env, (err2, report) => {
-        if (err2) {
-            console.error('EVICT_ARCHIVED_ERROR', err2);
-            process.exit(1);
-        }
+        if (err2) { return void fail('archived', err2); }
         const cutoff = Date.now() - days * 24 * 3600 * 1000;
         const archive = Env.paths.archive;
         const out = Object.assign({ days, dryRun }, report || {}, {

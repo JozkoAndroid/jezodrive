@@ -34,7 +34,24 @@ if systemctl is-enabled --quiet jezodrive-purge-deleted.timer 2>/dev/null; then
     when=null
     [ -n "$last" ] && when="\"$(date -u -d "$last" +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || true)\""
     [ "$when" = '""' ] && when=null
-    purge=$(printf '{"last_run":%s,"result":"%s"}' "$when" "${res:-unknown}")
+    # On failure: exit code and the run's error lines, ids cut out (the file
+    # is public), so the GitHub issue says why without anyone logging in.
+    code=null; err=''
+    if [ -n "$res" ] && [ "$res" != success ]; then
+        code=$(systemctl show jezodrive-purge-deleted.service -p ExecMainStatus --value 2>/dev/null || true)
+        [[ "$code" =~ ^[0-9]+$ ]] || code=null
+        since=$(systemctl show jezodrive-purge-deleted.service -p InactiveExitTimestamp --value 2>/dev/null || true)
+        since=$(date -u -d "$since" +%s 2>/dev/null || echo 0)
+        err=$(journalctl -u jezodrive-purge-deleted.service --since "@$since" -o cat --no-pager 2>/dev/null \
+            | grep -E 'JD_PURGE_FAILED|Error|E[A-Z]{3,}:|denied|status=' \
+            | grep -vE 'Failed with result|Failed to start|^ +at ' | head -n 3 | paste -sd'|' \
+            | sed "s#$DATA#DATA#g" \
+            | perl -pe 's{[A-Za-z0-9+/_=-]{12,}}{join "/", map { (length($_) >= 24 || (length($_) >= 12 && /\d/)) ? "[id]" : $_ } split m{/}, $&, -1}ge' \
+            | tr -cd 'A-Za-z0-9 _.,:;()/[]=+#|-' | cut -c1-300 || true)
+    fi
+    purge=$(jq -cn --arg when "$when" --arg res "${res:-unknown}" --argjson code "$code" --arg err "$err" \
+        '{last_run: ($when | fromjson), result: $res} + (if $code then {exit_status: $code} else {} end)
+         + (if $err != "" then {error: $err} else {} end)')
 fi
 printf '{"time":"%s","disk_used_pct":%s,"disk_free_gb":%s,"disk_total_gb":%s,"backup_enabled":%s,"backup":%s,"purge_deleted":%s}\n' \
     "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$disk_pct" "$(( disk_free_kb / 1024 / 1024 ))" \

@@ -42,7 +42,7 @@ attention() {
         (if .disk_used_pct >= 85 then "The server disk is \(.disk_used_pct)% full (\(.disk_free_gb) GB free)." else empty end),
         (if (.backup.mega_used_pct // 0) >= 80 then "MEGA is \(.backup.mega_used_pct)% full." else empty end),
         (if (.backup.restore_test.result // "ok") != "ok" then "The nightly test restore failed: \(.backup.restore_test.detail)." else empty end),
-        (if (.purge_deleted.result // "success") != "success" then "Removing documents deleted over 14 days ago failed (jezodrive-purge-deleted)." else empty end),
+        (if (.purge_deleted.result // "success") != "success" then "Removing documents deleted over 14 days ago failed (jezodrive-purge-deleted\(if .purge_deleted.exit_status then ", exit code \(.purge_deleted.exit_status)" else "" end))\(if .purge_deleted.error then ": \(.purge_deleted.error)" else "." end)" else empty end),
         (if .backup_enabled and (((.backup.last_ok // .backup.first_seen // "1970-01-01T00:00:00Z") | fromdateiso8601) < (now - 172800))
             then "No good backup for over 2 days (last: \(.backup.last_ok // "never"))." else empty end),
         (if (.time | fromdateiso8601) < (now - 3600) then "The status file is over an hour old (jezodrive-status.timer)." else empty end)

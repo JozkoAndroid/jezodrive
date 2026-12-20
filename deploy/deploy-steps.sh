@@ -302,6 +302,16 @@ fi
 systemctl start jezodrive-status.service || true   # Admin > Overview reads it
 row "restore test" "$(jq -r '.restore_test | "\(.time) \(.detail)"' "$bjson" 2>/dev/null || echo never)"
 row "MEGA used" "$(jq -r 'if .mega_used_bytes then "\(.mega_used_bytes / 1073741824 * 10 | floor / 10) GB of \((.mega_total_bytes // 21474836480) / 1073741824 | floor) GB" else "unknown until the next backup" end' "$bjson" 2>/dev/null || echo unknown)"
+# A failed nightly removal of deleted documents runs again now, so a fix
+# shows its result without waiting a day (the error, ids cut out, is in
+# /jd-status.json and in the row below).
+purge_res=$(systemctl show jezodrive-purge-deleted.service -p Result --value 2>/dev/null || true)
+if [ -n "$purge_res" ] && [ "$purge_res" != success ] \
+        && systemctl is-enabled --quiet jezodrive-purge-deleted.timer 2>/dev/null; then
+    timeout 900 systemctl start jezodrive-purge-deleted.service || true
+    systemctl start jezodrive-status.service || true
+fi
+row "purge deleted last run" "$(jq -r '.purge_deleted // {} | "\(.last_run // "never") \(.result // "unknown")\(if .error then " " + .error else "" end)"' /var/lib/jezodrive-status/status.json 2>/dev/null || echo unknown)"
 row "purge deleted timer" "$(systemctl is-active jezodrive-purge-deleted.timer || true), next $(systemctl show jezodrive-purge-deleted.timer -p NextElapseUSecRealtime --value 2>/dev/null || true)"
 row "deleted, kept 14 days" "$(find /var/lib/jezodrive/data/archive -type f -name '*.ndjson' ! -name '*.metadata.ndjson' 2>/dev/null | wc -l) documents, $(du -sh /var/lib/jezodrive/data/archive 2>/dev/null | cut -f1)"
 # Storage limits set in the admin panel (numbers only, never account keys):
