@@ -63,6 +63,13 @@ const removeOld = (dir, cutoff) => {
     return removed;
 };
 
+// CryptPad's eviction opens its pin store without archivePath, so that
+// archive defaults to ./data/archive: from the app folder, which is
+// read-only for this job (EROFS). Run from the folder where ./data/archive
+// is the configured archive.
+const home = /^(.*)\/data\/archive\/?$/.exec(config.config.archivePath || '');
+if (home && home[1]) { process.chdir(home[1]); }
+
 Eviction.prepareEnv(config, (err, Env) => {
     if (err) { return void fail('prepare', err); }
     Env.DRY_RUN = dryRun;
