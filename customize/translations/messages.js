@@ -42,6 +42,7 @@ define(['/common/translations/messages.js'], function (Messages) {
     Messages.jd_loading_repairHint = "Repair clears only the copy saved on this device. Your files stay safe on the server.";
     Messages.jd_more = "More"; // user menu: rarely used entries
     Messages.jd_star = "Star";
+    Messages.jd_moveTo = "Move to…";
     Messages.jd_unstar = "Remove star";
     Messages.jd_starred = "Starred";
     Messages.jd_quick_placeholder = "Type a document name";

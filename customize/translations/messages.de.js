@@ -40,6 +40,7 @@ define(['/common/translations/messages.de.js'], function (Messages) {
     Messages.jd_loading_repairHint = "Reparieren löscht nur die Kopie auf diesem Gerät. Deine Dateien bleiben sicher auf dem Server.";
     Messages.jd_more = "Mehr"; // user menu: rarely used entries
     Messages.jd_star = "Mit Stern markieren";
+    Messages.jd_moveTo = "Verschieben nach…";
     Messages.jd_unstar = "Stern entfernen";
     Messages.jd_starred = "Mit Stern";
     Messages.jd_quick_placeholder = "Dokumentname eingeben";

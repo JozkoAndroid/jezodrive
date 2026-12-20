@@ -463,6 +463,13 @@ define([
                     Icons.get(showParent),
                     Messages.fm_openParent
                 ])),
+                // JezoDrive: move without dragging (a finger cannot drag)
+                h('li', h('a.cp-app-drive-context-jdmove.dropdown-item.cp-app-drive-context-editable', {
+                    'tabindex': '-1',
+                }, [
+                    Icons.get(folderOpen),
+                    Messages.jd_moveTo
+                ])),
                 $separator.clone()[0],
                 h('li', h('a.cp-app-drive-context-share.dropdown-item', {
                     'tabindex': '-1',
@@ -1516,6 +1523,8 @@ define([
                         hide.push('expandall');
                         hide.push('collapseall');
                     }
+                    // JezoDrive: Move to... only for what is in My files
+                    if (!path || path.length < 2 || path[0] !== ROOT) { hide.push('jdmove'); }
                     if (path.length === 1) {
                         // Can't rename, share, delete, or change the color of categories
                         hide.push('delete');
@@ -1682,10 +1691,10 @@ define([
                     show = ['open', 'openfolder', 'openro', 'preview', 'openincode', 'expandall', 'collapseall',
                             'color', 'download', 'share', 'savelocal', 'rename', 'delete',
                             'makeacopy', 'openinsheet', 'openindoc', 'openinpresentation',
-                            'deleteowned', 'removesf', 'access', 'properties', 'jdstar', 'jdunstar']; // JezoDrive: no Tags
+                            'deleteowned', 'removesf', 'access', 'properties', 'jdstar', 'jdunstar', 'jdmove']; // JezoDrive: no Tags
                     break;
                 case 'default':
-                    show = ['open', 'openro', 'preview', 'openincode', 'openinsheet', 'openindoc', 'openinpresentation', 'share', 'download', 'openparent', 'delete', 'deleteowned', 'properties', 'access', 'jdstar', 'jdunstar', 'makeacopy', 'savelocal', 'rename']; // JezoDrive: no Tags
+                    show = ['open', 'openro', 'preview', 'openincode', 'openinsheet', 'openindoc', 'openinpresentation', 'share', 'download', 'openparent', 'jdmove', 'delete', 'deleteowned', 'properties', 'access', 'jdstar', 'jdunstar', 'makeacopy', 'savelocal', 'rename']; // JezoDrive: no Tags
                     break;
                 case 'trashtree': {
                     show = ['empty'];
@@ -2259,6 +2268,18 @@ define([
 
             oldPaths = data && JSON.parse(data).path;
             if (!oldPaths) { return; }
+            var copy = false;
+            if (ev.ctrlKey || (ev.metaKey && APP.isMac)) {
+                copy = true;
+            }
+            APP.jdMoveTo(oldPaths, newPath, copy); // defined below
+        };
+        // JezoDrive: the checks of a drop, also used by "Move to..."
+        var jdMoveTo = APP.jdMoveTo = function (oldPaths, newPath, copy) {
+            var sfId = manager.isInSharedFolder(newPath);
+            if (sfId && folders[sfId] && folders[sfId].readOnly) {
+                return void UI.warn(Messages.fm_forbidden);
+            }
             // A moved element should be removed from its previous location
             var movedPaths = [];
 
@@ -2298,14 +2319,80 @@ define([
                 }
             }
 
-            var copy = false;
-            if (ev.ctrlKey || (ev.metaKey && APP.isMac)) {
-                copy = true;
-            }
-
             if (movedPaths && movedPaths.length) {
                 moveElements(movedPaths, newPath, copy, refresh);
             }
+        };
+        // JezoDrive: "Move to...": the folders of My files (shared folders
+        // too); one tap moves there. For screens where dragging is not
+        // possible (phones) and for anyone who prefers it.
+        var jdOpenMoveTo = function (paths) {
+            if (!paths || !paths.length) { return; }
+            var moved = paths.map(function (p) { return p.path; });
+            var oldPaths = paths.map(function (p) {
+                return { path: p.path, value: { name: getElementName(p.path), el: manager.find(p.path) } };
+            });
+            var parents = moved.map(function (p) { return p.slice(0, -1); });
+            var isIn = function (target) {
+                return moved.some(function (m) {
+                    return manager.comparePath(target, m) || manager.isSubpath(target, m);
+                });
+            };
+            var isParent = function (target) {
+                return parents.some(function (p) { return manager.comparePath(p, target); });
+            };
+            var list = h('div.jd-move-list', { role: 'list' });
+            var add = function (name, icon, target, depth, disabled) {
+                var btn = h('button.jd-move-target', {
+                    type: 'button',
+                    style: 'padding-left:' + (12 + depth * 22) + 'px'
+                }, [icon, h('span.jd-move-name', name)]);
+                if (disabled) { btn.disabled = true; }
+                $(btn).on('click', function () {
+                    var $modal = $(btn).closest('.alertify');
+                    if ($modal.length && $modal[0].closeModal) { $modal[0].closeModal(function () {}); }
+                    jdMoveTo(oldPaths, target.slice(), false);
+                });
+                list.appendChild(btn);
+            };
+            var walk = function (root, path, depth) {
+                Object.keys(root || {}).filter(function (key) {
+                    return manager.isFolder(root[key]);
+                }).map(function (key) {
+                    var el = root[key];
+                    var item = { key: key, name: key, target: path.concat(key), sub: el };
+                    if (manager.isSharedFolder(el)) {
+                        var sfData = manager.getSharedFolderData(el) || {};
+                        item.name = sfData.title || sfData.lastTitle || key;
+                        item.target.push(ROOT);
+                        item.sub = Util.find(manager, ['folders', el, 'proxy', ROOT]) || {};
+                        item.sf = true;
+                        item.ro = !!(folders[el] && folders[el].readOnly);
+                    }
+                    return item;
+                }).sort(function (a, b) {
+                    return String(a.name).localeCompare(String(b.name));
+                }).forEach(function (item) {
+                    var inside = isIn(item.target);
+                    var icon = (item.sf ? $sharedFolderIcon : $folderIcon).clone()[0];
+                    add(item.name, icon, item.target, depth, item.ro || inside || isParent(item.target));
+                    if (!inside && !item.ro) { walk(item.sub, item.target, depth + 1); }
+                });
+            };
+            add(ROOT_NAME, Icons.get('drive'), [ROOT], 0, isParent([ROOT]));
+            walk(manager.find([ROOT]), [ROOT], 1);
+            var content = h('div.jd-move', [
+                h('h3.jd-move-title', Messages.jd_moveTo),
+                list
+            ]);
+            UI.openCustomModal(UI.dialog.customModal(content, {
+                buttons: [{
+                    className: 'cancel',
+                    name: Messages.cancel,
+                    onClick: function () {},
+                    keys: [27]
+                }]
+            }));
         };
 
         var addDragAndDropHandlers = function ($element, path, isFolder, droppable) {
@@ -5813,6 +5900,9 @@ define([
                         }).nThen(refresh);
                     });
                 }
+            }
+            else if ($this.hasClass("cp-app-drive-context-jdmove")) {
+                jdOpenMoveTo(paths);
             }
             else if ($this.hasClass("cp-app-drive-context-openparent")) {
                 if (paths.length !== 1) { return; }

@@ -41,6 +41,7 @@ define(['/common/translations/messages.sk.js'], function (Messages) {
     Messages.jd_loading_repairHint = "Oprava vymaže iba kópiu uloženú v tomto zariadení. Vaše súbory zostanú v bezpečí na serveri.";
     Messages.jd_more = "Viac"; // user menu: rarely used entries
     Messages.jd_star = "Označiť hviezdičkou";
+    Messages.jd_moveTo = "Presunúť do…";
     Messages.jd_unstar = "Odstrániť hviezdičku";
     Messages.jd_starred = "S hviezdičkou";
     Messages.jd_quick_placeholder = "Napíšte názov dokumentu";

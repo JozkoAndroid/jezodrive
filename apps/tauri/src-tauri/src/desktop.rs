@@ -118,6 +118,10 @@ fn window_builder<'a>(app: &'a AppHandle, label: &'a str, url: WebviewUrl) -> We
         .title("JezoDrive")
         .background_color(background())
         .initialization_script(bridge_script(&version))
+        // Tauri's own file-drop handler replaces WebView2's: on Windows no
+        // drag and drop then reaches the page (moving files into folders,
+        // dropping files to upload). The page handles both itself.
+        .disable_drag_drop_handler()
         .on_navigation(move |url| {
             let allowed = nav::allow(&nav_app, url);
             if !allowed && own_label != "main" {
