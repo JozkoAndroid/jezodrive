@@ -1262,13 +1262,39 @@ define([
                     var it = data && jdQuickItems[data.i];
                     if (it) { openURL(it.href); }
                 });
-                // Choosing a document to show in slides: its view link only,
-                // because everyone who sees the slides can read the link
+                // Choosing a document to show in slides: its view link,
+                // because everyone who sees the slides can read the link.
+                // Kanban boards are for everyone to work on: their edit link.
                 sframeChan.on('Q_JD_QUICK_PICK', function (data, cb) {
                     var it = data && jdQuickItems[data.i];
                     if (!it) { return void cb({ error: 'EINVAL' }); }
+                    if (it.type === 'kanban' && !it.ro) {
+                        return void cb({ href: new URL(it.href, window.location.origin).href });
+                    }
                     if (!it.roHref) { return void cb({ error: 'ENOVIEW' }); }
                     cb({ href: new URL(it.roHref, window.location.origin).href });
+                });
+                // Open on a document shown in slides: someone who can edit it
+                // (its edit link is in their drive) gets the edit link, everyone
+                // else the link from the slide
+                sframeChan.on('EV_JD_EMBED_OPEN', function (url) {
+                    var p = url && Utils.Hash.parsePadUrl(url);
+                    var key = p && p.hashData && p.hashData.key;
+                    if (!key) { return void openURL(url); }
+                    Cryptpad.getSecureFilesList({ types: [], where: ['root'] }, function (err, list) {
+                        var mine;
+                        Object.keys((!err && list) || {}).some(function (id) {
+                            var d = list[id];
+                            if (!d || !d.href || !d.roHref) { return false; }
+                            var r = Utils.Hash.parsePadUrl(d.roHref);
+                            if (r.type === p.type && r.hashData && r.hashData.key === key) {
+                                mine = d.href;
+                                return true;
+                            }
+                            return false;
+                        });
+                        openURL(mine ? new URL(mine, window.location.origin).href : url);
+                    });
                 });
 
                 // JezoDrive: readable copy of the owner's drive for the MEGA

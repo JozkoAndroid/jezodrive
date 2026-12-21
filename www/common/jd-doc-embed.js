@@ -237,8 +237,9 @@ define([
                     cb(null, doc.body);
                 });
             },
+            // sframe-common-outer.js: the edit link for someone who can edit
             open: function (url) {
-                common.openURL(url);
+                common.getSframeChannel().event('EV_JD_EMBED_OPEN', url);
             }
         };
     };

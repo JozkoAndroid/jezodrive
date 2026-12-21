@@ -46,8 +46,9 @@ const checkSlide = (text, n, out) => {
             } else {
                 codeLines++;
                 // a document from the drive (docs/slides-format.md): the link
-                // is visible to everyone who sees the slides
-                if (fenceLang === 'embed' && /^\s*https?:\/\/\S+#\/\d\/[a-z]+\/edit\//.test(line)) {
+                // is visible to everyone who sees the slides; kanban boards
+                // are meant for everyone to edit
+                if (fenceLang === 'embed' && /^\s*https?:\/\/\S+#\/\d\/(?!kanban\/)[a-z]+\/edit\//.test(line)) {
                     say('embed shows a document through its edit link, so every viewer could edit it. Use the view link.');
                 }
             }

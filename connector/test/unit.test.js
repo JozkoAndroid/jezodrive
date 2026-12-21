@@ -65,6 +65,8 @@ test('slide check', () => {
     const doc = (mode) => checkDeck('# A\n\n```embed 60\nhttps://x.org/pad/#/2/pad/' + mode + '/abc/\n```').problems;
     assert.match(doc('edit').join('\n'), /edit link/);
     assert.deepStrictEqual(doc('view'), []);
+    // kanban boards are meant for everyone to edit
+    assert.deepStrictEqual(checkDeck('# A\n\n```embed 60\nhttps://x.org/kanban/#/2/kanban/edit/abc/\n```').problems, []);
 });
 
 test('password hashing', () => {

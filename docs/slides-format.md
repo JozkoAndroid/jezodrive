@@ -135,7 +135,7 @@ quizzes, charts, simulations, anything in HTML, CSS and JavaScript.
 
 ## Documents from your drive
 
-An ` ```embed ` block that holds only a JezoDrive **view link** shows that
+An ` ```embed ` block that holds only a JezoDrive document link shows that
 document on the slide instead of running code. In the editor: put the cursor
 where it should go, press **Embed** (after Insert) and choose the document.
 
@@ -150,15 +150,20 @@ https://jezodrive.duckdns.org/pad/#/2/pad/view/…/
 - Works for rich text, code and Markdown documents, kanban boards and other
   Markdown slides. Other kinds (office files, sheets, forms, whiteboards)
   show a card with an **Open** button instead.
-- Read only and scrollable. Each embed has a header with the document's
-  name, **Refresh** and **Open** (opens it in its own app).
+- Read only and scrollable on the slide. Each embed has a header with the
+  document's name, **Refresh** and **Open** (opens it in its own app; anyone
+  whose drive has the document's edit link gets the editable version).
 - Changes made to the document show up by themselves within about 30
   seconds, while the slide is on screen. The scroll position is kept.
 - A code document in HTML mode runs as a live page, like an ordinary embed.
   Markdown code documents are rendered; other languages are highlighted.
-- Use the **view** link (Share > View only), never the edit link: everyone who
-  can see the slides can see the link. Embed inserts the view link for you,
-  and documents without one cannot be embedded.
+- Use the **view** link (Share > View only): everyone who can see the slides
+  can see the link. Embed inserts the view link for you, and documents
+  without one cannot be embedded.
+- **Kanban boards** are the exception: Embed inserts their **edit** link, so
+  everyone who sees the slides can open the board with Open and work on it
+  (no account needed). For a board others should only see, paste its view
+  link instead.
 - A deleted or password protected document shows "Document not available".
 - Only documents on this server can be embedded. Viewers need no account,
   just the slide link.
