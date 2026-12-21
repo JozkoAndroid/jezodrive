@@ -919,6 +919,11 @@ define([
             cpNfInner.metadataMgr.onChange(checkReady);
             cpNfInner.metadataMgr.onRequestSync(function () {
                 var newContentStr = cpNfInner.chainpad.getUserDoc();
+                // JezoDrive: someone joined while this document was still
+                // loading (empty content): JSON.parse('') threw, and the
+                // loading screen showed "Unexpected end of JSON input".
+                // Nothing to sync yet; the metadata follows once loaded.
+                if (!newContentStr) { return; }
                 var newContent = JSON.parse(newContentStr);
                 var meta = extractMetadata(newContent);
                 cpNfInner.metadataMgr.updateMetadata(meta);

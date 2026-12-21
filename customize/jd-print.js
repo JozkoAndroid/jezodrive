@@ -24,6 +24,7 @@ define([
         '  #jd-print-root { display: block !important; color: #000; font: 11pt/1.4 system-ui, sans-serif; }',
         '  #jd-print-root h1 { font-size: 18pt; margin: 0 0 12pt; }',
         '  #jd-print-root img.jd-print-image { display: block; max-width: 100%; max-height: 95vh; margin: 0 auto; object-fit: contain; }',
+        '  #jd-print-root img.jd-print-image + img.jd-print-image { break-before: page; margin-top: 0; }',
         '  #jd-print-root .jd-print-columns { display: flex; flex-wrap: wrap; gap: 10pt; align-items: flex-start; }',
         '  #jd-print-root .jd-print-column { flex: 1 1 30%; min-width: 30%; border: 1px solid #999; border-radius: 6pt; padding: 8pt; break-inside: avoid; }',
         '  #jd-print-root .jd-print-column h2 { font-size: 12pt; margin: 0 0 6pt; }',
@@ -118,6 +119,7 @@ define([
         });
     };
 
+    // src: one picture, or a list (whiteboard pages: one sheet each)
     Print.image = function (src, title) {
         var div = document.createElement('div');
         if (title) {
@@ -125,10 +127,12 @@ define([
             h.textContent = title;
             div.appendChild(h);
         }
-        var img = document.createElement('img');
-        img.className = 'jd-print-image';
-        img.src = src;
-        div.appendChild(img);
+        (Array.isArray(src) ? src : [src]).forEach(function (s) {
+            var img = document.createElement('img');
+            img.className = 'jd-print-image';
+            img.src = s;
+            div.appendChild(img);
+        });
         return div;
     };
 

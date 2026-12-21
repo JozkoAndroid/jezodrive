@@ -99,6 +99,9 @@ define([
 
             var img = ccanvas.toDataURL("image/png");
             $controls.find('.cp-app-whiteboard-selected > img').attr('src', img);
+            // JezoDrive: the pen button shows the colour and thickness
+            var d = Math.max(4, Math.min(w, 26));
+            $controls.find('.jd-wb-pen-dot').css({ width: d + 'px', height: d + 'px', background: c });
             canvas.freeDrawingCursor = 'url('+img+') '+size/2+' '+size/2+', crosshair';
         };
 
@@ -107,10 +110,52 @@ define([
             canvas.freeDrawingBrush.width = Number(val);
             $widthLabel.text(Messages._getKey("canvas_widthLabel", ['']));
             $('#cp-app-whiteboard-width-val').text(val + 'px');
+            $controls.find('.jd-wb-size').each(function () {
+                $(this).toggleClass('btn-primary', this.getAttribute('data-size') === String(val));
+            });
             createCursor();
         };
         updateBrushWidth();
-        $width.on('change', updateBrushWidth);
+        $width.on('change input', updateBrushWidth);
+        // JezoDrive: thickness presets; the pen button opens the pen
+        // settings above the bar
+        $controls.find('.jd-wb-size').on('click', function () {
+            $width.val(this.getAttribute('data-size'));
+            updateBrushWidth();
+        });
+        // Two panels above the bar: pen settings, and on phones the page list
+        var $pen = $controls.find('.jd-wb-pen');
+        var $pageNow = $controls.find('.jd-wb-page-now');
+        var isOpen = function () {
+            return $controls.hasClass('jd-wb-style-open') || $controls.hasClass('jd-wb-pages-open');
+        };
+        var setPanel = APP.jdSetPanel = function (name) {
+            $controls.toggleClass('jd-wb-style-open', name === 'pen');
+            $controls.toggleClass('jd-wb-pages-open', name === 'pages');
+            $pen.attr('aria-expanded', String(name === 'pen'));
+            $pageNow.attr('aria-expanded', String(name === 'pages'));
+        };
+        $pen.on('click', function () {
+            setPanel($controls.hasClass('jd-wb-style-open') ? null : 'pen');
+        });
+        $pageNow.on('click', function () {
+            setPanel($controls.hasClass('jd-wb-pages-open') ? null : 'pages');
+        });
+        // A tap on the board closes them, without drawing a dot there
+        var area = document.getElementById('cp-app-whiteboard-canvas-area');
+        var closeOnTap = function (e) {
+            if (!isOpen()) { return; }
+            setPanel(null);
+            e.stopPropagation();
+            if (e.cancelable) { e.preventDefault(); }
+        };
+        if (area) {
+            area.addEventListener('touchstart', closeOnTap, { capture: true, passive: false });
+            area.addEventListener('mousedown', closeOnTap, true);
+        }
+        $(window).on('keydown', function (e) {
+            if (e.key === 'Escape' && isOpen()) { setPanel(null); }
+        });
 
         var updateBrushOpacity = function () {
             var val = $opacity.val();
@@ -344,8 +389,9 @@ define([
         var metadataMgr = framework._.cpNfInner.metadataMgr;
 
         var setEditable = function (bool) {
-            if (bool) { $controls.css('display', 'flex'); }
-            else { $controls.hide(); }
+            // JezoDrive: viewers keep the bar for the page numbers only
+            // (hidden when there is one page: rules in app-whiteboard.less)
+            $controls.css('display', 'flex').toggleClass('jd-wb-readonly', !bool);
 
             canvas.isDrawingMode = bool ? APP.draw : false;
             if (!bool) {
@@ -465,10 +511,129 @@ define([
             setEditable(false);
         }
 
+        // JezoDrive: Clear asks first (one tap wiped the board)
         $('#cp-app-whiteboard-clear').on('click', function () {
-            canvas.clear();
-            onLocal();
+            UI.confirm(Messages.jd_wb_clearConfirm, function (yes) {
+                if (!yes) { return; }
+                canvas.clear();
+                onLocal();
+            });
         });
+
+        // JezoDrive: pages. Page 1 stays in "content" (older copies, the
+        // PNG export and the thumbnail read it), pages 2+ are in "jdPages".
+        // Only the page on screen is in the canvas, so a board with many
+        // pages stays as light as one screen.
+        var clone = function (o) { return JSON.parse(JSON.stringify(o)); };
+        var emptyPage = function () { return { version: Fabric.version, objects: [] }; };
+        var pagesData = [];
+        var pageLoading = false;
+        APP.page = 0;
+        var $pageList = $controls.find('.jd-wb-page-list');
+        var showPage;
+        var renderPages = function () {
+            $pageList.empty();
+            var n = Math.max(pagesData.length, 1);
+            $controls.toggleClass('jd-wb-one-page', n < 2);
+            if (n < 2) { $controls.removeClass('jd-wb-pages-open'); return; }
+            // Phones: one button "2/5" that opens the list
+            var now = Messages._getKey('jd_wb_pageN', [APP.page + 1]);
+            $controls.find('.jd-wb-page-now').text((APP.page + 1) + '/' + n)
+                .attr({ title: now, 'aria-label': now });
+            pagesData.forEach(function (p, i) {
+                var label = Messages._getKey('jd_wb_pageN', [i + 1]);
+                var $b = $(h('button.btn.jd-wb-page', { title: label, 'aria-label': label }, String(i + 1)));
+                if (i === APP.page) { $b.addClass('btn-primary').attr('aria-current', 'page'); }
+                $b.on('click', function () {
+                    if (APP.jdSetPanel) { APP.jdSetPanel(null); }
+                    showPage(i);
+                });
+                $pageList.append($b);
+            });
+            // Keep the current number visible in a row that scrolls sideways
+            // (scrollIntoView would also scroll the page itself)
+            var cur = $pageList.find('[aria-current]')[0];
+            var row = cur && $(cur).parents('.jd-wb-page-list, .jd-wb-tools').filter(function () {
+                return this.scrollWidth > this.clientWidth;
+            })[0];
+            if (row) {
+                var r = cur.getBoundingClientRect(), rr = row.getBoundingClientRect();
+                if (r.right > rr.right) { row.scrollLeft += r.right - rr.right + 44; }
+                else if (r.left < rr.left) { row.scrollLeft -= rr.left - r.left + 8; }
+            }
+        };
+        // The canvas holds the page on screen; copy it back before leaving it
+        var keepCurrent = function () {
+            if (pageLoading) { return; }
+            pagesData[APP.page] = canvas.toDatalessJSON();
+        };
+        var isEmpty = function (p) { return !(p && Array.isArray(p.objects) && p.objects.length); };
+        // newPage: another page, so undo starts empty (it must never bring
+        // one page's drawing onto another)
+        var loadPage = function (cb, newPage) {
+            pageLoading = true;
+            canvas.discardActiveObject();
+            if (newPage) { canvas.historyProcessing = true; }
+            canvas.loadFromJSON(clone(pagesData[APP.page] || emptyPage()), function () {
+                pageLoading = false;
+                if (newPage && typeof(canvas.clearHistory) === 'function') {
+                    canvas.historyProcessing = false;
+                    canvas.historyNextState = canvas._historyNext();
+                    canvas.clearHistory();
+                }
+                // Viewers must not pick up (and move) what was just loaded
+                if (framework.isLocked() || framework.isReadOnly()) {
+                    canvas.forEachObject(function (o) { o.selectable = false; });
+                }
+                canvas.renderAll();
+                onResize();
+                if (cb) { cb(); }
+            });
+        };
+        showPage = function (i, after) {
+            if (pageLoading || i === APP.page || i < 0 || i >= pagesData.length) { return; }
+            keepCurrent();
+            // An empty page at the end goes away when you leave it: no
+            // delete button needed for a page added by mistake
+            var last = pagesData.length - 1;
+            var dropped = APP.page === last && last > 0 && i < last && isEmpty(pagesData[last]);
+            if (dropped) { pagesData.pop(); }
+            APP.page = i;
+            renderPages();
+            loadPage(function () {
+                $container.scrollTop(0).scrollLeft(0);
+                if (dropped) { framework.localChange(); }
+                if (after) { after(); }
+            }, true);
+        };
+        $controls.find('.jd-wb-add-page').on('click', function () {
+            if (pageLoading) { return; }
+            keepCurrent();
+            pagesData.push(emptyPage());
+            showPage(pagesData.length - 1, function () { framework.localChange(); });
+        });
+        // A picture of every page, for printing
+        var pageImage = function (json, w, ht) {
+            return new Promise(function (resolve) {
+                var sc = new Fabric.StaticCanvas(document.createElement('canvas'), {
+                    width: w, height: ht, enableRetinaScaling: false
+                });
+                sc.loadFromJSON(clone(json || emptyPage()), function () {
+                    var W = w, H = ht;
+                    sc.forEachObject(function (o) {
+                        var r = o.getBoundingRect(true, true);
+                        W = Math.max(W, r.left + r.width);
+                        H = Math.max(H, r.top + r.height);
+                    });
+                    sc.setWidth(Math.min(W, MAX));
+                    sc.setHeight(Math.min(H, MAX));
+                    sc.renderAll();
+                    var url = sc.toDataURL({ format: 'png', multiplier: 2 });
+                    sc.dispose();
+                    resolve(url);
+                });
+            });
+        };
 
         // ---------------------------------------------
         // End custom
@@ -484,8 +649,16 @@ define([
         require(['/customize/jd-print.js'], function (Print) {
             Print.addButton(framework, function () {
                 var md = framework._.cpNfInner.metadataMgr.getMetadataLazy();
-                return Print.image(canvas.toDataURL({ format: 'png', multiplier: 2 }),
-                    md.title || md.defaultTitle);
+                var title = md.title || md.defaultTitle;
+                if (pagesData.length < 2) {
+                    return Print.image(canvas.toDataURL({ format: 'png', multiplier: 2 }), title);
+                }
+                // JezoDrive: every page on its own sheet
+                keepCurrent();
+                var w = canvas.getWidth(), ht = canvas.getHeight();
+                return Promise.all(pagesData.map(function (p) {
+                    return pageImage(p, w, ht);
+                })).then(function (srcs) { return Print.image(srcs, title); });
             }, 'PRINT_WHITEBOARD');
         });
 
@@ -497,7 +670,8 @@ define([
 
         framework.setNormalizer(function (c) {
             return {
-                content: c.content
+                content: c.content,
+                jdPages: c.jdPages // JezoDrive: pages 2+
             };
         });
 
@@ -510,19 +684,21 @@ define([
 
         framework.onContentUpdate(function (newContent, waitFor) {
             cleanHistory();
-            var content = newContent.content;
-            canvas.loadFromJSON(content, waitFor(function () {
-                canvas.renderAll();
-                onResize();
-            }));
+            // JezoDrive: all pages arrive; the one on screen is drawn
+            pagesData = [newContent.content || emptyPage()].concat(
+                Array.isArray(newContent.jdPages) ? newContent.jdPages : []);
+            if (APP.page >= pagesData.length) { APP.page = pagesData.length - 1; }
+            renderPages();
+            loadPage(waitFor());
         });
 
         framework.setContentGetter(function () {
             cleanHistory();
-            var content = canvas.toDatalessJSON();
-            return {
-                content: content
-            };
+            // JezoDrive: page 1 in "content", the others in "jdPages"
+            keepCurrent();
+            var out = { content: pagesData[0] || canvas.toDatalessJSON() };
+            if (pagesData.length > 1) { out.jdPages = pagesData.slice(1); }
+            return out;
         });
 
         framework.onReady(function () {
@@ -534,6 +710,8 @@ define([
                 if (!framework._.cpNfInner.chainpad) { return; }
                 var content = framework._.cpNfInner.chainpad.getUserDoc();
                 if (content === oldThumbnailState) { return; }
+                // JezoDrive: the drive's picture is page 1
+                if (APP.page !== 0) { return; }
                 var D = Thumb.getResizedDimensions($canvas[0], 'pad');
                 Thumb.fromCanvas($canvas[0], D, function (err, b64) {
                     oldThumbnailState = content;
@@ -562,7 +740,9 @@ define([
                     display: 'block',
                 }
             }, [
-                h('button#cp-app-whiteboard-clear.btn.btn-danger', [Icons.get ('clear-canvas'), Messages.canvas_clear]), ' ',
+                // JezoDrive: the tools in one slim row; the pen settings
+                // open above it from the pen button
+                h('div.jd-wb-tools', [
                 h('div.cp-whiteboard-type', [
                     h('button.btn.brush.btn-primary', {title: Messages.canvas_brush, 'aria-label': Messages.canvas_brush}, Icons.get('customize')),
                     h('button.btn.move', {title: Messages.canvas_select, 'aria-label': Messages.canvas_select}, Icons.get('select')),
@@ -582,6 +762,24 @@ define([
                     title: Messages.canvas_delete,
                     'aria-label': Messages.canvas_delete
                 }, Icons.get('trash-full')),
+                // JezoDrive: pages; the numbers show once there are two
+                h('div.jd-wb-pages', [
+                    h('button.btn.jd-wb-page-now', { 'aria-expanded': 'false' }),
+                    h('span.jd-wb-page-list'),
+                    h('button.btn.jd-wb-add-page', {
+                        title: Messages.jd_wb_addPage,
+                        'aria-label': Messages.jd_wb_addPage
+                    }, [Icons.get('add'), h('span.jd-wb-label', Messages.jd_wb_page)])
+                ]),
+                h('button.btn.jd-wb-pen', {
+                    title: Messages.jd_wb_pen,
+                    'aria-label': Messages.jd_wb_pen,
+                    'aria-expanded': 'false'
+                }, h('span.jd-wb-pen-dot')),
+                ]),
+                h('div.jd-wb-style', [
+                // JezoDrive: Clear sits with the pen settings (rarely used)
+                h('button#cp-app-whiteboard-clear.btn.btn-danger', [Icons.get ('clear-canvas'), h('span.jd-wb-label', Messages.canvas_clear)]), ' ',
                 /*
                 h('button#cp-app-whiteboard-toggledraw.btn.btn-secondary', Messages.canvas_disable),
                 h('button#cp-app-whiteboard-toggledraw.btn.btn-secondary', Messages.canvas_disable),
@@ -591,17 +789,25 @@ define([
                     }
                 }, Messages.canvas_delete),*/
                 h('div.cp-whiteboard-brush', [
+                    // JezoDrive: thickness presets; 8 px to start (was 20)
+                    h('div.jd-wb-sizes', [2, 4, 8, 16].map(function (n) {
+                        return h('button.btn.jd-wb-size', {
+                            'data-size': String(n),
+                            title: Messages._getKey('jd_wb_size', [n]),
+                            'aria-label': Messages._getKey('jd_wb_size', [n])
+                        }, h('span', { style: { width: Math.max(n, 3) + 'px', height: Math.max(n, 3) + 'px' } }));
+                    })),
                     h('div.cp-app-whiteboard-range-group', [
                         h('label', {
                             'for': 'cp-app-whiteboard-width'
                         }, Messages.canvas_width),
                         h('input#cp-app-whiteboard-width', {
                             type: 'range',
-                            value: "20",
+                            value: "8",
                             min: "1",
                             max: "100"
                         }),
-                        h('span#cp-app-whiteboard-width-val', '5px')
+                        h('span#cp-app-whiteboard-width-val', '8px')
                     ]),
                     h('div.cp-app-whiteboard-range-group', [
                         h('label', {
@@ -623,6 +829,7 @@ define([
                     })
                 ]),
                 UI.setHTML(h('div#cp-app-whiteboard-colors'), '&nbsp;'),
+                ]),
             ]),
             h('div#cp-app-whiteboard-cursors', {
                 style: {

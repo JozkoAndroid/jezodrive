@@ -190,6 +190,24 @@ body.cp-app-pad {
             padding: 4px;
             color: @cryptpad_text_col;
         }
+        // JezoDrive: phones get one row of tools that scrolls sideways
+        // instead of five rows (160 px) above the text; word count at its end
+        @media (max-width: 600px) {
+            white-space: nowrap;
+            overflow-x: auto;
+            overflow-y: hidden;
+            overscroll-behavior-x: contain;
+            scrollbar-width: thin;
+            @media (pointer: coarse) {
+                scrollbar-width: none;
+                &::-webkit-scrollbar { display: none; }
+            }
+            .cke_toolbar, .cp-app-pad-wordCount {
+                float: none;
+                display: inline-flex;
+                vertical-align: top;
+            }
+        }
         .cke_button__print {
             display: none !important;
         }
@@ -229,6 +247,9 @@ body.cp-app-pad {
         height: 100%;
         border: 0;
         flex: 1;
+        // JezoDrive: the one-row phone toolbar must not widen the editor
+        // past the screen (flex items grow to their content's width)
+        min-width: 0;
         > .cke_inner {
             overflow: hidden;
             flex: 1;

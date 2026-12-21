@@ -190,5 +190,213 @@
         height: 0;
         z-index: -5;
     }
-}
 
+    // JezoDrive: one slim bar on every screen (the old one took 133 px on a
+    // desktop, 213 px on a laptop and half of a phone): Draw, Select, Text,
+    // pen, undo, redo, delete, pages. Thickness, opacity, colours and Clear
+    // open from the pen button in a panel above the bar.
+    #cp-app-whiteboard-controls {
+        flex-direction: column;
+        align-items: stretch;
+        justify-content: flex-start;
+        padding: 6px 8px;
+
+        .jd-wb-tools {
+            display: flex;
+            align-items: center;
+            justify-content: safe center;
+            gap: 4px;
+            flex-wrap: nowrap;
+            width: 100%;
+            min-width: 0;
+            // Scrolls sideways when it does not fit (many pages on a phone)
+            overflow-x: auto;
+            overflow-y: hidden;
+            overscroll-behavior-x: contain;
+            scrollbar-width: none;
+            &::-webkit-scrollbar { display: none; }
+            & > * { flex: 0 0 auto; }
+            .cp-whiteboard-type, .cp-whiteboard-history, .cp-whiteboard-text {
+                display: flex;
+                gap: 4px;
+                button { margin: 0; }
+            }
+            // Draw, Select, Text and the pen first: what a finger uses most
+            .cp-whiteboard-type { order: 1; }
+            .cp-whiteboard-text { order: 2; }
+            .jd-wb-pen { order: 3; }
+            .cp-whiteboard-history { order: 4; margin-left: 8px; }
+            #cp-app-whiteboard-delete { order: 5; margin: 0; }
+            .jd-wb-pages { order: 6; margin-left: 8px; }
+            button {
+                min-width: 36px;
+                height: 36px;
+                padding: 0 8px;
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+            }
+        }
+
+        .jd-wb-pages {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            .jd-wb-page-list {
+                display: inline-flex;
+                gap: 4px;
+                &:empty { display: none; }
+            }
+            .jd-wb-page {
+                min-width: 32px;
+                padding: 0 6px;
+                font-variant-numeric: tabular-nums;
+            }
+            .jd-wb-add-page {
+                gap: 4px;
+                svg { margin: 0; }
+            }
+        }
+        // "+ Page" while there is one page; "+" next to the numbers after
+        &:not(.jd-wb-one-page) .jd-wb-add-page .jd-wb-label { display: none; }
+
+        .jd-wb-pen {
+            &[aria-expanded="true"] { box-shadow: inset 0 0 0 2px currentColor; }
+        }
+        .jd-wb-pen-dot {
+            display: block;
+            border-radius: 50%;
+            box-shadow: 0 0 0 1px @cp_whiteboard-board-border;
+        }
+
+        // Pen settings panel
+        .jd-wb-style { display: none; }
+        &.jd-wb-style-open .jd-wb-style {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 8px 12px;
+            position: absolute;
+            left: 0;
+            right: 0;
+            bottom: 100%;
+            z-index: 101;
+            padding: 10px 12px;
+            background: @cp_whiteboard-bg;
+            border-top: 1px solid @cp_whiteboard-board-border;
+            box-shadow: 0 -6px 16px rgba(0, 0, 0, 0.12);
+            max-height: 60vh;
+            overflow-y: auto;
+            @media (min-width: 600px) {
+                // A card above the bar on larger screens
+                left: 50%;
+                right: auto;
+                width: 440px;
+                margin-left: -220px;
+                bottom: calc(100% + 8px);
+                border: 1px solid @cp_whiteboard-board-border;
+                border-radius: 12px;
+                box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
+            }
+        }
+        .cp-app-whiteboard-selected { display: none; }
+        // Thickness and opacity, then colours, then Clear at the end
+        .cp-whiteboard-brush {
+            order: 1;
+            flex: 1 1 100%;
+            margin: 0;
+            .cp-app-whiteboard-range-group {
+                label { flex: 0 0 auto; min-width: 72px; }
+                input[type="range"] {
+                    flex: 1;
+                    width: auto;
+                    min-width: 0;
+                }
+                & > span { width: 44px; text-align: right; }
+            }
+        }
+        .jd-wb-sizes {
+            display: flex;
+            gap: 4px;
+            margin-bottom: 4px;
+            .jd-wb-size {
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                width: 40px;
+                min-width: 40px;
+                height: 36px;
+                padding: 0;
+                margin: 0;
+                span {
+                    display: block;
+                    border-radius: 50%;
+                    background: currentColor;
+                }
+            }
+        }
+        #cp-app-whiteboard-colors {
+            order: 2;
+            flex: 1 1 100%;
+            max-width: none;
+            span.cp-app-whiteboard-palette-color {
+                width: 32px;
+                height: 32px;
+                margin: 4px;
+            }
+        }
+        #cp-app-whiteboard-clear {
+            order: 3;
+            margin-left: auto;
+        }
+
+        // (.jd-wb-pages raises it above ".jd-wb-tools button")
+        .jd-wb-pages .jd-wb-page-now { display: none; }
+        // Phones: "2/5" opens the page list above the bar; "+" stays in it
+        @media (max-width: 600px) {
+            .jd-wb-pages .jd-wb-page-list { display: none; }
+            .jd-wb-pages .jd-wb-page-now {
+                display: inline-flex;
+                font-variant-numeric: tabular-nums;
+                &[aria-expanded="true"] { box-shadow: inset 0 0 0 2px currentColor; }
+            }
+            &.jd-wb-one-page .jd-wb-pages .jd-wb-page-now { display: none; }
+            &.jd-wb-pages-open .jd-wb-pages .jd-wb-page-list {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 6px;
+                position: absolute;
+                left: 0;
+                right: 0;
+                bottom: 100%;
+                z-index: 101;
+                padding: 10px 12px;
+                max-height: 40vh;
+                overflow-y: auto;
+                background: @cp_whiteboard-bg;
+                border-top: 1px solid @cp_whiteboard-board-border;
+                box-shadow: 0 -6px 16px rgba(0, 0, 0, 0.12);
+                .jd-wb-page { min-width: 44px; height: 40px; }
+            }
+        }
+        // Small phones (360 px): a little tighter, "+" without its word
+        @media (max-width: 400px) {
+            padding: 6px 4px;
+            .jd-wb-tools {
+                gap: 3px;
+                .cp-whiteboard-type, .cp-whiteboard-history, .cp-whiteboard-text { gap: 3px; }
+                .cp-whiteboard-history, .jd-wb-pages { margin-left: 3px; }
+                button { min-width: 34px; padding: 0 6px; }
+            }
+            .jd-wb-add-page .jd-wb-label { display: none; }
+        }
+
+        // Viewers: only the page numbers, nothing when there is one page
+        &.jd-wb-readonly {
+            .jd-wb-style, .jd-wb-pen, .jd-wb-add-page,
+            .jd-wb-tools > :not(.jd-wb-pages) { display: none !important; }
+            .jd-wb-pages { margin: 0; }
+            &.jd-wb-one-page { display: none !important; }
+        }
+    }
+}

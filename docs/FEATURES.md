@@ -44,10 +44,10 @@ Properties, Help.
 | Document (Word) | OnlyOffice toolbar | .docx .odt .pdf | PDF file, one click |
 | Sheet (Excel) | OnlyOffice toolbar | .xlsx .ods .pdf | PDF file, one click |
 | Presentation (PowerPoint) | OnlyOffice toolbar | .pptx .odp .pdf | PDF file, one click |
-| Rich text | Insert, Tools (comments, word count) | .html .md .doc | Print window |
+| Rich text | Insert, Tools (comments, word count). Phones: the formatting tools are one row that scrolls sideways (word count at its end) | .html .md .doc | Print window |
 | Code / Markdown | Theme (colours, language), Insert, Tools, Preview | file type of the language | Print window (the preview) |
 | Kanban | Boards, cards, tags | .json | Print window: boards as columns |
-| Whiteboard | Insert, Save as image | .png .svg | Print window: the drawing |
+| Whiteboard | Insert, Save as image. One slim bar on every screen: Draw, Select, Text, pen, Undo, Redo, Delete, pages. **Pages**: + Page adds one, the numbers switch (phones: the 2/5 button lists them); an empty last page disappears when you leave it; undo stays on its page. **Pen** button: thickness presets 2, 4, 8 (start), 16 px, opacity, colours, Clear (asks first) | .png .svg (the page on screen) | Print window: every page on its own sheet |
 | Diagram (draw.io) | Theme (Sketch, Simple, Classic) | .drawio | Print window: the diagram |
 | Form | Responses, Preview form, Copy public link, Form settings | .json, answers .csv | Print window: the questions |
 | Calendar | New event, Today, Day/Week/Month | .ics | (not a document) |

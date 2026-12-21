@@ -563,8 +563,9 @@ define([
         };
         framework._.sfCommon.getAttribute(['pad', 'showToolbar'], function(err, data) {
             var state = false;
-            if (($(window).height() >= 800 || $(window).width() >= 800) &&
-                (typeof(data) === "undefined" || data)) {
+            // JezoDrive: no longer hidden on small screens; on phones the
+            // tools are one 32 px row now (app-pad.less), not five rows
+            if (typeof(data) === "undefined" || data) {
                 state = true;
                 $('.cke_toolbox_main').show();
             } else {

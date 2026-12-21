@@ -178,6 +178,13 @@ define(['/common/translations/messages.sk.js'], function (Messages) {
     Messages.jd_admin_restoreDocHint = "Do 14 dní od vymazania. Vložte nižšie jeho odkaz, stlačte {0} a potom {1}.";
     // Full storage: no "premium offer" here, the admin sets limits
     Messages.pinLimitReachedAlertNoAccounts = "Dosiahli ste limit úložiska. Vymažte dokumenty, ktoré už nepotrebujete, a vyprázdnite kôš, alebo požiadajte správcu o viac miesta.";
+    // Tabuľa: strany, pero, hrúbky
+    Messages.jd_wb_addPage = "Pridať stranu";
+    Messages.jd_wb_page = "Strana";
+    Messages.jd_wb_pageN = "Strana {0}";
+    Messages.jd_wb_pen = "Pero: farba a hrúbka";
+    Messages.jd_wb_size = "Hrúbka {0} px";
+    Messages.jd_wb_clearConfirm = "Vymazať všetko na tejto strane? Krok späť to vráti.";
     Messages.main_title = "JezoDrive";
     return Messages;
 });

@@ -169,6 +169,13 @@ define(['/common/translations/messages.de.js'], function (Messages) {
     Messages.jd_admin_restoreDocHint = "Bis 14 Tage nach dem Löschen. Füge unten den Link ein, drücke {0} und dann {1}.";
     // Full storage: no "premium offer" here, the admin sets limits
     Messages.pinLimitReachedAlertNoAccounts = "Du hast deine Speicherplatzbegrenzung erreicht. Lösche Dokumente, die du nicht mehr brauchst, und leere den Papierkorb, oder bitte den Admin um mehr Platz.";
+    // Whiteboard: Seiten, Stift-Feld, Stärken
+    Messages.jd_wb_addPage = "Seite hinzufügen";
+    Messages.jd_wb_page = "Seite";
+    Messages.jd_wb_pageN = "Seite {0}";
+    Messages.jd_wb_pen = "Stift: Farbe und Stärke";
+    Messages.jd_wb_size = "Stärke {0} px";
+    Messages.jd_wb_clearConfirm = "Alles auf dieser Seite löschen? Rückgängig holt es zurück.";
     Messages.main_title = "JezoDrive";
     return Messages;
 });

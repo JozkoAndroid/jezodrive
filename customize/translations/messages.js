@@ -172,6 +172,13 @@ define(['/common/translations/messages.js'], function (Messages) {
     Messages.jd_admin_restoreDocHint = "For 14 days after it was deleted. Paste its link below, press {0}, then {1}.";
     // Full storage: no "premium offer" here, the admin sets limits
     Messages.pinLimitReachedAlertNoAccounts = "You've reached your storage limit. Delete documents you no longer need and empty the trash, or ask the admin for more space.";
+    // Whiteboard: pages, pen panel, thickness presets
+    Messages.jd_wb_addPage = "Add page";
+    Messages.jd_wb_page = "Page";
+    Messages.jd_wb_pageN = "Page {0}";
+    Messages.jd_wb_pen = "Pen: colour and thickness";
+    Messages.jd_wb_size = "Thickness {0} px";
+    Messages.jd_wb_clearConfirm = "Clear everything on this page? Undo brings it back.";
     Messages.main_title = "JezoDrive";
     return Messages;
 });
