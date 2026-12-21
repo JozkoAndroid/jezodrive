@@ -10,13 +10,22 @@ menu (desktop, English); PDF export was clicked in every app.
 | Button | What it does |
 | --- | --- |
 | Logo | Back to the drive. Windows app: brings the main window to the front (one drive window). Guests (no account): every document they opened from a link is in their drive, kept in that browser |
-| Title (pencil) | Rename the document |
+| Title (pencil) | Rename the document (phones: tap the name) |
 | File | Menu below |
 | Share | Link for others: edit or view only, with or without an account. **Access** inside it (owners, password, delete, history size) |
 | Chat | Chat with the people in the document; opens from the people button (Users panel > Chat), a yellow dot shows new messages |
-| People (1 0) | Who is here: editors and viewers (phones show editors only) |
-| ^ | Hide the bar for more room (not on phones: the row is one line there) |
+| People (1 0) | Who is here: editors and viewers (phones show editors only). The panel always starts closed; the button opens it |
+| ^ | Hide the bar for more room (not on phones: the row is one line there; not in Office documents and uploaded files, whose bar is already one row) |
 | Initials | Account menu: **Notifications** (count badge on the picture; errors that popped up are kept there until dismissed), Settings, Administration (admins), About, Log out; **More** opens Teams, Calendar, Documentation, Home page, Log out everywhere. Contacts, Public profile and calendar reminders are at the end of Settings > Advanced |
+
+**Office documents (Word, Excel, PowerPoint) and uploaded files (PDF,
+images...)**: the whole bar is one 48 px row: small logo, name, Saved,
+File, Share, people, profile. Phones show File and Share as icons. Inside
+Office there is one profile picture (ours). Phones and tablets start with
+Office's left and right icon bars hidden (View > Left panel / Right panel
+brings them back, remembered on that device); phones also show only
+Office's tab row until a tab is tapped (View > Always show toolbar keeps
+the tools open).
 
 **File menu** (same order in every app): New, Snapshots, Save as template,
 History, Import a template, Import, Make a copy, Export, **Save as PDF**

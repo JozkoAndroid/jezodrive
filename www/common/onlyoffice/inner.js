@@ -139,6 +139,31 @@ define([
             return w.editor || w.editorCell;
         };
 
+        // JezoDrive: on phones and tablets OnlyOffice's left and right icon
+        // bars take a quarter of the width, so they start hidden there; on
+        // wider screens they show. OnlyOffice remembers its View tab settings
+        // (Left panel, Right panel) in localStorage: we only change a setting
+        // we set ourselves ("jd-auto-" marks it), never one the user chose.
+        var jdSideBars = function () {
+            var ls = (window.localStorage && window.localStorage.original) || window.localStorage;
+            if (!ls) { return; }
+            var want = window.innerWidth < 1024 ? '1' : '0';
+            ['de', 'sse', 'pe'].forEach(function (p) {
+                ['leftmenu', 'rightmenu'].forEach(function (k) {
+                    var key = p + '-hidden-' + k;
+                    var mark = 'jd-auto-' + key;
+                    var cur = ls.getItem(key);
+                    var auto = ls.getItem(mark);
+                    if (cur !== null && auto === null) { return; } // the user's choice
+                    if (auto !== null && cur !== auto) { // changed in the View tab
+                        return void ls.removeItem(mark);
+                    }
+                    ls.setItem(key, want);
+                    ls.setItem(mark, want);
+                });
+            });
+        };
+
         // JezoDrive: on touch screens the keyboard opens only when the page is
         // tapped. Switching ribbon tabs or scrolling refocused OnlyOffice's
         // hidden text box, which brought the keyboard up each time. The box
@@ -2141,6 +2166,8 @@ define([
                         '.statusbar #btn-doc-spell { display: none !important; }' + // Spellcheck button
                         '#file-menu-panel .devider { display: none !important; }' + // separator in the "File" menu
                         '#left-btn-spellcheck, #left-btn-about { display: none !important; }'+
+                        // JezoDrive: one profile picture (ours, in the top row)
+                        '.btn-current-user { display: none !important; }' +
                         'div.btn-users.dropdown-toggle { display: none; !important }';
             if (readOnly) {
                 css += '#toolbar { display: none !important; }';
@@ -2426,6 +2453,9 @@ define([
                         comments: !lock && !readOnly,
                         hideRightMenu: true,
                         features: { featuresTips: false }, // JezoDrive: no "New: ..." feature popups
+                        // JezoDrive: phones show only the tab row; a tap on a
+                        // tab opens its tools (View > Always show toolbar keeps them)
+                        compactToolbar: window.innerWidth < 600 ? true : undefined,
                         uiTheme: window.CryptPad_theme === "dark" ? "theme-dark" : "theme-classic-light"
                     },
                     "user": {
@@ -2891,6 +2921,7 @@ Uncaught TypeError: Cannot read property 'calculatedType' of null
                 localStorage?.original?.removeItem('de-hide-right-settings');
                 localStorage?.original?.removeItem('pe-hide-right-settings');
             } catch (e) {}
+            try { jdSideBars(); } catch (e) { console.error(e); }
 
             APP.docEditor = new window.DocsAPI.DocEditor("cp-app-oo-placeholder-a", APP.ooconfig);
 

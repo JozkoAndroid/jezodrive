@@ -581,6 +581,106 @@
         }
     }
 
+    // Office documents and uploaded files (PDF, images...): one 48 px row
+    // instead of two (115 px): logo, name, File, Share, people, profile.
+    // toolbar.js adds jd-one-row; the two rows keep their DOM and only drop
+    // their boxes (display: contents), so every handler stays the same.
+    .cp-toolbar-container.jd-one-row {
+        height: auto;
+        min-height: 0;
+        .cp-toolbar.jd-one-row {
+            display: flex;
+            flex-flow: row wrap;
+            align-items: center;
+            min-height: 48px;
+            height: auto;
+            padding: 0 8px 0 0;
+            column-gap: 4px;
+            border-bottom: 1px solid @jd_border;
+            box-sizing: border-box;
+            > .cp-toolbar-top, > .cp-toolbar-bottom,
+            > .cp-toolbar-bottom > .cp-toolbar-bottom-left,
+            > .cp-toolbar-bottom > .cp-toolbar-bottom-mid,
+            > .cp-toolbar-bottom > .cp-toolbar-bottom-right { display: contents; }
+            .cp-toolbar-top-filler, button.cp-toolbar-collapse { display: none; }
+            > .cp-toolbar-top > *, > .cp-toolbar-bottom > div > * { order: 4; flex: none; }
+            // Logo: the drawing only, smaller; it still goes home
+            .cp-toolbar-top > .cp-toolbar-link {
+                order: 1;
+                height: 48px;
+                padding: 0 2px 0 8px;
+                a.cp-toolbar-link-logo {
+                    width: 32px;
+                    height: 28px;
+                    &::before {
+                        -webkit-mask-image: url('/customize/logo/icon-outline.svg');
+                        mask-image: url('/customize/logo/icon-outline.svg');
+                    }
+                    &::after {
+                        -webkit-mask-image: url('/customize/logo/icon-filled.svg');
+                        mask-image: url('/customize/logo/icon-filled.svg');
+                    }
+                }
+            }
+            // Name: takes the free room; a tap on it renames
+            .cp-toolbar-top > .cp-toolbar-title {
+                order: 2;
+                flex: 1 1 0;
+                min-width: 0;
+                height: 48px;
+                margin: 0 2px;
+                .cp-toolbar-title-hoverable { min-width: 0; max-width: 100%; }
+                .cp-toolbar-title-value, .cp-toolbar-title-value-page {
+                    font-size: 16px;
+                    line-height: 30px;
+                    overflow: hidden;
+                    text-overflow: ellipsis;
+                    white-space: nowrap;
+                }
+                // The rename box fits the row (toolbar.js gives it 300 px)
+                input { width: 100% !important; min-width: 0; max-width: 100%; height: 32px; font-size: 16px; }
+                // "Saved" kept 200 px for itself (CryptPad), cutting the name
+                .cp-toolbar-spinner { flex: none; min-width: 64px; margin: 0; }
+            }
+            .cp-toolbar-file { order: 3; }
+            .cp-toolar-share-button { order: 5; }
+            #cp-toolbar-userlist-drawer-open { order: 6; }
+            .cp-toolbar-top > .cp-toolbar-user { order: 7; height: 48px; padding-right: 0; }
+            .cp-toolbar-top > .cp-toolbar-skip-link { order: 0; }
+            // Version history and snapshots open as a full line under the row
+            > .cp-toolbar-history, > .cp-toolbar-snapshots { order: 9; flex: 0 0 100%; }
+            // Phones: File and Share as icons, no pencil (tap the name)
+            @media (max-width: 600px) {
+                column-gap: 2px;
+                padding-right: 4px;
+                .cp-toolbar-top > .cp-toolbar-link { padding-left: 6px; }
+                .cp-toolbar-title-edit { display: none !important; }
+                // "(Read only)" took half the name's room; with no editing
+                // tools on screen it says nothing new
+                .cp-toolbar-title-readonly { display: none !important; }
+                .cp-toolbar-file button, button.cp-toolar-share-button {
+                    width: 40px;
+                    height: 40px;
+                    padding: 0;
+                    margin: 0;
+                    gap: 0;
+                    justify-content: center;
+                    .cp-button-name {
+                        position: absolute;
+                        width: 1px;
+                        height: 1px;
+                        overflow: hidden;
+                        clip: rect(0 0 0 0);
+                        white-space: nowrap;
+                    }
+                    svg { margin: 0; }
+                }
+                #cp-toolbar-userlist-drawer-open button { padding: 0 8px; margin: 0; }
+                button.jd-pdf-save { padding: 0 12px; margin: 0; }
+            }
+        }
+    }
+
     @media (prefers-reduced-motion: reduce) {
         *, *::before, *::after {
             transition: none !important;

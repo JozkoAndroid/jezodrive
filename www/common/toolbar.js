@@ -499,13 +499,9 @@ MessengerUI, Messages, Pages, PadTypes, Icons) {
             Common.setAttribute(['toolbar', 'userlist-drawer'], visible);
             Feedback.send(visible?'USERLIST_SHOW': 'USERLIST_HIDE');
         });
-        show();
-        Common.getAttribute(['toolbar', 'userlist-drawer'], function (err, val) {
-            if (val === false || window.innerWidth < 800)  {
-                return void hide();
-            }
-            show();
-        });
+        // JezoDrive: the people panel always starts closed; the people button
+        // opens it
+        hide();
 
         initUserList(toolbar, config);
         return $container;
@@ -1491,6 +1487,13 @@ MessengerUI, Messages, Pages, PadTypes, Icons) {
         }
 
         var $toolbar = toolbar.$toolbar = createRealtimeToolbar(config);
+        // JezoDrive: Office documents and uploaded files (PDF, images...) get
+        // one row: logo, name, File, Share, people and profile (studio.less)
+        var jdApp = config.metadataMgr && config.metadataMgr.getPrivateData().app;
+        if (['doc', 'sheet', 'presentation', 'file'].indexOf(jdApp) !== -1 && config.$container) {
+            $toolbar.addClass('jd-one-row');
+            config.$container.addClass('jd-one-row');
+        }
         toolbar.$bottom = $toolbar.find('.'+Bar.constants.bottom);
         toolbar.$bottomL = $toolbar.find('.'+Bar.constants.bottomL);
         toolbar.$bottomM = $toolbar.find('.'+Bar.constants.bottomM);
