@@ -102,6 +102,13 @@ const newContext = async (browser, dev, lang, theme, anon) => {
     return ctx;
 };
 
+// Run fn in a frame, but give up after ms: a frame without scripts (an HTML
+// embed in slides is sandboxed that way) never answers Playwright.
+const ask = (fr, fn, arg, ms = 5000) => Promise.race([
+    fr.evaluate(fn, arg),
+    new Promise((resolve, reject) => setTimeout(() => reject(new Error('frame did not answer in ' + (ms / 1000) + ' s: ' + fr.url().slice(0, 60))), ms)),
+]);
+
 // The app's own frame on the sandbox origin (not the share/upload frames).
 const innerFrame = (pg) => pg.frames().find((f) => f !== pg.mainFrame() &&
     /\/inner\.html/.test(f.url()) && !/secureiframe|unsafeiframe/.test(f.url()));
@@ -147,7 +154,7 @@ const settle = async (pg, kind) => {
     // The drive and teams bring the loading screen back while shared folders
     // load: wait until it has stayed away.
     for (let i = 0; i < 30; i++) {
-        const busy = await Promise.all(pg.frames().map((f) => f.evaluate(() => {
+        const busy = await Promise.all(pg.frames().map((f) => ask(f, () => {
             const l = document.querySelector('#cp-loading');
             return !!(l && !l.classList.contains('cp-loading-hidden') &&
                 l.checkVisibility({ opacityProperty: true, visibilityProperty: true }));
@@ -414,7 +421,7 @@ const runPage = async (browser, job, pads) => {
         for (const fr of pg.frames()) {
             const u = fr.url();
             if (!u || u === 'about:blank' || /web-apps|frameEditor|onlyoffice/.test(u) || fr.name() === 'frameEditor') { continue; }
-            const r = await fr.evaluate(AUDIT, { touch }).catch((e) => ({ findings: [{ rule: 'script', level: 'warn', what: String(e).slice(0, 120) }], words: {} }));
+            const r = await ask(fr, AUDIT, { touch }, 20000).catch((e) => ({ findings: [{ rule: 'script', level: 'warn', what: String(e).slice(0, 120) }], words: {} }));
             const where = fr === pg.mainFrame() ? 'main' : (/secureiframe/.test(u) ? 'dialog' : 'app');
             r.findings.forEach((f) => { f.frame = where; res.findings.push(f); });
             Object.assign(res.words, r.words);

@@ -1469,6 +1469,87 @@ MessengerUI, Messages, Pages, PadTypes, Icons) {
 
     // Main
 
+    // JezoDrive: in the one-row bar the app's own buttons (Insert, Tools,
+    // Preview...; not the PDF page's Save, its main action) stay in the row
+    // while the name keeps 140 px; otherwise
+    // they go behind a "More" button that shows them as a second line
+    // (studio.less: jd-more-fit, jd-more-open). Nothing is moved in the DOM,
+    // so every button keeps its handlers.
+    var JD_EXTRA = ':not(.cp-toolbar-file):not(.cp-toolar-share-button)' +
+        ':not(#cp-toolbar-userlist-drawer-open):not(.jd-more-button):not(.cp-toolbar-collapse)' +
+        ':not(.jd-pdf-save)';
+    var jdMore = function (toolbar) {
+        var tb = toolbar.$toolbar[0];
+        if (!tb.classList.contains('jd-one-row')) { return; }
+        var $more = $(h('button.jd-more-button', {
+            type: 'button',
+            title: Messages.jd_more,
+            'aria-label': Messages.jd_more,
+            'aria-expanded': 'false'
+        }, [ Icons.get('ellipsis-horizontal') ])).appendTo(toolbar.$bottomR);
+        var extras = function () {
+            return toolbar.$bottom.children().children(JD_EXTRA);
+        };
+        var setOpen = function (open) {
+            tb.classList.toggle('jd-more-open', open);
+            $more.attr('aria-expanded', String(open)).toggleClass('cp-toolbar-button-active', open);
+        };
+        var fit = function () {
+            var title = tb.querySelector('.cp-toolbar-title');
+            tb.classList.remove('jd-more-fit');
+            // room the app's buttons take; "More" itself takes 44 px, so it
+            // only helps when they take more
+            var used = 0;
+            extras().each(function () {
+                if (this.getClientRects().length) { used += this.getBoundingClientRect().width + 4; }
+            });
+            var room = title ? title.getBoundingClientRect().width : 999;
+            $(title).find('.cp-toolbar-title-edit, .cp-toolbar-spinner').each(function () {
+                room -= this.getBoundingClientRect().width;
+            });
+            // The row wraps rather than overflows: compare the last item
+            // (profile) with the first (logo)
+            var first = tb.querySelector('.cp-toolbar-link');
+            var last = tb.querySelector('.cp-toolbar-user');
+            var wrapped = first && last &&
+                last.getBoundingClientRect().top > first.getBoundingClientRect().top + 8;
+            var tight = used > 44 && (room < 140 || wrapped);
+            tb.classList.toggle('jd-more-fit', tight);
+            if (!tight && tb.classList.contains('jd-more-open')) { setOpen(false); }
+        };
+        $more.on('click', function () {
+            setOpen(!tb.classList.contains('jd-more-open'));
+        });
+        // A tap on one of them closes the line again once it has done its
+        // job: right away for a button, once its menu is closed for a menu
+        // (a submenu keeps it open). Capture phase: menu entries stop the
+        // click from bubbling.
+        toolbar.$bottom[0].addEventListener('click', function (e) {
+            if (!tb.classList.contains('jd-more-open')) { return; }
+            var $item = $(e.target).closest('.cp-toolbar-bottom > div > *');
+            if (!$item.length || !$item.is(JD_EXTRA)) { return; }
+            setTimeout(function () {
+                var menuOpen = $item.find('.cp-dropdown-content').toArray().some(function (m) {
+                    return m.getClientRects().length;
+                });
+                if (!menuOpen) { setOpen(false); }
+            }, 150);
+        }, true);
+        // Apps add and hide their buttons later on: measure again then
+        var raf;
+        var later = function () {
+            if (raf) { return; }
+            raf = window.requestAnimationFrame(function () { raf = undefined; fit(); });
+        };
+        if (window.MutationObserver) {
+            new MutationObserver(later).observe(toolbar.$bottom[0], {
+                childList: true, subtree: true, attributes: true, attributeFilter: ['style']
+            });
+        }
+        $(window).on('resize', later);
+        later();
+    };
+
     Bar.create = function (cfg) {
         var config = cfg || {};
         Common = config.sfCommon;
@@ -1487,10 +1568,13 @@ MessengerUI, Messages, Pages, PadTypes, Icons) {
         }
 
         var $toolbar = toolbar.$toolbar = createRealtimeToolbar(config);
-        // JezoDrive: Office documents and uploaded files (PDF, images...) get
-        // one row: logo, name, File, Share, people and profile (studio.less)
+        // JezoDrive: documents and uploaded files (PDF, images...) get one
+        // row: logo, name, File, the app's own buttons, Share, people and
+        // profile (studio.less, jdMore below)
         var jdApp = config.metadataMgr && config.metadataMgr.getPrivateData().app;
-        if (['doc', 'sheet', 'presentation', 'file'].indexOf(jdApp) !== -1 && config.$container) {
+        var jdOneRow = ['pad', 'code', 'slide', 'kanban', 'whiteboard', 'diagram', 'form',
+            'doc', 'sheet', 'presentation', 'file'];
+        if (jdOneRow.indexOf(jdApp) !== -1 && config.$container) {
             $toolbar.addClass('jd-one-row');
             config.$container.addClass('jd-one-row');
         }
@@ -1580,6 +1664,7 @@ MessengerUI, Messages, Pages, PadTypes, Icons) {
 
         addElement(config.displayed, {}, true);
         addElement(['maintenance'], {}, true);
+        jdMore(toolbar);
 
         // JezoDrive: Chat is tucked into the Users panel instead of the bar;
         // new messages put a dot on the Users button (messenger-ui.js)

@@ -15,12 +15,16 @@ menu (desktop, English); PDF export was clicked in every app.
 | Share | Link for others: edit or view only, with or without an account. **Access** inside it (owners, password, delete, history size) |
 | Chat | Chat with the people in the document; opens from the people button (Users panel > Chat), a yellow dot shows new messages |
 | People (1 0) | Who is here: editors and viewers (phones show editors only). The panel always starts closed; the button opens it |
-| ^ | Hide the bar for more room (not on phones: the row is one line there; not in Office documents and uploaded files, whose bar is already one row) |
 | Initials | Account menu: **Notifications** (count badge on the picture; errors that popped up are kept there until dismissed), Settings, Administration (admins), About, Log out; **More** opens Teams, Calendar, Documentation, Home page, Log out everywhere. Contacts, Public profile and calendar reminders are at the end of Settings > Advanced |
 
-**Office documents (Word, Excel, PowerPoint) and uploaded files (PDF,
-images...)**: the whole bar is one 48 px row: small logo, name, Saved,
-File, Share, people, profile. Phones show File and Share as icons. Inside
+**One row**: in every document and uploaded file (PDF, images...) the
+whole bar is one 48 px row: small logo, name, Saved, File, the app's own
+buttons (Insert, Tools, Theme, Embed, Preview, Present...), Share, people,
+profile. Phones show File and Share as icons. When the app's buttons would
+leave the name less than 140 px they first become icons (phones), then go
+behind **...** (More), which shows them with their words as a second line;
+picking one closes it again (a submenu keeps it open). More only appears when
+it saves room. The old ^ button (hide the second row) is gone. Inside
 Office there is one profile picture (ours). Phones and tablets start with
 Office's left and right icon bars hidden (View > Left panel / Right panel
 brings them back, remembered on that device); phones also show only

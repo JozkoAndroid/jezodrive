@@ -382,7 +382,9 @@ define([
         Slide.onTheme(drawChip);
         framework._.toolbar.$bottomM.prepend(chip);
         framework.onEditableChange(function () {
-            $(chip).toggle(!framework.isLocked() && !framework.isReadOnly());
+            // not .toggle(): its inline display:block broke the chip's
+            // inline-flex (swatch and name stacked)
+            chip.style.display = (!framework.isLocked() && !framework.isReadOnly()) ? '' : 'none';
         });
         // Themes bring their own colours: hide the colour pickers meanwhile
         Slide.onTheme(function (theme) {

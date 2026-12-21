@@ -1857,16 +1857,16 @@ define([
                 }
             }
             // JezoDrive: keep the menu inside the screen; on phones a menu
-            // opened from a button on the right was cut off at the edge
-            if (!$parentMenu) {
-                $innerblock.css('transform', '');
-                var mRect = $innerblock[0].getBoundingClientRect();
-                var ww = document.documentElement.clientWidth || window.innerWidth;
-                var shift = 0;
-                if (mRect.right > ww - 8) { shift = (ww - 8) - mRect.right; }
-                if (mRect.left + shift < 8) { shift = 8 - mRect.left; }
-                if (shift) { $innerblock.css('transform', 'translateX(' + Math.round(shift) + 'px)'); }
-            }
+            // opened from a button on the right was cut off at the edge, and
+            // a submenu (250 px to the right of its menu) scrolled the page
+            // sideways: it now overlaps its menu there
+            $innerblock.css('transform', '');
+            var mRect = $innerblock[0].getBoundingClientRect();
+            var ww = document.documentElement.clientWidth || window.innerWidth;
+            var shift = 0;
+            if (mRect.right > ww - 8) { shift = (ww - 8) - mRect.right; }
+            if (mRect.left + shift < 8) { shift = 8 - mRect.left; }
+            if (shift) { $innerblock.css('transform', 'translateX(' + Math.round(shift) + 'px)'); }
             $innerblock.find('.cp-dropdown-element-active').removeClass('cp-dropdown-element-active');
             setTimeout(() => {
                 if (config.isSelect && value) {
