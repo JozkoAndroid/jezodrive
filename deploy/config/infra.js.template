@@ -19,16 +19,17 @@ module.exports = {
         fileHost: undefined,
         httpServerId: "",
     },
+    // One node of each kind: the server has 1 CPU and 1 GB of memory. Two of
+    // each (the upstream example) ran 24 Node.js processes, about 1.6 GB, so
+    // the server swapped and documents loaded slowly. All storage nodes use
+    // the same data folder, so the number can change at any time.
     "front": [
-        { host: "localhost", port: 3010 },
-        { host: "localhost", port: 3011 }
+        { host: "localhost", port: 3010 }
     ],
     "core": [
-        { host: "localhost", port: 3020 },
-        { host: "localhost", port: 3021 }
+        { host: "localhost", port: 3020 }
     ],
     "storage": [
-        { host: "localhost", port: 3030, wsPort: 3040 },
-        { host: "localhost", port: 3031, wsPort: 3041 }
+        { host: "localhost", port: 3030, wsPort: 3040 }
     ]
 };

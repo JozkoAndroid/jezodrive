@@ -63,11 +63,13 @@ module.exports = {
     logLevel: 'info',
     logFeedback: false,
 
+    // One worker per pool (1 CPU; see config/infra.js.template). The server
+    // reads "storage-http", not "http-storage" as in config.example.js.
     maxWorkers: {
-        "core": 2,
-        "storage": 2,
-        "http": 2,
-        "http-storage": 2,
+        "core": 1,
+        "storage": 1,
+        "http": 1,
+        "storage-http": 1,
     },
     maxJobs: {
         "core": 10,
