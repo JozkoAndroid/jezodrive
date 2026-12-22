@@ -6,6 +6,7 @@ const { Hash, UserObject, Netflux, Listmap, ChainPad, Crypto } = require('./cryp
 const Pads = require('./pads');
 const Files = require('./files');
 const F = require('./formats');
+const Office = require('./office');
 const OFFICE_APPS = ['sheet', 'doc', 'presentation']; // JezoDrive's Office editors
 
 const LOAD_TIMEOUT = 30000;
@@ -132,6 +133,7 @@ class Drive {
 
     // A folder id from list() or a document link from this site.
     async resolve(ref) {
+        if (ref && typeof ref === 'object' && ref.hash) { return ref; } // already resolved
         const r = String(ref || '').trim();
         if (/^\d+$/.test(r)) {
             const doc = (await this.list()).find((d) => d.id === r);
@@ -157,8 +159,7 @@ class Drive {
     _checkApp(app) {
         if (!F.SUPPORTED_APPS.includes(app)) {
             if (app === 'file') { throw new Error('Uploaded files can be read but not changed. Create a new document instead.'); }
-            if (OFFICE_APPS.includes(app)) { throw new Error(`This ${app} was made in JezoDrive's Office editor: Claude can read it but not change it. Create a new document instead.`); }
-            throw new Error(`This is a ${app || 'unknown'} document; Claude can read and write slides, Markdown, code, rich text and kanban documents, and read uploaded files.`);
+            throw new Error(`This is a ${app || 'unknown'} document; Claude can read and write slides, Markdown, code, rich text, kanban, Word, Excel and PowerPoint documents, and read uploaded files.`);
         }
     }
 
@@ -170,11 +171,10 @@ class Drive {
         return { edit: secret.keys.signKey ? mk(h.editHash) : undefined, view: mk(h.viewHash) };
     }
 
-    // opts.office(viewUrl, app): exports a JezoDrive Office document (render.js).
-    async read(ref, opts = {}) {
+    async read(ref) {
         const doc = await this.resolve(ref);
         if (doc.app === 'file') { return this._readFile(doc); }
-        if (OFFICE_APPS.includes(doc.app)) { return this._readOffice(doc, opts.office); }
+        if (OFFICE_APPS.includes(doc.app)) { return this._readOffice(doc); }
         this._checkApp(doc.app);
         const raw = await Pads.read(await this.network(), doc.hash);
         if (!raw) { throw new Error('This document is empty or does not exist any more.'); }
@@ -203,25 +203,26 @@ class Drive {
         return Object.assign({ links: { view: `${this.origin}${doc.href.replace(/^https?:\/\/[^/]+/, '')}` } }, out);
     }
 
-    // Office documents made in JezoDrive: exported by the real editor, then
-    // read like an uploaded .xlsx/.docx/.pptx. Kept for a minute for paging.
-    async _readOffice(doc, office) {
-        if (!office) {
-            const ext = { sheet: 'xlsx', doc: 'docx', presentation: 'pptx' }[doc.app];
-            throw new Error(`Reading a ${doc.app} made in JezoDrive needs the Office editor running on the server, which is switched off here (JD_RENDER=off, set on servers with less than 2 GB of memory). ` +
-                `Ask the owner to export it (File > Export > .${ext}) and upload the file to the Claude folder; uploaded Office files can be read.`);
-        }
+    // Word, Excel and PowerPoint documents made in JezoDrive (lib/office).
+    // Kept for a minute so long documents can be paged.
+    async _readOffice(doc) {
         const key = `office:${doc.hash}`;
         let out = this._fileCache.get(key);
         if (!out || out.at < Date.now() - 60000) {
-            const links = this.links(doc.href);
-            const { buffer, ext } = await office(links.view, doc.app);
-            const ex = await Files.extract({ metadata: { name: `document.${ext}`, type: '' }, content: buffer });
-            out = { at: Date.now(), id: doc.id, path: doc.path, title: doc.title, type: doc.app, info: `made in JezoDrive's Office editor, read-only for Claude`, text: ex.text || '', links };
+            const text = await Office.read(await this.network(), this.httpUrl, doc.app, doc.hash);
+            out = { at: Date.now(), id: doc.id, path: doc.path, title: doc.title, type: Office.NAMES[doc.app], text: text || '', links: this.links(doc.href) };
             this._fileCache.set(key, out);
             if (this._fileCache.size > 8) { this._fileCache.delete(this._fileCache.keys().next().value); }
         }
         return out;
+    }
+
+    async _changeOffice(ref, fn) {
+        const doc = await this.resolve(ref);
+        this._fileCache.delete(`office:${doc.hash}`);
+        await fn(await this.network(), doc);
+        if (doc.id) { await this._touch(doc.id); }
+        return doc;
     }
 
     async _change(ref, fn) {
@@ -237,9 +238,18 @@ class Drive {
         return doc;
     }
 
-    write(ref, text) { return this._change(ref, (app, obj) => F.fromText(app, obj, text)); }
+    async write(ref, text) {
+        const doc = await this.resolve(ref);
+        if (OFFICE_APPS.includes(doc.app)) { return this._changeOffice(doc, (n, d) => Office.write(n, this.httpUrl, d.app, d.hash, text)); }
+        return this._change(doc, (app, obj) => F.fromText(app, obj, text));
+    }
 
-    edit(ref, edits) { return this._change(ref, (app, obj) => F.applyEdits(app, obj, edits)); }
+    async edit(ref, edits) {
+        const doc = await this.resolve(ref);
+        if (OFFICE_APPS.includes(doc.app)) { return this._changeOffice(doc, (n, d) => Office.edit(n, this.httpUrl, d.app, d.hash, edits)); }
+        if (edits.some((e) => !e.old_text)) { throw new Error('cell and slide are only for Excel and PowerPoint documents: give old_text.'); }
+        return this._change(doc, (app, obj) => F.applyEdits(app, obj, edits));
+    }
 
     async _touch(id) {
         try {
@@ -253,14 +263,19 @@ class Drive {
     async create({ type, title, text, folder, language }) {
         const f = await this.folder();
         if (f.readOnly) { throw new Error('The Claude folder link on the server is view-only, so Claude cannot add documents.'); }
-        const app = F.APP[type];
-        if (!app) { throw new Error(`Unknown type "${type}". Use one of: ${F.TYPES.join(', ')}.`); }
+        const office = Office.APP_OF[type];
+        const app = office || F.APP[type];
+        if (!app) { throw new Error(`Unknown type "${type}". Use one of: ${F.TYPES.concat(Object.keys(Office.APP_OF)).join(', ')}.`); }
         const cleanTitle = String(title || '').trim().slice(0, 200) || 'Untitled';
-        const content = JSON.stringify(F.newDocument(type, cleanTitle, text, { language }));
-
-        const hash = Hash.createRandomHash(app);
+        let hash;
+        let rtChannel;
+        if (office) {
+            ({ hash, rtChannel } = await Office.create(await this.network(), this.httpUrl, type, cleanTitle, text));
+        } else {
+            hash = Hash.createRandomHash(app);
+            await Pads.modify(await this.network(), hash, () => JSON.stringify(F.newDocument(type, cleanTitle, text, { language })));
+        }
         const secret = Hash.getSecrets(app, hash);
-        await Pads.modify(await this.network(), hash, () => content);
 
         const path = String(folder || '').split('/').map((s) => s.trim()).filter(Boolean);
         let el = f.proxy.root;
@@ -277,6 +292,8 @@ class Drive {
             title: cleanTitle,
             atime: now,
             ctime: now,
+            // Office: the owner's drive keeps the changes channel too (pinned)
+            ...(rtChannel ? { rtChannel } : {}),
         }, (err, newId) => (err ? reject(new Error(String(err))) : resolve(newId))));
         f.uo.add(id, ['root'].concat(path));
         await this._synced(f.rt);

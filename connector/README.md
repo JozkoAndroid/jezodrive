@@ -12,20 +12,34 @@ sign-in, running next to CryptPad on the same server.
 - Nothing else: not the rest of your drive, not your account.
 
 Claude can list, read, edit, rewrite and create slides, Markdown, code,
-rich text and kanban boards. It cannot delete anything.
+rich text, kanban boards and Word, Excel and PowerPoint documents (the ones
+made in JezoDrive's Office editors). It cannot delete anything.
 
 Claude can also read uploaded files: PDF (text, not scans), Word, PowerPoint
 (with speaker notes), Excel (with formulas), OpenDocument, text and code
 files, and images (it sees the picture). Uploaded files cannot be changed.
 Old `.doc`, `.xls` and `.ppt` files must be saved in the new format first.
-Sheets, documents and presentations made in JezoDrive's Office editors can
-be read too, not changed. Their content is in OnlyOffice's own format plus
-a list of changes that only the editor can apply, so the connector opens
-the document in the real editor (headless Chromium, `lib/render.js`), uses
-its Export and reads the .xlsx/.docx/.pptx (about 10 seconds). This needs
-slide rendering switched on (`JD_RENDER`, off on servers with less than
-2 GB of memory) and about 700 MB of free memory (`JD_OFFICE_MIN_MB`).
-Otherwise Claude says so and asks for an exported copy.
+
+Word, Excel and PowerPoint documents made in JezoDrive (`lib/office/`) are
+read and written by OnlyOffice's own document engine, run in Node without a
+browser: the connector loads the last saved version plus the changes after
+it, Claude's edit becomes one change message like a second person typing,
+and anyone with the document open sees it within a second or two. A call
+takes 1 to 3 seconds and about 250 MB of memory only while it runs (a short
+child process). It needs the Office editors installed (`OFFICE=yes`).
+
+- Word reaches Claude as Markdown (headings, lists, bold, italic, links,
+  tables). Edits keep the formatting around them; text without a "- " or
+  "#" keeps its paragraph type. A rewrite loses what Markdown cannot show.
+- Excel: one Markdown table per sheet, row numbers in the first column,
+  formulas as `=SUM(B2:B3) → 70`. Claude edits cells (`cell: "B3"`, a
+  value, a formula or a whole table from there) or rewrites named sheets;
+  sheets it does not name stay as they are.
+- PowerPoint: `## Slide n`, `# Title`, bullets, tables, `Notes:`. Claude
+  edits text in place (formatting kept) or replaces, adds and deletes
+  whole slides (new slides use the deck's own layouts).
+- Documents made with an older Office editor version must be opened once
+  in JezoDrive (that updates them) before Claude can change them.
 
 Rich text and kanban boards reach Claude as Markdown. When Claude rewrites a
 rich text document, formatting that Markdown cannot express (colours,

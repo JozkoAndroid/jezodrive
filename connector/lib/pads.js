@@ -26,9 +26,12 @@ const CHANNEL_ERRORS = {
     ERESTRICTED: 'This document is restricted to some users.',
 };
 
-// update(docString) returns the new document string, or undefined to leave
-// it unchanged. Resolves with the document as stored afterwards.
-const session = (network, hash, update) => new Promise((resolve, reject) => {
+// Channels whose last session is still leaving. Netflux hands a channel that
+// is still joined to the next join, and the old session's leave then cuts
+// the new one off (a read right after a write hung for 20 seconds).
+const leaving = new Map();
+
+const open = (network, hash, update) => new Promise((resolve, reject) => {
     const secret = secretOf(hash);
     const write = typeof update === 'function';
     if (write && !secret.keys.signKey) { return void reject(new Error('This is a view-only link: it cannot be changed.')); }
@@ -39,7 +42,12 @@ const session = (network, hash, update) => new Promise((resolve, reject) => {
         if (done) { return; }
         done = true;
         clearTimeout(timer);
-        setTimeout(() => { try { if (rt && rt.stop) { rt.stop(); } } catch (e) { /* already gone */ } });
+        const left = new Promise((res) => setTimeout(() => {
+            try { if (rt && rt.stop) { rt.stop(); } } catch (e) { /* already gone */ }
+            res();
+        }));
+        leaving.set(secret.channel, left);
+        left.then(() => { if (leaving.get(secret.channel) === left) { leaving.delete(secret.channel); } });
         if (err) { reject(err); } else { resolve(doc); }
     };
     timer = setTimeout(() => finish(new Error('JezoDrive did not answer in time. Try again.')), TIMEOUT);
@@ -74,6 +82,13 @@ const session = (network, hash, update) => new Promise((resolve, reject) => {
         onError(info) { finish(new Error(`Connection problem: ${(info && (info.error || info.type)) || 'unknown'}`)); },
     });
 });
+
+// update(docString) returns the new document string, or undefined to leave
+// it unchanged. Resolves with the document as stored afterwards.
+const session = (network, hash, update) => {
+    const channel = secretOf(hash).channel;
+    return (leaving.get(channel) || Promise.resolve()).then(() => open(network, hash, update));
+};
 
 const read = (network, hash) => session(network, hash);
 const modify = (network, hash, update) => session(network, hash, update);

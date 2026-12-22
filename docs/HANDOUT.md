@@ -36,16 +36,12 @@ exactly like a browser does, so they stay encrypted on the server.
 
 What Claude can do with it:
 
-- Read, edit, rewrite and create slides, Markdown, code, rich text and
-  kanban boards in the folder "Claude" (and its sub-folders).
+- Read, edit, rewrite and create slides, Markdown, code, rich text,
+  kanban boards and Word, Excel and PowerPoint documents in the folder
+  "Claude" (and its sub-folders). Office documents take 1 to 3 seconds a
+  call, and if you have one open you see Claude's change right away.
 - Read uploaded PDF, Word, PowerPoint, Excel, OpenDocument, text and image
   files there.
-- Read Documents, Sheets and Presentations made in JezoDrive's Office
-  editor (read-only, about 15 seconds). This runs the real editor on the
-  server and needs about 700 MB of free memory: it works on the bigger
-  server and switches on by itself there. Today's 1 GB server cannot spare
-  that without risking the site, so Claude asks you instead to export the
-  document (File > Export > .docx) and upload the file to the Claude folder.
 - Check a slide deck and look at pictures of its slides (bigger server too).
 - Open any other document whose link you paste into the chat.
 - It cannot delete anything, and it sees nothing else in your drive.
@@ -217,8 +213,8 @@ Done (18-19 December), each checked on the live site:
 - Accounts: one sign-in design everywhere; admin page to invite, list,
   limit, delete and restore accounts; people cannot see each other's files
   (tested with a second account).
-- Claude: stays connected through updates; reads Office-editor documents
-  where the server has the memory (part 2).
+- Claude: stays connected through updates; reads and writes Word, Excel
+  and PowerPoint documents in 1 to 3 seconds, also on the 1 GB server.
 - Reliability: site check every 15 minutes, a second chain that restarts
   it, the keep-alive commit, the A1 retries, alerts as GitHub issues with
   email.

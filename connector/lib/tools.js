@@ -10,6 +10,7 @@ const { ROOT } = require('./cryptpad');
 const F = require('./formats');
 const { checkDeck } = require('./slidecheck');
 const Render = require('./render');
+const Office = require('./office');
 
 const VERSION = require('../package.json').version || '1.0.0';
 const GUIDE = path.join(ROOT, 'docs', 'slides-format.md');
@@ -19,12 +20,15 @@ const INSTRUCTIONS = `JezoDrive is the owner's document drive (a CryptPad server
 - Find documents with list_documents. Read one before you change it.
 - For small changes use edit_document (cheaper than rewriting with write_document).
 - Before you write or restyle slides, call slides_guide once in the conversation. After writing slides, run check_slides and fix what it reports.
-- For new documents use slides or markdown. Use richtext or kanban only when the owner asks for them.
-- Uploaded files (PDF, Office, OpenDocument, images) and documents made in JezoDrive's Office editor (sheet, doc, presentation) can be read, not changed. Reading an Office editor document takes about 15 seconds.
-- Rich text and kanban boards are shown as Markdown. Rich text formatting that Markdown cannot express (colours, alignment) is lost when you rewrite a document.
+- For new documents use slides or markdown. Use word, excel, powerpoint, richtext or kanban when the owner asks for them.
+- Word, Excel and PowerPoint documents made in JezoDrive are read, edited, rewritten and created like the others (1-3 seconds a call); people who have them open see the change at once.
+  word: Markdown. excel: "## Sheet" sections with tables (first column row numbers, header row column letters); edit cells with cell and new_text. powerpoint: "## Slide n", "# Title", "- bullet", "Notes: ..."; edit text with old_text (one line) or replace a slide with slide and new_text.
+- Uploaded files (PDF, Office, OpenDocument, images) can be read, not changed.
+- Rich text, kanban and Word are shown as Markdown. Formatting Markdown cannot express (colours, alignment, images) is kept by edit_document but lost by write_document.
 - When you create a document, give the owner its edit link. Share the view link only if they ask for one.`;
 
-const LABEL = { slide: 'slides', code: 'markdown/code', pad: 'richtext', kanban: 'kanban', file: 'uploaded file' };
+const LABEL = { slide: 'slides', code: 'markdown/code', pad: 'richtext', kanban: 'kanban', file: 'uploaded file', doc: 'word', sheet: 'excel', presentation: 'powerpoint' };
+const CREATE_TYPES = F.TYPES.concat(Object.keys(Office.APP_OF));
 const day = (t) => (t ? new Date(t).toISOString().slice(0, 10) : '');
 
 const ok = (text) => ({ content: [{ type: 'text', text }] });
@@ -85,14 +89,14 @@ const createServer = (getDrive, renderOpts = {}) => {
 
     server.registerTool('read_document', {
         title: 'Read a document',
-        description: 'Read a document as text: slides and Markdown as Markdown, code as code, rich text and kanban boards as Markdown. Sheets, documents and presentations made in JezoDrive\'s Office editor, and uploaded PDF, Word, PowerPoint, Excel and OpenDocument files, as text (read-only); images as pictures. Long text comes in parts; pass offset to continue.',
+        description: 'Read a document as text: slides, Markdown, rich text, kanban and Word as Markdown, code as code, Excel as one table per sheet (formulas as "=F → value"), PowerPoint as "## Slide n" sections. Uploaded PDF and Office files as text (read-only), images as pictures. Long text comes in parts; pass offset to continue.',
         inputSchema: {
             document: docRef,
             offset: z.number().int().min(0).optional().describe('Character offset to continue a long document'),
         },
         annotations: { readOnlyHint: true, openWorldHint: false },
     }, run(async ({ document, offset = 0 }) => {
-        const d = await getDrive().read(document, { office: renderOpts.enabled === false ? null : (url, app) => Render.exportOffice(url, app, renderOpts) });
+        const d = await getDrive().read(document);
         if (d.image) {
             return { content: [{ type: 'text', text: header(d) }, { type: 'image', data: d.image, mimeType: d.mime }] };
         }
@@ -108,16 +112,21 @@ const createServer = (getDrive, renderOpts = {}) => {
 
     server.registerTool('edit_document', {
         title: 'Edit a document',
-        description: 'Replace text in a document. Each old_text must appear exactly once in the text read_document returns; edits apply in order to the latest version, so changes others make at the same time are kept.',
+        description: 'Replace text in a document. Each old_text must appear exactly once in the text read_document returns; edits apply in order to the latest version, so changes others make at the same time are kept. Word: old_text is part of one paragraph (formatting kept) or whole lines (replaced by new_text as Markdown). Excel: cell plus new_text (a value, =formula, or a table filled from that cell), or old_text from one cell. PowerPoint: old_text from one line, or slide plus new_text (that slide in the read format; empty deletes it; one past the last adds one).',
         inputSchema: {
             document: docRef,
             edits: z.array(z.object({
-                old_text: z.string().min(1).describe('Exact text to replace, unique in the document'),
+                old_text: z.string().min(1).optional().describe('Exact text to replace, unique in the document'),
                 new_text: z.string().describe('Replacement text (empty deletes)'),
+                cell: z.string().optional().describe('Excel only: cell such as B3 or Sheet2!B3'),
+                slide: z.number().int().min(1).optional().describe('PowerPoint only: slide number to replace'),
             })).min(1).max(30),
         },
         annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     }, run(async ({ document, edits }) => {
+        edits.forEach((e, i) => {
+            if (!e.old_text && !e.cell && !e.slide) { throw new Error(`Edit ${i + 1}: give old_text (or cell for Excel, slide for PowerPoint).`); }
+        });
         const d = await getDrive().edit(document, edits);
         return `Saved ${edits.length} edit${edits.length > 1 ? 's' : ''} to "${d.title || d.id || 'the document'}".`;
     }));
@@ -134,9 +143,9 @@ const createServer = (getDrive, renderOpts = {}) => {
 
     server.registerTool('create_document', {
         title: 'Create a document',
-        description: 'Create a document in the Claude folder and return its links. Types: slides (Markdown deck, read slides_guide first), markdown, code, richtext (written as Markdown), kanban (## Board, then "- Card" lines; indented lines are the card text; "  tags: a, b").',
+        description: 'Create a document in the Claude folder and return its links. Types: slides (Markdown deck, read slides_guide first), markdown, code, richtext (written as Markdown), kanban (## Board, then "- Card" lines; indented lines are the card text; "  tags: a, b"), word (Markdown), excel ("## Sheet name" then a Markdown table starting at A1; =formulas allowed), powerpoint ("## Slide" sections with "# Title", "- bullet" lines, tables and "Notes: ...").',
         inputSchema: {
-            type: z.enum(F.TYPES),
+            type: z.enum(CREATE_TYPES),
             title: z.string().min(1).max(200),
             text: z.string().describe('Content, in the format described for the type'),
             folder: z.string().optional().describe('Sub-folder path such as "Biology/Week 3"; created if missing'),
