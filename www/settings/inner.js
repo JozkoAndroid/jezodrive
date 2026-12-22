@@ -132,9 +132,7 @@ define([
             'cp-settings-trim-history',
             'cp-settings-cache',
             'cp-settings-remove-owned',
-            'cp-settings-jd-publickey',
-            'jd-settings-h-people',
-            'cp-settings-jd-links'
+            'cp-settings-jd-publickey'
         ]
     };
     // Old addresses (/settings/#security...) still land on the right page
@@ -351,16 +349,6 @@ define([
         return h('div.cp-settings-jd-apps.cp-sidebarlayout-element.jd-settings-rows', [
             h('div.jd-settings-rowlist', rows),
             h('span.cp-sidebarlayout-description', Messages.jd_settings_appsHint)
-        ]);
-    };
-
-    // JezoDrive: the public profile, kept out of the main menus (Contacts
-    // and Calendar were removed)
-    create['jd-links'] = function() {
-        if (!common.isLoggedIn() || AppConfig.disableProfile) { return; }
-        var rows = [linkRow('user-profile', Messages.jd_publicProfile, '/profile/')];
-        return h('div.cp-settings-jd-links.cp-sidebarlayout-element.jd-settings-rows', [
-            h('div.jd-settings-rowlist', rows)
         ]);
     };
 

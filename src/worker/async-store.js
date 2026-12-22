@@ -592,7 +592,7 @@ const factory = (UserObject, ProxyManager,
                     name: proxy[Constants.displayNameKey] || store.noDriveName || "",
                     uid: proxy.uid || store.noDriveUid, // Random uid in nodrive mode
                     avatar: Util.find(proxy, ['profile', 'avatar']),
-                    profile: Util.find(proxy, ['profile', 'view']),
+                    // JezoDrive: public profiles removed, no profile link for others
                     color: Store.getUserColor(),
                     notifications: Util.find(proxy, ['mailboxes', 'notifications', 'channel']),
                     curvePublic: proxy.curvePublic,

@@ -16,6 +16,40 @@ define([
         console.debug(str);
     };
 
+    // JezoDrive: x2t gives every cell of a row the text of the first cell with
+    // the same style when an .xlsx keeps its text in the cells ("inline
+    // strings", written by openpyxl, SheetJS and other tools) instead of the
+    // shared string list Excel uses. Such cells become plain text values.
+    var fixInlineStrings = X2T.fixInlineStrings = function (xml) {
+        if (xml.indexOf('inlineStr') === -1) { return xml; }
+        var cell = /<c\b([^>]*?)\bt="inlineStr"([^>]*)>\s*<is>([\s\S]*?)<\/is>\s*<\/c>/g;
+        return xml.replace(cell, function (m, a, b, is) {
+            var text = '';
+            is.replace(/<rPh\b[\s\S]*?<\/rPh>/g, '').replace(/<t(?:\s[^>]*)?>([\s\S]*?)<\/t>/g, function (x, t) { text += t; });
+            return '<c' + a + 't="str"' + b + '><v>' + text + '</v></c>';
+        });
+    };
+    var fixXlsx = function (obj, cb) {
+        if (!/\.xls[xm]$/i.test(obj.fileName || '') || !obj.data || !obj.data.byteLength) { return void cb(); }
+        require(['/components/jszip/dist/jszip.min.js'], function (JSZip) {
+            var zip;
+            JSZip.loadAsync(obj.data).then(function (z) {
+                zip = z;
+                var sheets = Object.keys(zip.files).filter(function (n) { return /^xl\/worksheets\/[^/]+\.xml$/.test(n); });
+                return Promise.all(sheets.map(function (n) {
+                    return zip.file(n).async('string').then(function (xml) {
+                        var fixed = fixInlineStrings(xml);
+                        if (fixed !== xml) { zip.file(n, fixed); return true; }
+                        return false;
+                    });
+                }));
+            }).then(function (changed) {
+                if (changed.indexOf(true) === -1) { return; }
+                return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' }).then(function (u8) { obj.data = u8; });
+            }).catch(function (e) { console.error('xlsx fix', e); }).then(function () { cb(); });
+        }, function () { cb(); });
+    };
+
     X2T.start = function () {
         var x2tReady = Util.mkEvent(true);
         var fetchFonts = function (x2t, obj, cb) {
@@ -232,6 +266,8 @@ define([
         var convert = function (obj, cb) {
             //console.error(obj);
             obj.fileName = sanitize(obj.fileName);
+            // JezoDrive: .xlsx with inline strings fixed first (see fixInlineStrings)
+            fixXlsx(obj, function () {
             getX2T(function (x2t) {
                 // Fonts
                 fetchFonts(x2t, obj, function () {
@@ -287,6 +323,7 @@ define([
                         images: images
                     });
                 });
+            });
             });
         };
 

@@ -14,7 +14,7 @@ menu (desktop, English); PDF export was clicked in every app.
 | File | Menu below |
 | Share | Link for others: edit or view only, with or without an account. **Access** inside it (owners, password, delete, history size) |
 | People (1 0) | Who is here: editors and viewers (phones show editors only). The panel always starts closed; the button opens it |
-| Initials | Account menu: **Notifications** (count badge on the picture; errors that popped up are kept there until dismissed), Settings, Administration (admins), About, Log out; **More** opens Documentation, Home page, Log out everywhere (Teams too, only for accounts that already belong to a team). Public profile is at the end of Settings > Advanced. A click anywhere else, also into the document (Office, rich text), closes the menu |
+| Initials | Account menu: **Notifications** (count badge on the picture; errors that popped up are kept there until dismissed), Settings, Administration (admins), About, Log out; **More** opens Documentation, Home page, Log out everywhere (Teams too, only for accounts that already belong to a team). A click anywhere else, also into the document (Office, rich text), closes the menu |
 
 **One row**: in every document and uploaded file (PDF, images...) the
 whole bar is one 48 px row: small logo, name, Saved, File, the app's own
@@ -103,10 +103,11 @@ page with a back button. Old links (`/settings/#security`) still work.
 | General | Language (English, Deutsch, Slovenčina), Color theme (Automatic, Light, Dark), Download for Windows, Download for Android |
 | Account | Account name, Display name, Avatar; Security: Change password (closed until tapped), 2FA, Log out other sessions; Delete account (closed until tapped) |
 | Documents | Spellcheck, page width, open links directly (Rich text), comment notifications |
-| Advanced | Editors: cursors, code indent/brackets/spellcheck/font size, kanban tag filter; Files: storing documents, duplicates, thumbnails, download limit, after-login page, tips; Data: backup, readable copy for the MEGA backup (owner only; also made by itself every hour while the drive is open on a computer, on MEGA minutes later, docs/STORAGE.md), import, history trim, cache, remove owned documents, public signing key; last, Public profile |
+| Advanced | Editors: cursors, code indent/brackets/spellcheck/font size, kanban tag filter; Files: storing documents, duplicates, thumbnails, download limit, after-login page, tips; Data: backup, readable copy for the MEGA backup (owner only; also made by itself every hour while the drive is open on a computer, on MEGA minutes later, docs/STORAGE.md), import, history trim, cache, remove owned documents, public signing key |
 
-The profile's website link and description are edited on the profile page
-itself (Settings > Advanced > Public profile), not twice. Old links to
+Display name and picture are in Settings > Account. Public profiles were
+removed (December 2026): no profile page, no profile links in user lists,
+comments or mentions; old `/profile/` links open the drive. Old links to
 `/settings/#notifications` open Documents.
 
 Removed: feedback, safe links (always off), the old language dropdown. Only
@@ -133,8 +134,9 @@ English, German and Slovak are offered (`AppConfig.availableLanguages`).
   drive right-click > Share). It closes Share and opens the Access dialog.
   Code: `addAccessButton` in `www/common/inner/share.js`, `onAccess` in
   `www/secureiframe/inner.js` and `www/common/drive-ui.js`.
-- Settings keep their four pages; the public profile is the last card of
-  Settings > Advanced, not in the account menu.
+- Settings keep their four pages. Public profiles were removed (December
+  2026): `src/worker/async-store.js` no longer shares a profile link, and
+  `www/profile/inner.js` sends old links to the drive.
 - Removed (December 2026): Calendar, Contacts (with friend requests and the
   document chat), Snapshots, and Teams for accounts without a team. The
   switches: `customize/application_config.js` (availablePadTypes),

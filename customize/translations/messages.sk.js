@@ -90,14 +90,12 @@ define(['/common/translations/messages.sk.js'], function (Messages) {
     Messages.jd_settings_h_apps = "Aplikácie";
     Messages.jd_settings_h_security = "Zabezpečenie";
     Messages.jd_settings_h_danger = "";
-    Messages.jd_settings_h_people = "Profil";
     Messages.jd_settings_h_editing = "Editory";
     Messages.jd_settings_h_files = "Súbory";
     Messages.jd_settings_h_data = "Údaje";
     Messages.jd_settings_appsHint = "Otvárajte súbory Word, Excel, PowerPoint, PDF a textové súbory priamo z počítača alebo telefónu. Aplikácie sa aktualizujú samy.";
     Messages.jd_downloadWindows = "Stiahnuť pre Windows";
     Messages.jd_downloadAndroid = "Stiahnuť pre Android";
-    Messages.jd_publicProfile = "Verejný profil";
     Messages.jd_themeAuto = "Automaticky";
 
     // JezoDrive: invite only (deploy-steps.sh closes registration)

@@ -92,14 +92,12 @@ define(['/common/translations/messages.js'], function (Messages) {
     Messages.jd_settings_h_apps = "Apps";
     Messages.jd_settings_h_security = "Security";
     Messages.jd_settings_h_danger = "";
-    Messages.jd_settings_h_people = "Profile";
     Messages.jd_settings_h_editing = "Editors";
     Messages.jd_settings_h_files = "Files";
     Messages.jd_settings_h_data = "Data";
     Messages.jd_settings_appsHint = "Open Word, Excel, PowerPoint, PDF and text files straight from your computer or phone. The apps keep themselves up to date.";
     Messages.jd_downloadWindows = "Download for Windows";
     Messages.jd_downloadAndroid = "Download for Android";
-    Messages.jd_publicProfile = "Public profile";
     Messages.jd_themeAuto = "Automatic";
 
     // JezoDrive: invite only (deploy-steps.sh closes registration)

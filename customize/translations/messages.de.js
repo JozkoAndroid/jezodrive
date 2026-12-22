@@ -89,14 +89,12 @@ define(['/common/translations/messages.de.js'], function (Messages) {
     Messages.jd_settings_h_apps = "Apps";
     Messages.jd_settings_h_security = "Sicherheit";
     Messages.jd_settings_h_danger = "";
-    Messages.jd_settings_h_people = "Profil";
     Messages.jd_settings_h_editing = "Editoren";
     Messages.jd_settings_h_files = "Dateien";
     Messages.jd_settings_h_data = "Daten";
     Messages.jd_settings_appsHint = "Öffne Word-, Excel-, PowerPoint-, PDF- und Textdateien direkt vom Computer oder Handy. Die Apps halten sich selbst aktuell.";
     Messages.jd_downloadWindows = "Für Windows herunterladen";
     Messages.jd_downloadAndroid = "Für Android herunterladen";
-    Messages.jd_publicProfile = "Öffentliches Profil";
     Messages.jd_themeAuto = "Automatisch";
 
     // JezoDrive: invite only (deploy-steps.sh closes registration)

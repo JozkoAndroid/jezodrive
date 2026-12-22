@@ -543,7 +543,8 @@ define([
         $(waitFor(UI.addLoadingScreen));
         SFCommon.create(waitFor(function (c) { APP.common = common = c; }));
     }).nThen(function (waitFor) {
-        if (AppConfig.disableProfile) {
+        // JezoDrive: public profiles removed; old links open the drive
+        if (AppConfig.disableProfile || !AppConfig.jdProfile) {
             common.gotoURL('/drive/');
             return;
         }

@@ -308,24 +308,11 @@ define([
     };
 
     UIElements.noContactsMessage = function (common) {
-        var metadataMgr = common.getMetadataMgr();
-        var data = metadataMgr.getUserData();
-        var origin = metadataMgr.getPrivateData().origin;
+        // JezoDrive: Contacts and public profiles removed, so no profile link
         if (common.isLoggedIn()) {
             return {
-                content: h('p', Messages.share_noContactsLoggedIn),
-                buttons: [{
-                    className: 'secondary',
-                    name: Messages.share_copyProfileLink,
-                    iconClass: 'copy',
-                    onClick: function () {
-                        var profile = data.profile ? (origin + '/profile/#' + data.profile) : '';
-                        Clipboard.copy(profile, (err) => {
-                            if (!err) { UI.log(Messages.shareSuccess); }
-                        });
-                    },
-                    keys: [13]
-                  }]
+                content: h('p', Messages.access_noContact),
+                buttons: []
             };
         } else {
             return {
