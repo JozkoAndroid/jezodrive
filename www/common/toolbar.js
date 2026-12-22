@@ -1347,6 +1347,15 @@ MessengerUI, Messages, Pages, PadTypes, Icons) {
         var w = window;
         $(w).on('click', removeDropdowns);
         $(w).on('click', cancelEditTitle);
+        // JezoDrive: editor frames (Office, rich text) are added after this
+        // runs, so a click into the document never closed the profile and
+        // other menus. Focus moving into such a frame closes them.
+        $(w).on('blur', function () {
+            setTimeout(function () {
+                var a = document.activeElement;
+                if (a && a.tagName === 'IFRAME') { $('body').find('.cp-dropdown-content').hide(); }
+            });
+        });
         // Click in iframes
         try {
             if (w.$ && w.$('iframe').length) {

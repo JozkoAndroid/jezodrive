@@ -241,12 +241,11 @@ define([
 
                 var addFirstHandlers = () => {
                     // JezoDrive: the loading screen asks for a fresh start
-                    // when loading is stuck (customize/loading.js). This tab
-                    // then uses a worker of its own, so a stuck shared worker
-                    // cannot hold it again; "repair" also clears the cache.
+                    // when loading is stuck (customize/loading.js). Every tab
+                    // has a worker of its own (cryptpad-common.js); "repair"
+                    // also clears the cache.
                     var jdFresh = function () {
                         try {
-                            sessionStorage.setItem('jd-own-worker', '1');
                             sessionStorage.setItem('jd-load-retry', String(Date.now()));
                         } catch (e) { /* none */ }
                     };
@@ -530,7 +529,12 @@ define([
                                                               : '';
                     var version = parsed.hashData.version;
                     parsed = Utils.Hash.parsePadUrl(currentPad.href);
-                    Cryptpad.setTabHash(currentPad.hash);
+                    // JezoDrive: an Office file being opened keeps its options
+                    // in the address bar until it is converted: a reload (or
+                    // "Try again") before that opened a new empty document
+                    if (!(Cryptpad.fromFileData && Cryptpad.fromFileData.jdOpen)) {
+                        Cryptpad.setTabHash(currentPad.hash);
+                    }
 
                     // If it's a new pad, don't check password
                     if (version === 4) {
@@ -805,6 +809,14 @@ define([
             var edPrivate;
             var isSafe = ['debug', 'profile', 'drive', 'teams', 'calendar', 'file'].indexOf(currentPad.app) !== -1;
             var isOO = ['sheet', 'doc', 'presentation'].indexOf(parsed.type) !== -1;
+            // JezoDrive: an Office file opened from the drive or the app is
+            // converted into a new document. Until the converted copy is
+            // saved, the new document stays out of the drive and out of the
+            // address bar: a reload, a closed window or "Try again" in
+            // between used to leave an empty "Document - <date>" in the drive
+            // (and the file itself, so the next open made another copy).
+            var jdImportPending = Boolean(isOO && isNewFile && Cryptpad.fromFileData &&
+                Cryptpad.fromFileData.jdOpen);
             var ooDownloadData = {};
 
             var isDeleted = isNewFile && currentPad.hash.length > 0;
@@ -1904,6 +1916,8 @@ define([
                 currentTitle = newTitle;
                 jdRememberGuest(newTitle);
                 setDocumentTitle();
+                // JezoDrive: stored once the import is saved (Q_JD_TRASH_IMPORTED)
+                if (jdImportPending) { return void cb(); }
                 var data = {
                     password: password,
                     title: newTitle,
@@ -2040,28 +2054,55 @@ define([
             sframeChan.on('Q_JD_TRASH_IMPORTED', function (data, cb) {
                 var d = Cryptpad.fromFileData;
                 if (!d || !d.jdOpen || !data || data.href !== d.href) { return void cb({ error: 'EINVAL' }); }
-                // JezoDrive: a file opened from the app again opens this
-                // document (drive-ui.js, settings.jd.opened)
-                var newHref = hashes && hashes.editHash && parsed && parsed.type &&
-                    Utils.Hash.hashToHref(hashes.editHash, parsed.type);
-                Cryptpad.getAttribute(['jd', 'opened'], function (e, map) {
-                    if (e || !map || !newHref) { return; }
-                    var changed = false;
-                    Object.keys(map).forEach(function (k) {
-                        if (map[k] && map[k].href === d.href) { map[k].href = newHref; changed = true; }
+                // JezoDrive: the converted copy is saved: now the document
+                // goes into the drive (where the file was) and the address
+                // bar; the file goes to the trash only once that worked.
+                // data.keep: the import fell back to an empty document, so
+                // keep the file.
+                var store = function (next) {
+                    if (!jdImportPending) { return void next(); }
+                    jdImportPending = false;
+                    // replace, not a new history entry: "Back" must not
+                    // open the file again
+                    if (currentPad.hash && window.history && window.history.replaceState) {
+                        window.history.replaceState({}, window.document.title, '#' + currentPad.hash.replace(/^#/, ''));
+                        if (typeof(window.onhashchange) === 'function') { window.onhashchange({ reset: true }); }
+                    }
+                    setPadTitle({
+                        password: password,
+                        title: currentTitle,
+                        channel: secret.channel,
+                        path: initialPathInDrive
+                    }, function (res) {
+                        if (res && res.error) { return void cb(res); }
+                        next();
                     });
-                    if (changed) { Cryptpad.setAttribute(['jd', 'opened'], map); }
+                };
+                if (data.keep) { return void store(function () { cb({}); }); }
+                store(function () {
+                    // JezoDrive: a file opened from the app again opens this
+                    // document (drive-ui.js, settings.jd.opened)
+                    var newHref = hashes && hashes.editHash && parsed && parsed.type &&
+                        Utils.Hash.hashToHref(hashes.editHash, parsed.type);
+                    Cryptpad.getAttribute(['jd', 'opened'], function (e, map) {
+                        if (e || !map || !newHref) { return; }
+                        var changed = false;
+                        Object.keys(map).forEach(function (k) {
+                            if (map[k] && map[k].href === d.href) { map[k].href = newHref; changed = true; }
+                        });
+                        if (changed) { Cryptpad.setAttribute(['jd', 'opened'], map); }
+                    });
+                    Cryptpad.moveToTrash(function (res) {
+                        // JezoDrive: the trash call only knows the main drive;
+                        // a file in a shared folder goes by its path
+                        if (!(res && res.error) || !Array.isArray(d.jdPath)) { return void cb(res); }
+                        Cryptpad.userObjectCommand({
+                            cmd: 'move',
+                            teamId: Cryptpad.initialTeam,
+                            data: { paths: [d.jdPath], newPath: ['trash'] }
+                        }, cb);
+                    }, d.href);
                 });
-                Cryptpad.moveToTrash(function (res) {
-                    // JezoDrive: the trash call only knows the main drive;
-                    // a file in a shared folder goes by its path
-                    if (!(res && res.error) || !Array.isArray(d.jdPath)) { return void cb(res); }
-                    Cryptpad.userObjectCommand({
-                        cmd: 'move',
-                        teamId: Cryptpad.initialTeam,
-                        data: { paths: [d.jdPath], newPath: ['trash'] }
-                    }, cb);
-                }, d.href);
             });
 
             sframeChan.on('Q_SAVE_AS_TEMPLATE', function (data, cb) {
@@ -2829,7 +2870,10 @@ define([
                 // Update the hash in the address bar
                 currentPad.hash = newHash;
                 currentPad.href = '/' + parsed.type + '/#' + newHash;
-                Cryptpad.setTabHash(newHash);
+                // JezoDrive: not while an Office file is being converted: a
+                // reload then starts the import again instead of opening an
+                // empty document (set in Q_JD_TRASH_IMPORTED)
+                if (!jdImportPending) { Cryptpad.setTabHash(newHash); }
 
                 // Update metadata values and send new metadata inside
                 parsed = Utils.Hash.parsePadUrl(currentPad.href);

@@ -85,7 +85,7 @@ the first-admin link and what is left to do. Running it again is safe.
 
 Services: `cryptpad` (the app, port 3000 behind nginx), `nginx`,
 `jezodrive-duckdns.timer` (every 5 minutes), `jezodrive-backup.timer`
-(03:30 nightly), `jezodrive-status.timer` (disk and backup status every
+(03:30 nightly), `jezodrive-status.timer` (disk, backup and server load/memory every
 10 minutes, served as `/jd-status.json` for the site check),
 `certbot.timer` (certificate renewal).
 

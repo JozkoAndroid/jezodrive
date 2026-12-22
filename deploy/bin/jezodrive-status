@@ -53,8 +53,17 @@ if systemctl is-enabled --quiet jezodrive-purge-deleted.timer 2>/dev/null; then
         '{last_run: ($when | fromjson), result: $res} + (if $code then {exit_status: $code} else {} end)
          + (if $err != "" then {error: $err} else {} end)')
 fi
-printf '{"time":"%s","disk_used_pct":%s,"disk_free_gb":%s,"disk_total_gb":%s,"backup_enabled":%s,"backup":%s,"purge_deleted":%s}\n' \
+# Server health, to tell a slow page from a busy server: load, free memory,
+# swap in use, memory of the CryptPad processes. Numbers only.
+server=$(awk -v l="$(cut -d' ' -f1,2,3 /proc/loadavg)" '
+    /^MemTotal:/ { t = $2 } /^MemAvailable:/ { a = $2 }
+    /^SwapTotal:/ { st = $2 } /^SwapFree:/ { sf = $2 }
+    END { split(l, x, " "); printf "{\"load_1m\":%s,\"load_5m\":%s,\"load_15m\":%s,\"mem_total_mb\":%d,\"mem_avail_mb\":%d,\"swap_used_mb\":%d", x[1], x[2], x[3], t/1024, a/1024, (st-sf)/1024 }' /proc/meminfo)
+rss=$( (ps -o rss= -u cryptpad 2>/dev/null || true) | awk '{ s += $1 } END { printf "%d", s/1024 }')
+server="$server,\"cryptpad_rss_mb\":${rss:-0},\"uptime_days\":$(awk '{ printf "%d", $1/86400 }' /proc/uptime)}"
+jq -e . >/dev/null 2>&1 <<<"$server" || server=null
+printf '{"time":"%s","disk_used_pct":%s,"disk_free_gb":%s,"disk_total_gb":%s,"backup_enabled":%s,"backup":%s,"purge_deleted":%s,"server":%s}\n' \
     "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$disk_pct" "$(( disk_free_kb / 1024 / 1024 ))" \
-    "$(( (disk_total_kb + 524288) / 1024 / 1024 ))" "$timer" "$backup" "$purge" > "$STATUS_DIR/status.json.tmp"
+    "$(( (disk_total_kb + 524288) / 1024 / 1024 ))" "$timer" "$backup" "$purge" "$server" > "$STATUS_DIR/status.json.tmp"
 chmod 644 "$STATUS_DIR/status.json.tmp"
 mv "$STATUS_DIR/status.json.tmp" "$STATUS_DIR/status.json"

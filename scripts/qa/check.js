@@ -309,7 +309,10 @@ const AUDIT = (opt) => {
             if (el.labels && Array.from(el.labels).some((l) => l.contains(t.el))) { return false; }
             const w = Math.min(c.x2, t.x2) - Math.max(c.x1, t.x1);
             const h = Math.min(c.y2, t.y2) - Math.max(c.y1, t.y1);
-            return w > 1 && h > 1;
+            if (w <= 1 || h <= 1) { return false; }
+            // A floating bar over a scrolling list: the button is painted on top
+            const top = document.elementFromPoint(Math.max(c.x1, t.x1) + w / 2, Math.max(c.y1, t.y1) + h / 2);
+            return !(top && (el.contains(top) || (top.contains(el) && !top.contains(t.el))));
         });
         if (hitText) { add('covered', 'error', el, { by: 'text ' + describe(hitText.el) }); }
     });

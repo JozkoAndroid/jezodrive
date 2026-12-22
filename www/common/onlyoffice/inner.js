@@ -886,7 +886,8 @@ define([
             }));
         };
 
-        var saveToServer = function (blob, title) {
+        // JezoDrive: onSaved runs once the checkpoint is uploaded
+        var saveToServer = function (blob, title, onSaved) {
             if (APP.cantCheckpoint) { return; } // TOO_LARGE
             var text = !blob && getContent();
             if (!text && !blob) {
@@ -916,6 +917,7 @@ define([
             data.callback = function (cpData) {
                 if (APP.template) { APP.template = false; }
                 resetData(blob, file, cpData);
+                if (typeof(onSaved) === 'function') { onSaved(); }
             };
 
             // XXX
@@ -4101,6 +4103,16 @@ Uncaught TypeError: Cannot read property 'calculatedType' of null
                 }
 
                 if (privateData.isNewFile && privateData.fromFileData) {
+                    // JezoDrive: the file could not be read: the empty document
+                    // goes into the drive as before (outer: data.keep) and the
+                    // file stays
+                    var jdFallback = function () {
+                        var fd = privateData.fromFileData;
+                        if (fd && fd.jdOpen) {
+                            common.getSframeChannel().query('Q_JD_TRASH_IMPORTED', { href: fd.href, keep: true }, function () {});
+                        }
+                        next();
+                    };
                     try {
                     (function () {
                         var data = privateData.fromFileData;
@@ -4148,7 +4160,7 @@ Uncaught TypeError: Cannot read property 'calculatedType' of null
                             if (/^4/.test('' + this.status)) {
                                 // fallback to empty sheet
                                 console.error(this.status);
-                                return void next();
+                                return void jdFallback();
                             }
                             var arrayBuffer = xhr.response;
                             if (arrayBuffer) {
@@ -4157,7 +4169,7 @@ Uncaught TypeError: Cannot read property 'calculatedType' of null
                                     if (err) {
                                         // fallback to empty sheet
                                         console.error(err);
-                                        return void next();
+                                        return void jdFallback();
                                     }
                                     var blobXlsx = decrypted.content;
                                     new Response(blobXlsx).arrayBuffer().then(function (buffer) {
@@ -4167,12 +4179,15 @@ Uncaught TypeError: Cannot read property 'calculatedType' of null
                                                 return void UI.errorLoadingScreen(Messages.error);
                                             }
                                             var blob = new Blob([bin], {type: 'text/plain'});
-                                            saveToServer(blob, data.title);
                                             // JezoDrive: opened from the drive (drive-ui.js openFile):
-                                            // the document keeps the file's name, the upload goes
+                                            // the document keeps the file's name; once the converted
+                                            // copy is saved it goes into the drive and the upload to
+                                            // the trash (sframe-common-outer.js Q_JD_TRASH_IMPORTED)
+                                            saveToServer(blob, data.title, data.jdOpen && function () {
+                                                common.getSframeChannel().query('Q_JD_TRASH_IMPORTED', { href: data.href }, function () {});
+                                            });
                                             if (data.jdOpen) {
                                                 title = Util.parseFilename(title).name || title;
-                                                common.getSframeChannel().query('Q_JD_TRASH_IMPORTED', { href: data.href }, function () {});
                                             }
                                             Title.updateTitle(title);
                                             UI.removeLoadingScreen();
@@ -4184,13 +4199,13 @@ Uncaught TypeError: Cannot read property 'calculatedType' of null
                         xhr.onerror = function (err) {
                             // fallback to empty sheet
                             console.error(err);
-                            next();
+                            jdFallback();
                         };
                         xhr.send(null);
                     })();
                     } catch (e) {
                         console.error(e);
-                        next();
+                        jdFallback();
                     }
                     return;
                 }
