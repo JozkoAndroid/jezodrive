@@ -89,7 +89,7 @@ define(['/common/translations/messages.de.js'], function (Messages) {
     Messages.jd_settings_h_apps = "Apps";
     Messages.jd_settings_h_security = "Sicherheit";
     Messages.jd_settings_h_danger = "";
-    Messages.jd_settings_h_people = "Kontakte, Profil und Kalender";
+    Messages.jd_settings_h_people = "Profil";
     Messages.jd_settings_h_editing = "Editoren";
     Messages.jd_settings_h_files = "Dateien";
     Messages.jd_settings_h_data = "Daten";
@@ -176,6 +176,12 @@ define(['/common/translations/messages.de.js'], function (Messages) {
     Messages.jd_wb_pen = "Stift: Farbe und Stärke";
     Messages.jd_wb_size = "Stärke {0} px";
     Messages.jd_wb_clearConfirm = "Alles auf dieser Seite löschen? Rückgängig holt es zurück.";
+    // Version history bar (sframe-common-history.js)
+    Messages.jd_hist_older = "Älter";
+    Messages.jd_hist_newer = "Neuer";
+    Messages.jd_hist_versions = "Versionen dieses Dokuments";
+    Messages.jd_hist_current = "Aktuelle Version";
+    Messages.jd_hist_by = "von {0}";
     Messages.main_title = "JezoDrive";
     return Messages;
 });

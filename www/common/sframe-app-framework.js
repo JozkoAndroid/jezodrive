@@ -16,7 +16,6 @@ define([
     '/common/common-ui-elements.js',
     '/common/common-thumbnail.js',
     '/common/common-feedback.js',
-    '/common/inner/snapshots.js',
     '/customize/application_config.js',
     '/components/chainpad/chainpad.dist.js',
     '/common/test.js',
@@ -37,7 +36,6 @@ define([
     UIElements,
     Thumb,
     Feedback,
-    Snapshots,
     AppConfig,
     ChainPad /*,
     /* Test */)
@@ -137,35 +135,6 @@ define([
                 return content.metadata;
             }
             return;
-        };
-
-        var deleteSnapshot = function (hash) {
-            var md = Util.clone(cpNfInner.metadataMgr.getMetadata());
-            var snapshots = md.snapshots = md.snapshots || {};
-            delete snapshots[hash];
-            cpNfInner.metadataMgr.updateMetadata(md);
-            onLocal();
-        };
-        var makeSnapshot = function (title, cb) {
-            if (state !== STATE.READY) {
-                return void cb('NOT_READY');
-            }
-            var sframeChan = common.getSframeChannel();
-            sframeChan.query("Q_GET_LAST_HASH", null, function (err, obj) {
-                if (err || (obj && obj.error)) { return void UI.warn(Messages.error); }
-                var hash = obj.hash;
-                if (!hash) { cb('NO_HASH'); return void UI.warn(Messages.error); }
-                var md = Util.clone(cpNfInner.metadataMgr.getMetadata());
-                var snapshots = md.snapshots = md.snapshots || {};
-                if (snapshots[hash]) { cb('EEXISTS'); return void UI.warn(Messages.snapshot_error_exists); }
-                snapshots[hash] = {
-                    title: title,
-                    time: +new Date()
-                };
-                cpNfInner.metadataMgr.updateMetadata(md);
-                onLocal();
-                cpNfInner.chainpad.onSettle(cb);
-            });
         };
 
         var stateChange = function (newState, text) {
@@ -335,34 +304,6 @@ define([
             }
             return true;
         };
-        var closeSnapshot = function (restore) {
-            if (restore && state !== STATE.READY) { return false; }
-            toolbar.setSnapshot(false);
-            setUnsyncMode(false); // Unlock onLocal and onRemote
-            if (restore) { onLocal(); } // Restore? commit the content
-            onRemote(); // Make sure we're back to the realtime content
-            return true;
-        };
-        var loadSnapshot = function (hash, data) {
-            setUnsyncMode(true);
-            toolbar.setSnapshot(true);
-            Snapshots.create(common, {
-                readOnly: readOnly,
-                $toolbar: $(toolbarContainer),
-                hash: hash,
-                data: data,
-                close: closeSnapshot,
-                applyVal: function (val) {
-                    var newContent = JSON.parse(val);
-                    var meta = extractMetadata(newContent);
-                    cpNfInner.metadataMgr.updateMetadata(meta);
-                    contentUpdate(normalize(newContent) || ["BODY",{},[]], function (h) {
-                        return h;
-                    });
-                },
-            });
-        };
-
         // Get the realtime metadata when in history mode
         var getLastMetadata = function () {
             if (!unsyncMode) { return; }
@@ -1023,13 +964,7 @@ define([
                 toolbar.$drawer.append($hist);
             }
             
-            var $snapshotButton = common.createButton('snapshots', true, {
-                remove: deleteSnapshot,
-                make: makeSnapshot,
-                load: loadSnapshot
-            });
-            var $snapshot = UIElements.getEntryFromButton($snapshotButton);
-            toolbar.$drawer.append($snapshot);
+            // JezoDrive: no Snapshots entry (removed; History covers it)
 
 
             var $copyButton = common.createButton('copy', true);

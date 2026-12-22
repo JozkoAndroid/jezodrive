@@ -30,6 +30,14 @@ const factory = (AppConfig) => {
     // 20 GB (docs/STORAGE.md, docs/QUESTIONS.md).
     AppConfig.jdTotalStorage = 15 * 1024 * 1024 * 1024;
 
+    // Apps that can be opened. Removed (December 2026): Contacts, and with
+    // it the document chat and friend requests. Calendar is switched off in
+    // src/common/common-constants.js and src/worker/async-store.js. Teams
+    // stays reachable only for accounts that already belong to a team
+    // (common-ui-elements.js). Default list: application_config_internal.js
+    AppConfig.availablePadTypes = ['drive', 'teams', 'sheet', 'doc', 'presentation', 'pad', 'kanban',
+        'code', 'form', 'poll', 'whiteboard', 'file', 'slide', 'convert', 'diagram'];
+
     return AppConfig;
 };
 

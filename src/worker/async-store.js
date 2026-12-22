@@ -2434,8 +2434,8 @@ const factory = (UserObject, ProxyManager,
                 }, true);
             }).nThen(function (waitFor) {
                 loadUniversal(Team, 'team', waitFor, clientId);
-            }).nThen(function (waitFor) {
-                loadUniversal(Calendar, 'calendar', waitFor);
+            // JezoDrive: no calendar (removed); it opened every calendar
+            // channel of the account on each page load
             }).nThen(function () {
                 cb();
             });
@@ -2522,7 +2522,7 @@ const factory = (UserObject, ProxyManager,
                 });
                 loadSyncModules(waitFor);
                 loadUniversal(Profile, 'profile', waitFor);
-                loadUniversal(Calendar, 'calendar', waitFor);
+                // JezoDrive: no calendar (see above)
                 loadUniversal(Support, 'support', waitFor);
                 nThen(waitFor => {
                     // Make teams non-blocking

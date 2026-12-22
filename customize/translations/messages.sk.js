@@ -90,7 +90,7 @@ define(['/common/translations/messages.sk.js'], function (Messages) {
     Messages.jd_settings_h_apps = "Aplikácie";
     Messages.jd_settings_h_security = "Zabezpečenie";
     Messages.jd_settings_h_danger = "";
-    Messages.jd_settings_h_people = "Kontakty, profil a kalendár";
+    Messages.jd_settings_h_people = "Profil";
     Messages.jd_settings_h_editing = "Editory";
     Messages.jd_settings_h_files = "Súbory";
     Messages.jd_settings_h_data = "Údaje";
@@ -185,6 +185,12 @@ define(['/common/translations/messages.sk.js'], function (Messages) {
     Messages.jd_wb_pen = "Pero: farba a hrúbka";
     Messages.jd_wb_size = "Hrúbka {0} px";
     Messages.jd_wb_clearConfirm = "Vymazať všetko na tejto strane? Krok späť to vráti.";
+    // Version history bar (sframe-common-history.js)
+    Messages.jd_hist_older = "Staršia";
+    Messages.jd_hist_newer = "Novšia";
+    Messages.jd_hist_versions = "Verzie tohto dokumentu";
+    Messages.jd_hist_current = "Aktuálna verzia";
+    Messages.jd_hist_by = "autor: {0}";
     Messages.main_title = "JezoDrive";
     return Messages;
 });

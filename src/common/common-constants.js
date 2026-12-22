@@ -31,7 +31,8 @@ const factory = function (AppConfig = {}) {
         MAX_PREMIUM_TEAMS_SLOTS: Math.max(AppConfig.maxTeamsSlots || 0, AppConfig.maxPremiumTeamsSlots || 0) || 5,
         MAX_PREMIUM_TEAMS_OWNED: Math.max(AppConfig.maxOwnedTeams || 0, AppConfig.maxPremiumTeamsOwned || 0) || 5,
         // Apps
-        criticalApps: ['profile', 'settings', 'debug', 'admin', 'support', 'notifications', 'calendar', 'moderation'],
+        // JezoDrive: calendar removed, so /calendar/ goes to the drive
+        criticalApps: ['profile', 'settings', 'debug', 'admin', 'support', 'notifications', 'moderation'],
         earlyAccessApps: []
     };
 };

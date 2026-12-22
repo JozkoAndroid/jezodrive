@@ -315,6 +315,10 @@ define([
         return padChatChannel;
     };
     funcs.openPadChat = function (saveChanges) {
+        // JezoDrive: the document chat was removed with Contacts
+        // (customize/application_config.js): nothing to open, and no chat
+        // channel is added to the document
+        if ((AppConfig.availablePadTypes || []).indexOf('contacts') === -1) { return; }
         var md = JSON.parse(JSON.stringify(ctx.metadataMgr.getMetadata()));
         //if (md.chat) { delete md.chat; } // Old channel without signing key
         // NOTE: "chat2" is also used in cryptpad-common's "useTemplate"

@@ -14,6 +14,8 @@ Facts:
   Slovak only.
 - Styles: `customize/src/less2/include/studio.less` (tokens `@jd_*`).
 - Lint: `node_modules/.bin/eslint <files>` (`--no-ignore` for customize/).
+- `src/worker` edits: run `npm run api` and commit
+  `www/common/worker.bundle.min.js` (deploy does not build it).
 - Test locally with Playwright against a local server (port 8080 main, 8081
   sandbox) before pushing; check phone and desktop, light and dark.
 - Never put secrets in chat, the repo or Actions logs. No model names in

@@ -134,8 +134,7 @@ define([
             'cp-settings-remove-owned',
             'cp-settings-jd-publickey',
             'jd-settings-h-people',
-            'cp-settings-jd-links',
-            'cp-settings-notif-calendar'
+            'cp-settings-jd-links'
         ]
     };
     // Old addresses (/settings/#security...) still land on the right page
@@ -355,15 +354,11 @@ define([
         ]);
     };
 
-    // JezoDrive: Contacts, the public profile and the calendar, kept out of
-    // the main menus
+    // JezoDrive: the public profile, kept out of the main menus (Contacts
+    // and Calendar were removed)
     create['jd-links'] = function() {
-        if (!common.isLoggedIn()) { return; }
-        var rows = [linkRow('contacts', Messages.type.contacts, '/contacts/')];
-        if (!AppConfig.disableProfile) {
-            rows.push(linkRow('user-profile', Messages.jd_publicProfile, '/profile/'));
-        }
-        rows.push(linkRow('calendar', Messages.calendar, '/calendar/'));
+        if (!common.isLoggedIn() || AppConfig.disableProfile) { return; }
+        var rows = [linkRow('user-profile', Messages.jd_publicProfile, '/profile/')];
         return h('div.cp-settings-jd-links.cp-sidebarlayout-element.jd-settings-rows', [
             h('div.jd-settings-rowlist', rows)
         ]);

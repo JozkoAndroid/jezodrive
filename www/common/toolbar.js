@@ -260,6 +260,8 @@ MessengerUI, Messages, Pages, PadTypes, Icons) {
         // Editors
         var pendingFriends = Common.getPendingFriends(); // Friend requests sent
         var friendRequests = Common.getFriendRequests(); // Friend requests received
+        // JezoDrive: Contacts removed: no add-contact or chat buttons
+        var jdContacts = PadTypes.isAvailable('contacts');
         editUsersNames.forEach(function (data) {
             var name = data.name || Messages.anonymous;
             var safeName = Util.fixHTML(name);
@@ -326,7 +328,7 @@ MessengerUI, Messages, Pages, PadTypes, Icons) {
                         setTimeout(function () { $nameInput.focus(); });
                     }
                 }
-            } else if (Common.isLoggedIn() && data.curvePublic && !friends[data.curvePublic]
+            } else if (jdContacts && Common.isLoggedIn() && data.curvePublic && !friends[data.curvePublic]
                 && !priv.readOnly) {
                 if (pendingFriends[data.curvePublic]) {
                     $('<button>', {
@@ -360,7 +362,7 @@ MessengerUI, Messages, Pages, PadTypes, Icons) {
                         });
                     });
                 }
-            } else if (Common.isLoggedIn() && data.curvePublic && friends[data.curvePublic]) {
+            } else if (jdContacts && Common.isLoggedIn() && data.curvePublic && friends[data.curvePublic]) {
                 $('<button>', {
                     'class': 'cp-toolbar-userlist-button',
                     'title': Messages.contact_chat
@@ -1819,7 +1821,8 @@ MessengerUI, Messages, Pages, PadTypes, Icons) {
         // disable notification, userlist and chat
         toolbar.alone = function () {
             toolbar.userlist.hide();
-            toolbar.chat.hide();
+            // JezoDrive: no chat (removed), so toolbar.chat can be missing
+            if (toolbar.chat) { toolbar.chat.hide(); }
             $('.cp-toolbar-userlist-drawer').remove();
             $('.cp-toolbar-chat-drawer').remove();
             toolbar.isAlone = true;

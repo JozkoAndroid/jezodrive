@@ -21,7 +21,7 @@ Details of every button: [FEATURES.md](FEATURES.md).
 | PDF export | Some apps can print | Every app: File > Save as PDF | Kanban board as a PDF |
 | Markdown slides | Plain slides | Text shrinks to fit, layouts and themes, interactive blocks (quizzes, charts, any small web page), filmstrip, phone mode with Edit and Present | A quiz with buttons inside a slide |
 | Share and Access | Two buttons | One Share button, Access inside it | Share > Access > Password |
-| Settings | Long list of categories, 20+ languages | Five pages like a phone's settings; English, German, Slovak; Contacts under Advanced | Settings > General > Language |
+| Settings | Long list of categories, 20+ languages | Five pages like a phone's settings; English, German, Slovak | Settings > General > Language |
 | Claude | Nothing | Claude can read and write your "Claude" folder (part 2) | "Make me 5 slides about photosynthesis" |
 | Apps | Website only | Windows and Android apps that open your files (part 3) | Android: Open with > JezoDrive on a PDF |
 | Backups and alerts | Your own job | Nightly to MEGA with a test restore; GitHub opens an issue (and emails you) when the site is down, the disk is 85 % or MEGA 80 % full, no backup ran for 2 days, or the test restore failed | Issue "JezoDrive needs attention" |

@@ -3580,41 +3580,6 @@ Uncaught TypeError: Cannot read property 'calculatedType' of null
                     });
                 };
 
-                var deleteSnapshot = function (hash) {
-                    var md = Util.clone(cpNfInner.metadataMgr.getMetadata());
-                    var snapshots = md.snapshots = md.snapshots || {};
-                    delete snapshots[hash];
-                    metadataMgr.updateMetadata(md);
-                    APP.onLocal();
-                };
-                var makeSnapshot = function (title, cb, obj) {
-                    var hash, time;
-                    if (obj && obj.hash && obj.time) {
-                        hash = obj.hash;
-                        time = obj.time;
-                    } else {
-                        var major = Object.keys(content.hashes).length;
-                        var minor = ooChannel.cpIndex;
-                        hash = major+'.'+minor;
-                        time = +new Date();
-                    }
-                    var md = Util.clone(metadataMgr.getMetadata());
-                    var snapshots = md.snapshots = md.snapshots || {};
-                    if (snapshots[hash]) { cb('EEXISTS'); return void UI.warn(Messages.snapshot_error_exists); }
-                    snapshots[hash] = {
-                        title: title,
-                        time: time
-                    };
-                    metadataMgr.updateMetadata(md);
-                    APP.onLocal();
-                    APP.realtime.onSettle(cb);
-                };
-                var loadSnapshot = function (hash) {
-                    sframeChan.event('EV_OO_OPENVERSION', {
-                        hash: hash
-                    });
-                };
-
                 var $historyButton = common.createButton('', true, {
                     name: 'history',
                     icon: 'history',
@@ -3635,7 +3600,6 @@ Uncaught TypeError: Cannot read property 'calculatedType' of null
                         onCheckpoint: onCheckpoint,
                         onRevert: commit,
                         setHistory: setHistoryMode,
-                        makeSnapshot,
                         onlyoffice: {
                             hashes: content.hashes || {},
                             channel: content.channel,
@@ -3650,14 +3614,7 @@ Uncaught TypeError: Cannot read property 'calculatedType' of null
                 var $historyDropdown = UIElements.getEntryFromButton($historyButton);
                 $historyDropdown.appendTo(toolbar.$drawer);
 
-                // Snapshots
-                var $snapshotButton = common.createButton('snapshots', true, {
-                    remove: deleteSnapshot,
-                    make: makeSnapshot,
-                    load: loadSnapshot
-                });
-                var $snapshot = UIElements.getEntryFromButton($snapshotButton);
-                toolbar.$drawer.append($snapshot);
+                // JezoDrive: no Snapshots entry (removed; History covers it)
 
                 // Import template
                 var $importTemplateButton = common.createButton('importtemplate', true, {}, openTemplatePicker);

@@ -13,9 +13,8 @@ menu (desktop, English); PDF export was clicked in every app.
 | Title (pencil) | Rename the document (phones: tap the name) |
 | File | Menu below |
 | Share | Link for others: edit or view only, with or without an account. **Access** inside it (owners, password, delete, history size) |
-| Chat | Chat with the people in the document; opens from the people button (Users panel > Chat), a yellow dot shows new messages |
 | People (1 0) | Who is here: editors and viewers (phones show editors only). The panel always starts closed; the button opens it |
-| Initials | Account menu: **Notifications** (count badge on the picture; errors that popped up are kept there until dismissed), Settings, Administration (admins), About, Log out; **More** opens Teams, Calendar, Documentation, Home page, Log out everywhere. Contacts, Public profile and calendar reminders are at the end of Settings > Advanced. A click anywhere else, also into the document (Office, rich text), closes the menu |
+| Initials | Account menu: **Notifications** (count badge on the picture; errors that popped up are kept there until dismissed), Settings, Administration (admins), About, Log out; **More** opens Documentation, Home page, Log out everywhere (Teams too, only for accounts that already belong to a team). Public profile is at the end of Settings > Advanced. A click anywhere else, also into the document (Office, rich text), closes the menu |
 
 **One row**: in every document and uploaded file (PDF, images...) the
 whole bar is one 48 px row: small logo, name, Saved, File, the app's own
@@ -31,7 +30,7 @@ brings them back, remembered on that device); phones also show only
 Office's tab row until a tab is tapped (View > Always show toolbar keeps
 the tools open).
 
-**File menu** (same order in every app): New, Snapshots, Save as template,
+**File menu** (same order in every app): New, Save as template,
 History, Import a template, Import, Make a copy, Export, **Save as PDF**
 (office) or **Save as PDF or print** (all others), Move to trash,
 Properties, Help.
@@ -50,7 +49,6 @@ Properties, Help.
 | Whiteboard | Insert, Save as image. One slim bar on every screen: Draw, Select, Text, pen, Undo, Redo, Delete, pages. **Pages**: + Page adds one, the numbers switch (phones: the 2/5 button lists them); an empty last page disappears when you leave it; undo stays on its page. **Pen** button: thickness presets 2, 4, 8 (start), 16 px, opacity, colours, Clear (asks first) | .png .svg (the page on screen) | Print window: every page on its own sheet |
 | Diagram (draw.io) | Theme (Sketch, Simple, Classic) | .drawio | Print window: the diagram |
 | Form | Responses, Preview form, Copy public link, Form settings | .json, answers .csv | Print window: the questions |
-| Calendar | New event, Today, Day/Week/Month | .ics | (not a document) |
 | PDF file | PDF editor: text, drawing, highlight, image, signature, forms, pages; Save | the PDF | it is one |
 | Other uploaded files | Preview, Download | the file | (as uploaded) |
 
@@ -86,7 +84,7 @@ printer. The office apps make the PDF themselves and download it.
 | Access (owners, password, delete) | Inside Share (new); right-click > Access in the drive | Yes, same dialog | Not in the bar any more (moved into Share) | Share > Access > Password |
 | Export | File > Export; right-click > Download in the drive | Yes for files | Drive Download saves documents in their app format without asking; Export asks for name and format | Right-click a kanban > Download: `.json` |
 | PDF | File > Save as PDF (or print) in every app; office Export > .pdf | Yes | Office: a PDF file at once; others: the print window | Sheet > File > Save as PDF |
-| Versions | File > History (every change, scroll back); File > Snapshots (named versions you save). The drive has no history button any more: deleted files go to the trash first | No | History is automatic, snapshots are on purpose | Snapshot "Before exam" |
+| Versions | File > History: a bar with **Older** and **Newer**, a slider, the date and author of the version shown, **Restore** and **Close** (Left/Right arrow keys, Esc). One step is one editing session (changes by the same person less than 2 minutes apart); opening a document is no version. Office documents the same. The drive has no history button: deleted files go to the trash first | No | History is automatic | Older until the text from Monday shows, then Restore |
 | Copies | File > Make a copy; right-click > Make a copy; Save as template | Copies yes | A template shows up when you create a new document of that type | Save a slide deck as template "Lesson" |
 | Delete | File > Move to trash; right-click > Move to trash; Access > Delete (owners: for everyone) | No | Trash only removes it from your drive; Access > Delete destroys it for everybody | Move to trash, then empty the trash |
 | Properties | File > Properties; right-click > Properties | Yes | none | Shows size, owners, dates |
@@ -105,7 +103,7 @@ page with a back button. Old links (`/settings/#security`) still work.
 | General | Language (English, Deutsch, Slovenčina), Color theme (Automatic, Light, Dark), Download for Windows, Download for Android |
 | Account | Account name, Display name, Avatar; Security: Change password (closed until tapped), 2FA, Log out other sessions; Delete account (closed until tapped) |
 | Documents | Spellcheck, page width, open links directly (Rich text), comment notifications |
-| Advanced | Editors: cursors, code indent/brackets/spellcheck/font size, kanban tag filter; Files: storing documents, duplicates, thumbnails, download limit, after-login page, tips; Data: backup, readable copy for the MEGA backup (owner only; also made by itself every hour while the drive is open on a computer, on MEGA minutes later, docs/STORAGE.md), import, history trim, cache, remove owned documents, public signing key; last, the rarely used ones: Contacts, Public profile, Calendar, calendar reminders |
+| Advanced | Editors: cursors, code indent/brackets/spellcheck/font size, kanban tag filter; Files: storing documents, duplicates, thumbnails, download limit, after-login page, tips; Data: backup, readable copy for the MEGA backup (owner only; also made by itself every hour while the drive is open on a computer, on MEGA minutes later, docs/STORAGE.md), import, history trim, cache, remove owned documents, public signing key; last, Public profile |
 
 The profile's website link and description are edited on the profile page
 itself (Settings > Advanced > Public profile), not twice. Old links to
@@ -135,5 +133,11 @@ English, German and Slovak are offered (`AppConfig.availableLanguages`).
   drive right-click > Share). It closes Share and opens the Access dialog.
   Code: `addAccessButton` in `www/common/inner/share.js`, `onAccess` in
   `www/secureiframe/inner.js` and `www/common/drive-ui.js`.
-- Settings keep their four pages; Contacts, Profile and Calendar settings
-  are the last card of Settings > Advanced, not in the account menu.
+- Settings keep their four pages; the public profile is the last card of
+  Settings > Advanced, not in the account menu.
+- Removed (December 2026): Calendar, Contacts (with friend requests and the
+  document chat), Snapshots, and Teams for accounts without a team. The
+  switches: `customize/application_config.js` (availablePadTypes),
+  `src/common/common-constants.js` and `src/worker/async-store.js` (calendar;
+  the worker bundle `www/common/worker.bundle.min.js` is rebuilt with
+  `npm run api` and committed).

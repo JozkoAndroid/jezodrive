@@ -17,12 +17,20 @@ define([
     '/components/nthen/index.js',
     '/customize/pages.js',
     '/common/common-icons.js',
+    '/common/pad-types.js',
 
     '/components/file-saver/FileSaver.min.js',
     '/lib/qrcode.min.js',
 ], function ($, ApiConfig, Util, Hash, UI, UIElements, Feedback, Modal, h, Clipboard,
-             Messages, nThen, Pages, Icons) {
+             Messages, nThen, Pages, Icons, PadTypes) {
     var Share = {};
+    // JezoDrive: Contacts removed: the Contacts tab only lists teams, and
+    // only for accounts that belong to one
+    var jdNoContacts = function (opts, teams) {
+        if (PadTypes.isAvailable('contacts')) { return false; }
+        opts.friends = {};
+        return !Object.keys(teams).length;
+    };
 
     var embeddableApps = [
         'code',
@@ -866,6 +874,7 @@ define([
 
         var teams = getEditableTeams(common, opts);
         opts.teams = teams;
+        var jdNoTab = jdNoContacts(opts, teams);
         var hasFriends = opts.hasFriends = Object.keys(opts.friends || {}).length ||
                          Object.keys(teams).length;
         var metadataMgr = common.getMetadataMgr();
@@ -900,7 +909,7 @@ define([
         if (opts.static) { $rights.hide(); }
 
         var contactsActive = hasFriends && !priv.offline;
-        var tabs = [{
+        var tabs = [jdNoTab ? undefined : {
             getTab: getContactsTab,
             title: Messages.share_contactCategory,
             icon: "contacts",
@@ -1101,6 +1110,7 @@ define([
 
         var teams = getEditableTeams(common, opts);
         opts.teams = teams;
+        var jdNoTab = jdNoContacts(opts, teams);
         var hasFriends = opts.hasFriends = Object.keys(opts.friends || {}).length ||
                          Object.keys(teams).length;
 
@@ -1112,7 +1122,7 @@ define([
         opts.hasPassword = parsedHref.hashData.password;
         opts.getLinkValue = function () { return url; };
 
-        var tabs = [{
+        var tabs = [jdNoTab ? undefined : {
             getTab: getFileContactsTab,
             title: Messages.share_contactCategory,
             icon: "contacts",
@@ -1122,7 +1132,7 @@ define([
             title: Messages.share_linkCategory,
             icon: "link",
             active: !hasFriends,
-        }];
+        }].filter(Boolean);
 
         // NEXT add QR code generation for files
         if (ApiConfig.enableEmbedding) {

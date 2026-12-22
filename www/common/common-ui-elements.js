@@ -2228,7 +2228,9 @@ define([
                 },
             });
         }
-        if (padType !== 'teams' && accountName) {
+        // JezoDrive: Teams removed; the entry stays only for accounts that
+        // already belong to a team, so its documents remain reachable
+        if (padType !== 'teams' && accountName && Object.keys(priv.teams || {}).length) {
             options.push({
                 tag: 'a',
                 attributes: {'class': 'jd-more-item'}, // JezoDrive: under More
@@ -2238,16 +2240,7 @@ define([
                 },
             });
         }
-        if (padType !== 'calendar' && accountName) {
-            options.push({
-                tag: 'a',
-                attributes: {'class': 'jd-more-item'}, // JezoDrive: under More
-                content: h('span', [Icons.get('calendar')], Messages.calendar),
-                action: function () {
-                    Common.openURL('/calendar/');
-                },
-            });
-        }
+        // JezoDrive: Calendar removed (no menu entry)
         if (padType !== 'settings') {
             options.push({
                 tag: 'a',

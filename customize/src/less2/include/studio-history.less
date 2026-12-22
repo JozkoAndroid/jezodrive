@@ -1,0 +1,84 @@
+/*
+ * SPDX-FileCopyrightText: 2026 JezoDrive contributors
+ *
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+
+// Version history bar (www/common/sframe-common-history.js, display()):
+// Older | slider + date and author | Newer, then Restore and Close.
+@import (reference) "./colortheme-all.less";
+
+.studio_history () {
+    .cp-toolbar-history.jd-hist {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px 16px;
+        padding: 8px 12px;
+        border-top: 1px solid @jd_rule;
+        background: @jd_bg;
+        color: @jd_text;
+        * { font-family: inherit; }
+        .jd-hist-nav {
+            flex: 1 1 420px;
+            min-width: 0;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .jd-hist-mid {
+            flex: 1;
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+        .jd-hist-slider {
+            width: 100%;
+            height: 28px;
+            margin: 0;
+            accent-color: @jd_ink;
+            cursor: pointer;
+            background: transparent;
+        }
+        .jd-hist-label {
+            display: flex;
+            justify-content: center;
+            gap: 6px;
+            font-size: 13px;
+            line-height: 18px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .jd-hist-when { font-weight: 600; }
+        .jd-hist-who { color: @jd_muted; overflow: hidden; text-overflow: ellipsis; }
+        .jd-hist-actions {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-left: auto;
+        }
+        .jd-hist-loading {
+            display: inline-flex;
+            color: @jd_muted;
+            .cp-loadmore-ellipsis { display: none !important; }
+            .cp-loadmore-loading { animation: spin 1s linear infinite; }
+        }
+        button.btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            min-height: 36px;
+            margin: 0;
+            white-space: nowrap;
+            &:disabled { opacity: 0.4; cursor: default; }
+        }
+        @media (max-width: 600px) {
+            padding: 6px 8px;
+            .jd-hist-nav { flex-basis: 100%; }
+            .jd-hist-older span, .jd-hist-newer span { display: none; }
+            .jd-hist-actions { flex: 1; justify-content: flex-end; }
+        }
+    }
+}

@@ -5,11 +5,9 @@
 define([
     'jquery',
     '/common/common-interface.js',
-    '/common/common-ui-elements.js',
     '/common/hyperscript.js',
     '/common/common-icons.js',
-    '/common/common-util.js',
-], function ($, UI, UIElements, h, Icons, Util) {
+], function ($, UI, h, Icons) {
     //var ChainPad = window.ChainPad;
     var History = {};
 
@@ -116,11 +114,9 @@ define([
         var sframeChan = common.getSframeChannel();
         History.readOnly = common.getMetadataMgr().getPrivateData().readOnly || !common.isLoggedIn();
 
-        if (!config.onlyoffice || !config.setHistory || !config.onCheckpoint || !config.onPatch || !config.makeSnapshot) {
+        if (!config.onlyoffice || !config.setHistory || !config.onCheckpoint || !config.onPatch) {
             throw new Error("Missing config element");
         }
-
-        const metadataMgr = common.getMetadataMgr();
 
         const ooMessages = {};
 
@@ -132,33 +128,26 @@ define([
 
         let cpIdx = sortedCp.length - 1;
         let msgIdx = 0;
-        let loading = true;
 
-        const getCpId = () => {
-            return sortedCp[cpIdx] || 0;
-        };
-        const getCpMsgs = () => {
-            return ooMessages[getCpId()] || [];
-        };
-        const getCurrentMsg = () => {
-            const msgs = getCpMsgs();
-            return msgs[msgIdx];
-        };
-        const getCurrentVersion = () => {
-            return `${getCpId()}.${msgIdx}`;
-        };
+        const onClose = function () { config.setHistory(false); };
+        const onRevert = function () { config.onRevert(); };
 
-        const loadMessages = () => {
+        // JezoDrive: the same bar as in the other apps
+        // (sframe-common-history.js): Older | slider | Newer, the date of
+        // the version shown, Restore and Close. A version is the end of an
+        // editing session (changes by the same person less than 2 minutes
+        // apart), across all checkpoints; older checkpoints load when the
+        // oldest loaded version is reached. This replaced the checkpoint
+        // dropdown ("0.x"), the one-change arrows, Snapshot and Share.
+        const cpAt = (c) => sortedCp[c] || 0;
+        const loadMessages = (c = cpIdx) => {
             return new Promise((resolve, reject) => {
-                let cpId = getCpId();
-
+                let cpId = cpAt(c);
                 if (Array.isArray(ooMessages[cpId])) {
                     return void resolve(ooMessages[cpId]);
                 }
-
                 let currentCp = hashes[cpId];
-                let nextCp = hashes[sortedCp[cpIdx + 1]];
-
+                let nextCp = hashes[sortedCp[c + 1]];
                 History.loadHistoryData({
                     sframeChan,
                     mainRtChannel, hashes, sortedCp, currentCp, nextCp
@@ -170,378 +159,203 @@ define([
             });
         };
 
-        let $version, $share, $timeline;
-        let $next, $prev;
         const $hist = $toolbar.find('.cp-toolbar-history');
-        $hist.addClass('cp-smallpatch');
-        $hist.addClass('cp-history-oo');
+        $hist.addClass('cp-history-oo jd-hist');
         const $bottom = $toolbar.find('.cp-toolbar-bottom');
         const Messages = common.Messages;
-
-        const onClose = function () { config.setHistory(false); };
-        const onRevert = function () {
-            config.onRevert();
-        };
-
 
         config.setHistory(true);
         $hist.html('').css('display', 'flex');
         $bottom.hide();
 
-        const updateNavButtons = () => {
-            const max = getCpMsgs().length - 1;
+        const GAP = 2 * 60 * 1000;
+        const minCp = mainRtChannel ? -1 : 0;
+        let oldestCp = cpIdx; // oldest checkpoint loaded
+        let versions = []; // { c, m, t }: checkpoint index, message index, time
+        const timeOf = (x) => {
+            const t = x ? +new Date(x) : 0;
+            return isNaN(t) ? 0 : t;
+        };
+        const buildVersions = () => {
+            const flat = [];
+            for (let c = oldestCp; c <= sortedCp.length - 1; c++) {
+                const msgs = ooMessages[cpAt(c)] || [];
+                // A checkpoint itself (an imported file, for example) is a
+                // version when no change leads to it
+                const before = ooMessages[cpAt(c - 1)];
+                if (hashes[cpAt(c)] && (c === minCp || (before && before.length <= 1))) {
+                    flat.push({ c, m: 0, t: timeOf(hashes[cpAt(c)].time), start: true });
+                }
+                for (let m = 1; m < msgs.length; m++) {
+                    flat.push({ c, m, t: timeOf(msgs[m]?.time), a: msgs[m]?.author });
+                }
+            }
+            versions = flat.filter((v, i) => {
+                const n = flat[i + 1];
+                return !n || v.start || n.a !== v.a || !v.t || !n.t || n.t - v.t > GAP;
+            });
+            const lastC = sortedCp.length - 1;
+            const lastMsgs = ooMessages[cpAt(lastC)] || [];
+            const lastM = Math.max(0, lastMsgs.length - 1);
+            const last = versions[versions.length - 1];
+            if (!last || last.c !== lastC || last.m !== lastM) {
+                versions.push({ c: lastC, m: lastM, t: timeOf(lastMsgs[lastM]?.time || hashes[cpAt(lastC)]?.time || ctime) });
+            }
+        };
 
-            if (msgIdx <= 0) {
-                $prev.prop('disabled', 'disabled');
+        // Show checkpoint c at message m in the editor
+        const goTo = (c, m) => {
+            if (c === cpIdx && m === msgIdx) { return; }
+            const msgs = ooMessages[cpAt(c)] || [];
+            if (c === cpIdx && m > msgIdx) {
+                for (let j = msgIdx + 1; j <= m; j++) {
+                    if (msgs[j]) { config.onPatch(msgs[j]); }
+                }
             } else {
-                $prev.prop('disabled', '');
+                config.onPatchBack(hashes[cpAt(c)] || {}, msgs.slice(1, m + 1));
             }
+            cpIdx = c;
+            msgIdx = m;
+        };
 
-            if (msgIdx >= max) {
-                $next.prop('disabled', 'disabled');
-            } else {
-                $next.prop('disabled', '');
+        const older = h('button.btn.jd-hist-older', { type: 'button', title: Messages.history_prev }, [
+            Icons.get('history-prev'), h('span', Messages.jd_hist_older)
+        ]);
+        const newer = h('button.btn.jd-hist-newer', { type: 'button', title: Messages.history_next }, [
+            h('span', Messages.jd_hist_newer), Icons.get('history-next')
+        ]);
+        const slider = h('input.jd-hist-slider', {
+            type: 'range', min: 0, max: 0, step: 1, value: 0,
+            'aria-label': Messages.jd_hist_versions
+        });
+        const when = h('span.jd-hist-when');
+        const restore = h('button.btn.btn-primary.jd-hist-restore', {
+            type: 'button', title: Messages.history_restoreTitle
+        }, [ Icons.get('history-restore'), h('span', Messages.history_restore) ]);
+        const close = h('button.btn.jd-hist-close', { type: 'button', title: Messages.history_closeTitle }, [
+            Icons.get('close'), h('span', Messages.history_close)
+        ]);
+        const spin = h('span.jd-hist-loading', { style: 'display: none;' }, [
+            Icons.get('loading', { class: 'cp-loadmore-loading' })
+        ]);
+        $hist.append([
+            h('div.jd-hist-nav', [ older, h('div.jd-hist-mid', [
+                slider, h('div.jd-hist-label', { 'aria-live': 'polite' }, [ when ])
+            ]), newer ]),
+            h('div.jd-hist-actions', [ spin, restore, close ])
+        ]);
+
+        const fmt = (t) => {
+            if (!t) { return ''; }
+            const d = new Date(t);
+            const opts = { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' };
+            if (d.getFullYear() !== new Date().getFullYear()) { opts.year = 'numeric'; }
+            try { return d.toLocaleString(Messages._languageUsed || undefined, opts); }
+            catch (e) { return d.toLocaleString(); }
+        };
+
+        let pos = 0;
+        let timer;
+        let loadingOlder = false;
+        const flush = () => {
+            if (!timer) { return; }
+            clearTimeout(timer);
+            timer = undefined;
+            const v = versions[pos];
+            if (v) { goTo(v.c, v.m); }
+        };
+        let show;
+        const loadOlder = () => {
+            if (loadingOlder || oldestCp <= minCp) { return; }
+            loadingOlder = true;
+            $(spin).show();
+            const keep = versions[pos];
+            loadMessages(oldestCp - 1).then(() => {
+                oldestCp--;
+                buildVersions();
+                let nv = versions.findIndex(v => v.c === keep.c && v.m === keep.m);
+                show(nv === -1 ? 0 : nv, true);
+            }).catch(err => {
+                console.error(err);
+                oldestCp = minCp; // stop trying
+                show(pos, true);
+            }).finally(() => {
+                loadingOlder = false;
+                $(spin).hide();
+            });
+        };
+        // v: index in versions; same: only refresh the bar
+        show = (v, same) => {
+            if (!versions.length) { return; }
+            v = Math.max(0, Math.min(versions.length - 1, v));
+            const changed = v !== pos;
+            pos = v;
+            const ver = versions[v];
+            const latest = v === versions.length - 1;
+            slider.max = String(versions.length - 1);
+            slider.value = String(v);
+            $(when).text((latest ? Messages.jd_hist_current + ' · ' : '') + fmt(ver.t));
+            older.disabled = v === 0 && oldestCp <= minCp;
+            newer.disabled = latest;
+            restore.disabled = latest || History.readOnly;
+            if (changed && !same) {
+                // Dragging the slider: load the version once it stops
+                clearTimeout(timer);
+                timer = setTimeout(flush, 350);
             }
+            if (v === 0) { loadOlder(); }
         };
 
-        const updateTimeline = () => {
-            $timeline.empty();
-            const msgs = getCpMsgs();
-            const cp = hashes[getCpId()];
-
-            const md = Util.clone(metadataMgr.getMetadata());
-            const snapshots = md?.snapshots || {};
-
-            const els = msgs.map((msg, i) => {
-                const selected = i === msgIdx;
-                const selClass = selected ? '.cp-selected' : '';
-                const content = selected ? Icons.get('chevron-down', {})
-                                         : undefined;
-                let title = `${getCpId()}.${i}`;
-
-                const s = snapshots[title];
-
-                if (msg?.time) {
-                    title += ' - ' + new Date(msg.time).toLocaleString();
-                } else if (i === 0 && cp?.time) {
-                    title += ' - ' + new Date(cp.time).toLocaleString();
-                }
-
-                let snap;
-                if (s) {
-                    if (s?.title) { title += `\n${Util.fixHTML(s.title)}`; }
-                    snap = Icons.get('snapshot', {'data-snapshot': '1'});
-                }
-
-                return h('span.cp-history-bar-el'+selClass, {
-                    title,
-                    'data-msg': i
-                }, [content, snap]);
-            });
-            $timeline.append(els);
-
-            updateNavButtons();
+        var onKeyDown, onKeyUp;
+        var closeUI = function () {
+            clearTimeout(timer);
+            $hist.hide().removeClass('jd-hist');
+            $bottom.show();
+            $(window).trigger('resize');
+            $(window).off('keydown', onKeyDown);
+            $(window).off('keyup', onKeyUp);
         };
 
-        const hideVersion = () => {
-            $version[0].classList.add('cp-hidden');
+        $(older).click(() => { show(pos - 1); });
+        $(newer).click(() => { show(pos + 1); });
+        $(slider).on('input change', () => { show(Number(slider.value)); });
+        onKeyDown = function (e) {
+            if (e.target === slider) { return; }
+            var p = function () { e.preventDefault(); };
+            if (e.which === 37) { p(); return void show(pos - 1); } // Left
+            if (e.which === 39) { p(); return void show(pos + 1); } // Right
+            if (e.which === 27) { p(); return void $(close).click(); }
         };
-        const showVersion = () => {
-            const patch = getCurrentMsg();
-            if (!patch) { return $version.hide(); }
-            const time = new Date(patch?.time).toLocaleString();
-            $version.text(`${getCurrentVersion()} - ${time}`).show();
-            $version[0].classList.remove('cp-hidden');
-        };
+        onKeyUp = function (e) { e.stopPropagation(); };
+        $(window).on('keydown', onKeyDown).on('keyup', onKeyUp).focus();
 
-        const prev = (i = 1) => {
-            if ((msgIdx - i) < 0) { loading = false; return; }
-            msgIdx -= i;
-            const msgs = getCpMsgs().slice(1, (msgIdx + 1));
-            const cp = hashes[getCpId()] || {};
-            config.onPatchBack(cp, msgs);
-            loading = false;
-
-            showVersion();
-            updateTimeline();
-        };
-        const next = (i = 1) => {
-            const max = getCpMsgs().length - 1;
-            if (msgIdx > (max - i)) { return; }
-            for (let j = 0; j < i; j++) {
-                msgIdx++;
-                const msg = getCurrentMsg();
-                if (msg) { config.onPatch(msg); }
-            }
-            showVersion();
-            updateTimeline();
-        };
-
-        // Dropdown to select checkpoint (or "major version")
-        const makeDropdown = ($dropdown) => {
-            const all = sortedCp.slice();
-            if (mainRtChannel) { all.unshift(0); }
-            const options = all.map((id, idx) => {
-                const cp = hashes[id] || {};
-                let time = '';;
-                let t = cp?.time || (idx === 0 && id === 0 && ctime);
-                if (t) { time = ` - ${new Date(t).toLocaleString()}`; }
-                return {
-                    tag: 'a',
-                    attributes: {
-                        'class': 'cp-history-major-version',
-                        'data-value': idx,
-                    },
-                    content: `${id}.x` + time
-                };
-            });
-            const dropdownConfig = {
-                text: `${getCpId()}.x`, // Button initial text
-                options, // Entries displayed in the menu
-                isSelect: true,
-                caretDown: true,
-                smallContent: true,
-                buttonCls: 'btn btn-default small'
-            };
-            const dd = UIElements.createDropdown(dropdownConfig);
-            if (mainRtChannel) { dd.setValue(cpIdx + 1); }
-            else { dd.setValue(cpIdx); }
-            dd.onChange.reg((id, idx) => {
-                loading = true;
-                dd.find('> button').attr('disabled', 'disabled');
-
-                if (!mainRtChannel) { cpIdx = idx; }
-                else {
-                    cpIdx = idx - 1; // -1 because we've added "0" to the list
-                }
-
-                hideVersion();
-
-                loadMessages().then(() => {
-                    loading = false;
-                    dd.find('> button').removeAttr('disabled');
-
-                    msgIdx = 0;
-                    showVersion();
-                    updateTimeline();
-
-                    const cp = hashes[getCpId()];
-                    config.onCheckpoint(cp);
-                });
-            });
-
-            $dropdown.empty().append([
-                h('span', Messages.oo_version),
-                dd
-            ]);
-        };
-
-        // Create the history toolbar
-        var display = function () {
-            $hist.html('');
-
-            const _next = h('button.cp-toolbar-history-next', { title: Messages.history_next }, [
-                Icons.get('history-next'),
-            ]);
-            const _prev = h('button.cp-toolbar-history-previous', { title: Messages.history_prev }, [
-                Icons.get('history-prev')
-            ]);
-            $prev = $(_prev);
-            $next = $(_next);
-
-            var version = h('div.cp-history-version-time');
-            $version = $(version);
-            var dropdown = h('div.cp-history-version-select');
-            var $dropdown = $(dropdown);
-
-            var line = h('span.cp-history-timeline-patch');
-            $timeline = $(line);
-
-            var pos = h('span.cp-history-snapshots');
-
-            var timeline = h('div.cp-toolbar-history-timeline', [
-                h('div.cp-history-timeline-line', [
-                    h('span.cp-history-timeline-container', [
-                        h('span.cp-history-timeline-bar', [
-                            line
-                        ]),
-                        pos
-                    ])
-                ]),
-                h('div.cp-history-timeline-actions', [
-                    h('span.cp-history-timeline-prev', [
-                        _prev
-                    ]),
-                    h('div.cp-history-version', [
-                        dropdown,
-                        version,
-                    ]),
-                    h('span.cp-history-timeline-next', [
-                        _next
-                    ])
-                ])
-            ]);
-
-            var snapshot = h('button', {
-                title: Messages.snapshots_new,
-                class: 'cp-history-create-snapshot'
-            }, [
-                Icons.get('snapshot')
-            ]);
-            var share = h('button', { title: Messages.history_shareTitle }, [
-                Icons.get('share'),
-                h('span', Messages.shareButton)
-            ]);
-            var restore = h('button', {
-                title: Messages.history_restoreTitle,
-            }, [
-                Icons.get('history-restore'),
-                h('span', Messages.history_restore)
-            ]);
-            var close = h('button', { title: Messages.history_closeTitle }, [
-                Icons.get('close'),
-                h('span', Messages.history_close)
-            ]);
-            var actions = h('div.cp-toolbar-history-actions', [
-                h('span.cp-history-actions-first', [
-                    snapshot,
-                    share
-                ]),
-                h('span.cp-history-actions-last', [
-                    restore,
-                    close
-                ])
-            ]);
-
-            if (History.readOnly) {
-                snapshot.disabled = true;
-                restore.disabled = true;
-            }
-
-            $share = $(share);
-            $hist.append([timeline, actions]);
-
-            makeDropdown($dropdown);
-
-            var onKeyDown, onKeyUp;
-            var closeUI = function () {
-                $hist.hide();
-                $bottom.show();
-                $(window).trigger('resize');
-                $(window).off('keydown', onKeyDown);
-                $(window).off('keyup', onKeyUp);
-            };
-
-            // Push one patch
-            $next.click(function () {
-                if (loading) { return; }
-                next();
-            });
-            $prev.click(function () {
-                if (loading) { return; }
-                loading = true;
-                prev();
-            });
-
-            // XXX
-            onKeyDown = function (e) {
-                var p = function () { e.preventDefault(); };
-                if ([38, 39].indexOf(e.which) >= 0) { p(); return $next.click(); } // Right
-                if (e.which === 27) { p(); return $(close).click(); }
-            };
-            onKeyUp = function (e) { e.stopPropagation(); };
-            $(window).on('keydown', onKeyDown).on('keyup', onKeyUp).focus();
-
-            $timeline.on('click', '.cp-history-bar-el', (ev) => {
-                let target = ev.target;
-                if (!target) { return; }
-                if (!target.classList.contains('cp-history-bar-el')) {
-                    target = $(target).closest('.cp-history-bar-el')[0];
-                }
-                const attr = target?.attributes?.getNamedItem('data-msg');
-                const idx = Number(attr?.value || 0);
-                if (idx > msgIdx) {
-                    return void next(idx - msgIdx);
-                }
-                if (idx < msgIdx) {
-                    return void prev(msgIdx - idx);
-                }
-            });
-
-            // Versioned link
-            $share.click(function () {
-                common.getSframeChannel().event('EV_SHARE_OPEN', {
-                    versionHash: getCurrentVersion()
-                });
-            });
-            $(snapshot).click(function () {
-                var input = h('input', {
-                    placeholder: Messages.snapshots_placeholder
-                });
-                var $input = $(input);
-                var content = h('div', [
-                    h('h5', Messages.snapshots_new),
-                    input
-                ]);
-
-                var buttons = [{
-                    className: 'cancel',
-                    name: Messages.filePicker_close,
-                    onClick: function () {},
-                    keys: [27],
-                }, {
-                    className: 'primary',
-                    iconClass: 'snapshot',
-                    name: Messages.snapshots_new,
-                    onClick: function () {
-                        var val = $input.val();
-                        if (!val) { return true; }
-                        const patch = getCurrentMsg();
-                        config.makeSnapshot(val, function (err) {
-                            if (err) { return; }
-                            $input.val('');
-                            UI.log(Messages.saved);
-                        }, {
-                            hash: getCurrentVersion(),
-                            time: patch?.time || +new Date()
-                        });
-                    },
-                    keys: [13],
-                }];
-
-                UI.openCustomModal(UI.dialog.customModal(content, {buttons: buttons }));
-                setTimeout(function () {
-                    $input.focus();
-                });
-            });
-
-            // Close & restore buttons
-            $(close).click(function () {
-                History.loading = false;
-                onClose();
+        $(close).click(function () {
+            History.loading = false;
+            onClose();
+            closeUI();
+        });
+        $(restore).click(function () {
+            flush();
+            UI.confirm(Messages.history_restorePrompt, function (yes) {
+                if (!yes) { return; }
                 closeUI();
+                History.loading = false;
+                onRevert();
+                UI.log(Messages.history_restoreDone);
             });
-            $(restore).click(function () {
-                UI.confirm(Messages.history_restorePrompt, function (yes) {
-                    if (!yes) { return; }
-                    closeUI();
-                    History.loading = false;
-                    onRevert();
-                    UI.log(Messages.history_restoreDone);
-                });
-            });
-        };
+        });
 
-        // Build UI
-        display();
-
-        // Load initial state
+        // Load the latest checkpoint; the editor already shows its end
+        older.disabled = newer.disabled = restore.disabled = true;
         loadMessages().then((msgs) => {
-            loading = false;
             msgIdx = msgs.length - 1;
-            showVersion();
-            updateTimeline();
-        }).catch(err => { console.error(err); });
+            buildVersions();
+            pos = versions.length - 1;
+            show(pos, true);
+        }).catch(err => {
+            console.error(err);
+            UI.warn(Messages.error);
+        });
     };
 
     return History;
