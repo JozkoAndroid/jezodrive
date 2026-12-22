@@ -108,12 +108,13 @@ class Drive {
                 const el = folder[name];
                 if (uo.isFolder(el)) { return void walk(el, path.concat(name)); }
                 if (typeof el !== 'number' && typeof el !== 'string') { return; }
-                const data = (proxy.filesData || {})[el] || (proxy.static || {})[el];
+                const link = !(proxy.filesData || {})[el] && (proxy.static || {})[el]; // a saved web link
+                const data = (proxy.filesData || {})[el] || link;
                 if (!data) { return; }
                 const href = this._decrypt(uo, data.href) || data.roHref || data.href;
                 if (!href) { return; }
-                let app = '';
-                try { app = Hash.parsePadUrl(href).type; } catch (e) { /* unknown */ }
+                let app = link ? 'link' : '';
+                if (!link) { try { app = Hash.parsePadUrl(href).type || 'unknown'; } catch (e) { app = 'unknown'; } }
                 out.push({
                     id: String(el), title: data.title || data.filename || 'Untitled', app,
                     path: path.join('/'), atime: data.atime || data.ctime || 0,
@@ -173,6 +174,7 @@ class Drive {
 
     async read(ref) {
         const doc = await this.resolve(ref);
+        if (doc.app === 'link') { return { id: doc.id, path: doc.path, title: doc.title, type: 'link', text: `Saved link: ${doc.href}`, links: {} }; }
         if (doc.app === 'file') { return this._readFile(doc); }
         if (OFFICE_APPS.includes(doc.app)) { return this._readOffice(doc); }
         this._checkApp(doc.app);

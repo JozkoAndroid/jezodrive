@@ -27,7 +27,7 @@ const INSTRUCTIONS = `JezoDrive is the owner's document drive (a CryptPad server
 - Rich text, kanban and Word are shown as Markdown. Formatting Markdown cannot express (colours, alignment, images) is kept by edit_document but lost by write_document.
 - When you create a document, give the owner its edit link. Share the view link only if they ask for one.`;
 
-const LABEL = { slide: 'slides', code: 'markdown/code', pad: 'richtext', kanban: 'kanban', file: 'uploaded file', doc: 'word', sheet: 'excel', presentation: 'powerpoint' };
+const LABEL = { slide: 'slides', code: 'markdown/code', pad: 'richtext', kanban: 'kanban', file: 'uploaded file', link: 'link', doc: 'word', sheet: 'excel', presentation: 'powerpoint' };
 const CREATE_TYPES = F.TYPES.concat(Object.keys(Office.APP_OF));
 const day = (t) => (t ? new Date(t).toISOString().slice(0, 10) : '');
 
