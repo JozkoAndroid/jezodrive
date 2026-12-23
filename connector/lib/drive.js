@@ -93,6 +93,8 @@ class Drive {
     async _synced(rt) {
         const chain = rt.realtime;
         if (!chain) { return; }
+        // send now: ChainPad otherwise waits a random 0-600 ms first
+        try { if (chain.getAuthDoc() !== chain.getUserDoc()) { chain.sync(); } } catch (e) { /* the timer sends it */ }
         await withTimeout(new Promise((res) => setTimeout(() => {
             if (chain.getAuthDoc() === chain.getUserDoc()) { return res(); }
             chain.onSettle(res);
@@ -141,7 +143,7 @@ class Drive {
             if (!doc) { throw new Error(`No document with id ${r} in the Claude folder. List the documents again.`); }
             return Object.assign({}, doc, { hash: Hash.parsePadUrl(doc.href).hash });
         }
-        if (r.indexOf('#') === -1) { throw new Error('Give a document id from list_documents or a full document link.'); }
+        if (r.indexOf('#') === -1) { return this._byTitle(r); }
         let url;
         try { url = new URL(r, this.origin); } catch (e) { throw new Error('This is not a valid link.'); }
         if (url.origin !== new URL(this.origin).origin) {
@@ -157,9 +159,28 @@ class Drive {
         return { id: null, app: parsed.type, href: url.pathname + url.hash, hash: parsed.hash, title: '', path: null, editable: Pads.canEdit(parsed.hash) };
     }
 
+    // A title or part of one: the one document it names, else an error that
+    // lists the candidates (so Claude needs no list_documents call first).
+    async _byTitle(r) {
+        const q = r.replace(/^["'“„«]+|["'”“»]+$/g, '').trim().toLowerCase();
+        if (!q) { throw new Error('Give a document id, title or link.'); }
+        const all = await this.list();
+        const name = (d) => String(d.title || '').toLowerCase();
+        const full = (d) => (d.path ? `${d.path}/${d.title}` : String(d.title || '')).toLowerCase();
+        const bare = (s) => s.replace(/\.[a-z0-9]{2,5}$/, '');
+        let hits = all.filter((d) => name(d) === q || full(d) === q || bare(name(d)) === q);
+        if (!hits.length) { hits = all.filter((d) => full(d).includes(q)); }
+        if (hits.length === 1) { return Object.assign({}, hits[0], { hash: Hash.parsePadUrl(hits[0].href).hash }); }
+        if (!hits.length) { throw new Error(`No document called "${r}" in the Claude folder. Check the title with list_documents, or ask the owner for its link.`); }
+        const rows = hits.slice(0, 10).map((d) => `${d.id} | ${d.app} | ${d.title}${d.path ? ` | ${d.path}` : ''}`);
+        throw new Error(`"${r}" fits ${hits.length} documents; ask the owner which one if unsure, then use its id:\n${rows.join('\n')}${hits.length > 10 ? '\n...' : ''}`);
+    }
+
     _checkApp(app) {
         if (!F.SUPPORTED_APPS.includes(app)) {
-            if (app === 'file') { throw new Error('Uploaded files can be read but not changed. Create a new document instead.'); }
+            if (app === 'file') {
+                throw new Error('This is an uploaded file: it can be read, not changed. If it is a Word, Excel or PowerPoint file, the owner opens it once in JezoDrive (one click), which turns it into an editable document in the same folder with all its formatting; then change that one. Otherwise create a new document from its text.');
+            }
             throw new Error(`This is a ${app || 'unknown'} document; Claude can read and write slides, Markdown, code, rich text, kanban, diagrams, Word, Excel and PowerPoint documents, and read uploaded files.`);
         }
     }
@@ -223,7 +244,7 @@ class Drive {
         const doc = await this.resolve(ref);
         this._fileCache.delete(`office:${doc.hash}`);
         await fn(await this.network(), doc);
-        if (doc.id) { await this._touch(doc.id); }
+        if (doc.id) { this._touch(doc.id); } // the "last change" date, in the background
         return doc;
     }
 
@@ -236,7 +257,7 @@ class Drive {
             return JSON.stringify(fn(doc.app, F.parse(raw)));
         });
         if (missing) { throw new Error('This document is empty or does not exist any more.'); }
-        if (doc.id) { await this._touch(doc.id); }
+        if (doc.id) { this._touch(doc.id); } // the "last change" date, in the background
         return doc;
     }
 

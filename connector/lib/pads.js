@@ -69,6 +69,8 @@ const open = (network, hash, update) => new Promise((resolve, reject) => {
             try { next = update(doc); } catch (e) { return void finish(e); }
             if (typeof next !== 'string' || next === doc) { return void finish(null, doc); }
             chain.contentUpdate(next);
+            // send now: ChainPad otherwise waits a random 0-600 ms first
+            try { chain.sync(); } catch (e) { /* the timer sends it */ }
             waitSync(chain, () => {
                 const stored = chain.getAuthDoc();
                 try { chain.abort(); } catch (e) { /* ignore */ }

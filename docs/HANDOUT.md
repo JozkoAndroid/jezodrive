@@ -44,6 +44,9 @@ What Claude can do with it:
 - Read uploaded PDF, Word, PowerPoint, Excel, OpenDocument, text and image
   files there.
 - Check a slide deck and look at pictures of its slides (bigger server too).
+- Find a document by its title: say "change my Sticker table" and Claude
+  opens it directly. It opens only documents you name or link, and creates
+  new ones only when you ask.
 - Open any other document whose link you paste into the chat.
 - It cannot delete anything, and it sees nothing else in your drive.
 
@@ -52,6 +55,10 @@ browser: that is what stops the server from reading your files, and it
 also means the server cannot check it. The connector needs a password it
 can check. Being separate also limits the risk: it opens only the Claude
 folder, and you can change or cancel it without touching your account.
+
+**No questions each time.** Claude asks once per tool (five tools) before
+it uses JezoDrive. In Claude: Settings > Connectors > JezoDrive, set the
+tools to "Always allow" and it never asks again.
 
 **Stable.** It stays signed in through updates and restarts (the sign-in
 is saved on the server, and an update restarts the connector only when its

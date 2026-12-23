@@ -1,7 +1,8 @@
 # JezoDrive slide format
 
 How to write Markdown slides for JezoDrive, for people and for Claude. The
-Claude connector (phase 4) gives Claude this guide.
+Claude connector gives Claude the basics in its tool description and this
+whole guide when it reads the document "slides guide".
 
 ## Basics
 

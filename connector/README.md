@@ -139,13 +139,21 @@ Claude stays signed in. The sign-in lasts 60 days from the last use.
 
 | Tool | What it does |
 | --- | --- |
-| `list_documents` | Lists the folder, newest first. Can filter by title and search inside documents. |
-| `read_document` | Returns a document or uploaded file as text (or a picture), with its links. Long text comes in parts of 40,000 characters. |
-| `edit_document` | Replaces exact pieces of text. It is cheaper than rewriting. |
-| `write_document` | Replaces the whole text. Title and settings are kept. |
+| `list_documents` | Lists the folder, newest first. Can filter by title and search inside documents. Only needed to browse: every other tool takes a title. |
+| `read_document` | Returns a document or uploaded file as text (or a picture), with its links. Long text comes in parts of 40,000 characters. `slides guide` returns [`docs/slides-format.md`](../docs/slides-format.md). |
+| `edit_document` | `edits`: replaces exact pieces of text (the usual way). `text`: replaces the whole document; title and settings are kept, old versions stay in History. |
 | `create_document` | Creates slides, Markdown, code, rich text, a kanban board, a diagram (mind map or flowchart) or a Word, Excel or PowerPoint document. Can create it in a sub-folder. |
-| `check_slides` | Checks a deck against the slide guide, then renders it in the real slide app: which slides shrank or do not fit, which embeds failed. With `pictures`, also returns pictures of the slides. |
-| `slides_guide` | Returns [`docs/slides-format.md`](../docs/slides-format.md). |
+| `check_slides` | Optional: renders a deck in the real slide app (10 to 30 s): which slides shrank or do not fit, which embeds failed. With `pictures`, also returns pictures of the slides. |
+
+A document is named by its id, its link or its title (part of the title is
+enough when it fits one document; if it fits several, Claude gets the list).
+After slides are created or changed, the reply already carries the guide
+check (length, headings, themes, layouts), so no extra call is needed.
+
+Five tools, so Claude asks for at most five permissions. In Claude:
+Settings > Connectors > JezoDrive, set the tools to "Always allow" once and
+Claude never asks again. Claude is told to open only documents you name or
+link and to create documents only when you ask for one.
 
 Writes go through ChainPad with the same JSON merge the browser uses. If you
 type in a document while Claude edits it, both changes are kept.

@@ -95,7 +95,7 @@ const form = (o) => new URLSearchParams(o).toString();
     await step('MCP: tools and instructions', async () => {
         mcp = await connect(tokens.access_token);
         const { tools } = await mcp.listTools();
-        assert.deepStrictEqual(tools.map((t) => t.name).sort(), ['check_slides', 'create_document', 'edit_document', 'list_documents', 'read_document', 'slides_guide', 'write_document']);
+        assert.deepStrictEqual(tools.map((t) => t.name).sort(), ['check_slides', 'create_document', 'edit_document', 'list_documents', 'read_document']);
         assert.match(mcp.getInstructions(), /Claude" folder/);
     });
     let id;
@@ -104,26 +104,31 @@ const form = (o) => new URLSearchParams(o).toString();
         const out = await call('create_document', { type: 'slides', title: `E2E deck ${stamp}`, text: '# Hello\n\n- one\n\n---\n\n# Two', folder: 'E2E' });
         id = /id (\d+)/.exec(out)[1];
         assert.match(out, /Edit link: http/);
+        assert.match(out, /Slide check: 2 slides, no problems\./);
         assert.match(await call('list_documents', { query: stamp }), new RegExp(`${id} \\| slides \\| E2E deck`));
         const read = await call('read_document', { document: id });
         assert.match(read, /---\n# Hello\n\n- one\n\n---\n\n# Two$/);
+        // by title, without list_documents
+        assert.strictEqual(await call('read_document', { document: `E2E deck ${stamp}` }), read);
+        await assert.rejects(call('read_document', { document: 'no such title anywhere' }), /No document called/);
     });
     await step('MCP: edit, errors, write, search inside', async () => {
-        await call('edit_document', { document: id, edits: [{ old_text: '- one', new_text: '- one\n- two' }] });
+        assert.match(await call('edit_document', { document: id, edits: [{ old_text: '- one', new_text: '- one\n- two' }] }), /Saved 1 edit[\s\S]*Slide check: 2 slides, no problems/);
+        await assert.rejects(call('edit_document', { document: id }), /either edits/);
         assert.match(await call('read_document', { document: id }), /- one\n- two/);
         await assert.rejects(call('edit_document', { document: id, edits: [{ old_text: 'missing text', new_text: 'x' }] }), /not found/);
         await assert.rejects(call('read_document', { document: 'https://evil.example/pad/#/2/pad/edit/abc/' }), /Only links from/);
-        await call('write_document', { document: id, text: `# Rewritten ${stamp}\n\nunique-marker-${stamp}` });
+        await call('edit_document', { document: id, text: `# Rewritten ${stamp}\n\nunique-marker-${stamp}` });
         assert.match(await call('list_documents', { query: `unique-marker-${stamp}`, search_text: true }), /unique-marker/);
-        assert.match(await call('slides_guide', {}), /JezoDrive slide format/);
+        assert.match(await call('read_document', { document: 'slides guide' }), /JezoDrive slide format/);
         assert.match(await call('check_slides', { document: id }), /1 slide\. Guide check: no problems\./);
-        await call('write_document', { document: id, text: '<!-- theme: neon -->\n# A\n\n---\n\nno heading here' });
+        assert.match(await call('edit_document', { document: id, text: '<!-- theme: neon -->\n# A\n\n---\n\nno heading here' }), /Slide check, 2 problems/);
         assert.match(await call('check_slides', { document: id }), /unknown theme "neon"[\s\S]*Slide 2: has no "# " heading/);
     });
     if (process.env.JD_RENDER !== 'off') {
         await step('MCP: check_slides renders, measures and pictures slides', async () => {
             const long = Array.from({ length: 16 }, (_, i) => `- Point ${i + 1} with quite a few words in it`).join('\n');
-            await call('write_document', { document: id, text: `# Short\n\n---\n\n# Long\n\n${long}\n\n---\n\n# Embed\n\n\`\`\`embed 40\n<p id="p">ok</p><script>nope();</script>\n\`\`\`` });
+            await call('edit_document', { document: id, text: `# Short\n\n---\n\n# Long\n\n${long}\n\n---\n\n# Embed\n\n\`\`\`embed 40\n<p id="p">ok</p><script>nope();</script>\n\`\`\`` });
             const r = await mcp.callTool({ name: 'check_slides', arguments: { document: id, pictures: true, slides: [1, 2] } });
             const text = r.content.filter((c) => c.type === 'text').map((c) => c.text).join('\n');
             assert.ok(!r.isError, text);
