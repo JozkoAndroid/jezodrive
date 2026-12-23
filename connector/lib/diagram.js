@@ -1,0 +1,693 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Diagram documents (draw.io, stored by CryptPad as x2js JSON of the
+// mxfile XML) as text Claude reads and writes:
+// - a mind map is a Markdown outline: "# Centre", "- Branch", "  - Sub"
+//   (Mermaid "mindmap" text works too);
+// - anything else is a Mermaid flowchart: "flowchart TD", "A[Box] --> B{Question?}".
+// Writing lays the diagram out again; edits change label text and keep the layout.
+'use strict';
+
+// ---------- the stored JSON ----------
+
+const arr = (v) => (v === undefined || v === null || v === '' ? [] : (Array.isArray(v) ? v : [v]));
+const str = (v) => (v === undefined || v === null ? '' : String(v));
+
+const EMPTY_MODEL = {
+    _dx: 1200, _dy: 800, _grid: 1, _gridSize: 10, _guides: 1, _tooltips: 1, _connect: 1, _arrows: 1,
+    _fold: 1, _page: 1, _pageScale: 1, _pageWidth: 827, _pageHeight: 1169, _math: 0, _shadow: 0,
+};
+const newId = (n) => `jd${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`.slice(0, 14) + (n === undefined ? '' : `-${n}`);
+
+const pagesOf = (obj) => arr(obj && obj.mxfile && obj.mxfile.diagram);
+const modelOf = (page) => (page && typeof page.mxGraphModel === 'object' ? page.mxGraphModel : null);
+
+// Every cell of a page, with UserObject/object wrappers unpacked
+const cellsOf = (page) => {
+    const model = modelOf(page);
+    const root = model && model.root;
+    if (!root || typeof root !== 'object') { return []; }
+    const out = [];
+    arr(root.mxCell).forEach((c) => { if (c && typeof c === 'object') { out.push({ cell: c, label: str(c._value), wrap: null }); } });
+    ['UserObject', 'object'].forEach((k) => arr(root[k]).forEach((w) => {
+        if (!w || typeof w !== 'object' || typeof w.mxCell !== 'object') { return; }
+        out.push({ cell: Object.assign({}, w.mxCell, { _id: w._id }), label: str(w._label), wrap: w });
+    }));
+    return out;
+};
+
+// ---------- labels: draw.io HTML <-> plain text ----------
+
+const ENT = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
+const decode = (s) => s.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, e) => {
+    if (e[0] === '#') { const n = e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10); return Number.isFinite(n) ? String.fromCodePoint(n) : m; }
+    return Object.prototype.hasOwnProperty.call(ENT, e.toLowerCase()) ? ENT[e.toLowerCase()] : m;
+});
+const isHtml = (style) => /(^|;)html=1(;|$)/.test(str(style));
+const plain = (label, style) => {
+    let s = str(label);
+    if (isHtml(style) || /<(br|div|p|span|b|i|font)\b/i.test(s)) {
+        s = decode(s.replace(/<br\s*\/?>/gi, '\n').replace(/<\/(div|p|li)>/gi, '\n').replace(/<[^>]*>/g, ''));
+    }
+    return s.replace(/[ \t\u00a0]+/g, ' ').replace(/\s*\n\s*/g, '\n').trim();
+};
+const escHtml = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const htmlLabel = (text) => escHtml(text).replace(/\n/g, '<br>');
+
+// ---------- text -> tree / graph ----------
+
+const inlinePlain = (s) => String(s)
+    .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/(\*\*|__)(.+?)\1/g, '$2').replace(/(^|[^*\w])[*_]([^*_]+)[*_](?=$|[^*\w])/g, '$1$2')
+    .replace(/`([^`]*)`/g, '$1').replace(/<br\s*\/?>/gi, '\n').trim();
+
+const indentOf = (line) => line.replace(/\t/g, '    ').match(/^ */)[0].length;
+
+// Indented lines to a tree: [{text, kids}], deeper indent = child
+const treeFromIndented = (items) => {
+    const top = { kids: [] };
+    const stack = [{ indent: -1, node: top }];
+    items.forEach(({ indent, text }) => {
+        while (stack.length > 1 && stack[stack.length - 1].indent >= indent) { stack.pop(); }
+        const node = { text, kids: [] };
+        stack[stack.length - 1].node.kids.push(node);
+        stack.push({ indent, node });
+    });
+    return top.kids;
+};
+
+// Markdown outline: "# Centre", "## Branch", "- item" (any depth)
+const parseOutline = (text, fallbackTitle) => {
+    const items = [];
+    let root = null;
+    let headDepth = 0;
+    String(text).split('\n').forEach((line) => {
+        if (!line.trim() || /^\s*(```|<!--)/.test(line) || /^\s*(---+|\*\*\*+)\s*$/.test(line)) { return; }
+        const h = /^\s*(#{1,6})\s+(.*)$/.exec(line);
+        if (h) {
+            const level = h[1].length;
+            if (level === 1 && !root) { root = inlinePlain(h[2]); headDepth = 0; return; }
+            headDepth = (level - 1) * 1000;
+            items.push({ indent: headDepth, text: inlinePlain(h[2]) });
+            return;
+        }
+        const b = /^(\s*)(?:[-*+]|\d+[.)])\s+(.*)$/.exec(line);
+        const body = b ? b[2] : line.trim();
+        items.push({ indent: headDepth + 1 + indentOf(b ? b[1] : line), text: inlinePlain(body) });
+    });
+    let kids = treeFromIndented(items.filter((i) => i.text));
+    if (!root) {
+        if (kids.length === 1) { return kids[0]; }
+        root = fallbackTitle || 'Mind map';
+    }
+    return { text: root, kids };
+};
+
+// Mermaid mindmap: indentation tree, node shapes stripped
+const MM_SHAPE = /^\s*(?:[\w-]+\s*)?(\(\(|\)\)|\(\-|\{\{|\(|\[|\))([\s\S]*?)(\)\)|\(\(|-\)|\}\}|\)|\]|\()\s*$/;
+const mindmapLabel = (s) => {
+    let t = s.replace(/:::[\w\s-]+$/, '').trim();
+    const m = MM_SHAPE.exec(t);
+    if (m) { t = m[2]; }
+    t = t.trim().replace(/^"([\s\S]*)"$/, '$1').replace(/^`([\s\S]*)`$/, '$1');
+    return inlinePlain(t);
+};
+const parseMermaidMindmap = (text, fallbackTitle) => {
+    const lines = String(text).split('\n');
+    const start = lines.findIndex((l) => /^\s*mindmap\s*$/.test(l));
+    const items = lines.slice(start + 1)
+        .filter((l) => l.trim() && !/^\s*(%%|::icon|```)/.test(l))
+        .map((l) => ({ indent: indentOf(l), text: mindmapLabel(l) }))
+        .filter((i) => i.text);
+    const kids = treeFromIndented(items);
+    if (kids.length === 1) { return kids[0]; }
+    return { text: fallbackTitle || 'Mind map', kids };
+};
+
+// Mermaid flowchart (and plain "A -> B" lines)
+const SHAPES = [
+    ['(((', ')))', 'circle'], ['((', '))', 'circle'], ['([', '])', 'stadium'], ['[[', ']]', 'subroutine'],
+    ['[(', ')]', 'database'], ['[/', '/]', 'parallelogram'], ['[\\', '\\]', 'parallelogram'], ['[/', '\\]', 'trapezoid'],
+    ['[\\', '/]', 'trapezoid'], ['{{', '}}', 'hexagon'], ['[', ']', 'box'], ['(', ')', 'round'], ['{', '}', 'decision'], ['>', ']', 'flag'],
+];
+const ID = /^[A-Za-z0-9_\u00c0-\uffff][\w\u00c0-\uffff]*/;
+const LINK = [
+    // with text in the middle: A-- text -->B, A-. text .->B, A== text ==>B
+    /^\s*(<?)(--|==|-\.)\s+([^\n]*?)\s+(-{2,}>|={2,}>|\.-+>|-{3,}|={3,}|\.-+)\s*/,
+    /^\s*(<?)(-{2,}>|={2,}>|-\.+-?>|-{3,}|={3,}|-\.+-|--[ox]|==[ox]|->)\s*(?:\|([^|]*)\|\s*)?/,
+];
+const SIMPLE_LINK = /\s*(<?(?:-{1,3}>|={2,3}>|-\.+->|-{3}|={3}))\s*(?:\|([^|]*)\|\s*)?/;
+const unentity = (s) => s.replace(/\u0001(\w+)\u0002/g, (m, n) => {
+    if (n === 'quot') { return '"'; }
+    if (n === 'amp') { return '&'; }
+    if (/^\d+$/.test(n)) { return String.fromCodePoint(Number(n)); }
+    return `#${n};`;
+});
+const parseNodeAt = (s, i, nodes, order) => {
+    const rest = s.slice(i);
+    const m = ID.exec(rest);
+    if (!m) { return null; }
+    let j = i + m[0].length;
+    const id = m[0];
+    let label = null;
+    let shape = null;
+    for (const [open, close, name] of SHAPES) {
+        if (!s.startsWith(open, j)) { continue; }
+        let k = j + open.length;
+        let text;
+        if (s[k] === '"' && s.indexOf(`"${close}`, k + 1) !== -1) {
+            const q = s.indexOf(`"${close}`, k + 1);
+            text = s.slice(k + 1, q);
+            k = q + 1;
+        } else {
+            const c = s.indexOf(close, k);
+            if (c === -1) { continue; }
+            text = s.slice(k, c);
+            k = c;
+        }
+        label = text;
+        shape = name;
+        j = k + close.length;
+        break;
+    }
+    if (!nodes.has(id)) { nodes.set(id, { id, label: id, shape: 'box' }); order.push(id); }
+    const n = nodes.get(id);
+    if (label !== null) { n.label = inlinePlain(unentity(label).replace(/\\n/g, '\n')); n.shape = shape; }
+    return { id, end: j };
+};
+const parseFlowchart = (text) => {
+    const lines = String(text).replace(/\r/g, '').split('\n');
+    let dir = 'TD';
+    const nodes = new Map();
+    const order = [];
+    const edges = [];
+    let started = false;
+    const statements = [];
+    lines.forEach((line) => {
+        const t = line.trim();
+        if (!t || /^(```|%%|<!--)/.test(t)) { return; }
+        const head = /^(flowchart|graph)\s*(TD|TB|BT|LR|RL)?\b/i.exec(t);
+        if (head && !started) { started = true; dir = (head[2] || 'TD').toUpperCase(); return; }
+        // Mermaid entities such as #quot; must not split the line at their ";"
+        t.replace(/#(\w+);/g, '\u0001$1\u0002').split(';').forEach((x) => { if (x.trim()) { statements.push(x.trim()); } });
+    });
+    statements.forEach((st) => {
+        if (/^(classDef|class|style|linkStyle|click|direction|subgraph|end)\b/.test(st)) { return; }
+        // plain "Text -> Text" lines (labels with spaces or no brackets)
+        if (!/[[({]/.test(st)) {
+            const parts = st.split(SIMPLE_LINK);
+            const names = parts.filter((x, k) => k % 3 === 0).map((x) => (x || '').trim());
+            if (parts.length >= 4 && names.some((x) => !ID.test(x) || ID.exec(x)[0] !== x)) {
+                const add = (x) => { if (x && !nodes.has(x)) { nodes.set(x, { id: x, label: inlinePlain(unentity(x)), shape: /\?$/.test(x) ? 'decision' : 'box' }); order.push(x); } };
+                names.forEach(add);
+                for (let k = 1; k + 2 < parts.length; k += 3) {
+                    const a = names[(k - 1) / 3];
+                    const b = names[(k + 2) / 3];
+                    const link = parts[k];
+                    if (a && b) { edges.push({ from: a, to: b, label: parts[k + 1] ? inlinePlain(parts[k + 1]) : '', arrow: />$/.test(link), dashed: /\./.test(link), thick: /=/.test(link), both: /^</.test(link) }); }
+                }
+                return;
+            }
+        }
+        let i = 0;
+        let left = [];
+        const group = () => {
+            const ids = [];
+            for (;;) {
+                while (st[i] === ' ') { i++; }
+                const n = parseNodeAt(st, i, nodes, order);
+                if (!n) { break; }
+                ids.push(n.id);
+                i = n.end;
+                const amp = /^\s*&\s*/.exec(st.slice(i));
+                if (!amp) { break; }
+                i += amp[0].length;
+            }
+            return ids;
+        };
+        left = group();
+        while (left.length && i < st.length) {
+            let m = null;
+            let label = '';
+            let link = '';
+            for (const re of LINK) {
+                m = re.exec(st.slice(i));
+                if (m) {
+                    if (re === LINK[0]) { link = m[1] + m[2] + m[4]; label = m[3]; } else { link = m[1] + m[2]; label = m[3] || ''; }
+                    break;
+                }
+            }
+            if (!m) { break; }
+            i += m[0].length;
+            const right = group();
+            if (!right.length) { break; }
+            left.forEach((a) => right.forEach((b) => edges.push({
+                from: a, to: b, label: inlinePlain(label), arrow: /[>ox]$/.test(link), dashed: /\./.test(link), thick: /=/.test(link), both: /^</.test(link),
+            })));
+            left = right;
+        }
+    });
+    return { dir, nodes: order.map((id) => nodes.get(id)), edges };
+};
+
+// Which form a text is in
+const kindOf = (text) => {
+    const t = String(text || '');
+    if (/^\s*(```\w*\s*\n)?\s*mindmap\s*$/m.test(t) && !/^\s*(flowchart|graph)\b/m.test(t)) { return 'mermaid-mindmap'; }
+    if (/^\s*(```\w*\s*\n)?\s*(flowchart|graph)\b/m.test(t)) { return 'flowchart'; }
+    const lines = t.split('\n').filter((l) => l.trim());
+    if (lines.length && lines.filter((l) => /\s(-{1,3}>|={2,}>|-{3})\s|-->|==>/.test(l)).length >= Math.max(1, lines.length / 2)) { return 'flowchart'; }
+    return 'outline';
+};
+
+// ---------- sizes, colours, cells ----------
+
+const PALETTE = [
+    ['#dbeafe', '#3b82f6'], ['#dcfce7', '#22c55e'], ['#fef3c7', '#f59e0b'], ['#ffe4e6', '#f43f5e'],
+    ['#ede9fe', '#8b5cf6'], ['#ccfbf1', '#14b8a6'], ['#ffedd5', '#f97316'], ['#e2e8f0', '#64748b'],
+];
+const INK = '#1e293b';
+
+const measure = (text, size, bold, maxW, minW) => {
+    const cw = size * (bold ? 0.62 : 0.56);
+    const lines = String(text || ' ').split('\n');
+    const pad = 28;
+    let w = Math.max(...lines.map((l) => Math.max(1, l.length) * cw)) + pad;
+    let rows = 0;
+    if (w > maxW) {
+        lines.forEach((l) => { rows += Math.max(1, Math.ceil((l.length * cw) / (maxW - pad))); });
+        w = maxW;
+    } else { rows = lines.length; }
+    w = Math.max(minW, Math.round(w / 10) * 10);
+    const h = Math.max(size * 2.4, Math.round(rows * size * 1.35 + 18));
+    return { w, h: Math.round(h / 2) * 2 };
+};
+
+const vertex = (id, label, style, x, y, w, h) => ({
+    _id: id, _value: htmlLabel(label), _style: style, _vertex: 1, _parent: 1,
+    mxGeometry: { _x: Math.round(x), _y: Math.round(y), _width: w, _height: h, _as: 'geometry' },
+});
+const edge = (id, src, dst, style, label) => ({
+    _id: id, _value: label ? htmlLabel(label) : '', _style: style, _edge: 1, _parent: 1, _source: src, _target: dst,
+    mxGeometry: { _relative: 1, _as: 'geometry' },
+});
+
+// ---------- mind map layout ----------
+
+const H_GAP = 56;
+const V_GAP = 14;
+const mindmapCells = (tree) => {
+    const base = newId();
+    let n = 0;
+    const cells = [];
+    const styleFor = (depth, col) => {
+        if (depth === 0) { return { size: 18, bold: true, style: `rounded=1;whiteSpace=wrap;html=1;arcSize=30;fillColor=${INK};strokeColor=none;fontColor=#ffffff;fontSize=18;fontStyle=1;` }; }
+        const [fill, line] = col;
+        if (depth === 1) { return { size: 14, bold: true, style: `rounded=1;whiteSpace=wrap;html=1;arcSize=40;fillColor=${fill};strokeColor=${line};strokeWidth=2;fontColor=${INK};fontSize=14;fontStyle=1;` }; }
+        return { size: 12, bold: false, style: `rounded=1;whiteSpace=wrap;html=1;arcSize=40;fillColor=${fill};strokeColor=${line};fontColor=${INK};fontSize=12;` };
+    };
+    // sizes and subtree heights
+    const prep = (node, depth, col) => {
+        const st = styleFor(depth, col);
+        const sz = measure(node.text, st.size, st.bold, depth === 0 ? 260 : 220, depth === 0 ? 120 : 60);
+        node.st = st; node.w = sz.w; node.h = sz.h; node.depth = depth; node.col = col;
+        node.kids.forEach((k, i) => prep(k, depth + 1, depth === 0 ? PALETTE[i % PALETTE.length] : col));
+        const kidsH = node.kids.reduce((s, k) => s + k.sh, 0) + V_GAP * Math.max(0, node.kids.length - 1);
+        node.sh = Math.max(node.h, kidsH);
+    };
+    prep(tree, 0, null);
+    // place a subtree: x0 is the edge next to the parent, dir +1 right / -1 left
+    const place = (node, x0, top, dir) => {
+        node.x = dir > 0 ? x0 : x0 - node.w;
+        node.y = top + (node.sh - node.h) / 2;
+        const kidsH = node.kids.reduce((s, k) => s + k.sh, 0) + V_GAP * Math.max(0, node.kids.length - 1);
+        let y = top + (node.sh - kidsH) / 2;
+        node.kids.forEach((k) => {
+            place(k, dir > 0 ? node.x + node.w + H_GAP : node.x - H_GAP, y, dir);
+            y += k.sh + V_GAP;
+        });
+    };
+    // split the branches: right side first, about half the height each
+    const total = tree.kids.reduce((s, k) => s + k.sh, 0);
+    let cut = tree.kids.length;
+    if (tree.kids.length > 1) {
+        let best = Infinity;
+        let acc = 0;
+        for (let k = 1; k < tree.kids.length; k++) {
+            acc += tree.kids[k - 1].sh;
+            if (Math.abs(acc - total / 2) < best) { best = Math.abs(acc - total / 2); cut = k; }
+        }
+    }
+    const right = tree.kids.slice(0, cut);
+    const left = tree.kids.slice(cut);
+    tree.x = -tree.w / 2;
+    tree.y = -tree.h / 2;
+    [[right, 1], [left, -1]].forEach(([side, dir]) => {
+        const h = side.reduce((s, k) => s + k.sh, 0) + V_GAP * 2 * Math.max(0, side.length - 1);
+        let y = -h / 2;
+        side.forEach((k) => {
+            place(k, dir > 0 ? tree.x + tree.w + H_GAP * 1.4 : tree.x - H_GAP * 1.4, y, dir);
+            y += k.sh + V_GAP * 2;
+        });
+    });
+    // cells, shifted so the drawing starts at 40,40
+    const all = [];
+    const walk = (node) => { all.push(node); node.kids.forEach(walk); };
+    walk(tree);
+    const minX = Math.min(...all.map((a) => a.x));
+    const minY = Math.min(...all.map((a) => a.y));
+    const emit = (node, parentId) => {
+        const id = `${base}-${n++}`;
+        cells.push(vertex(id, node.text, node.st.style, node.x - minX + 40, node.y - minY + 40, node.w, node.h));
+        if (parentId) {
+            const line = node.col ? node.col[1] : '#64748b';
+            cells.push(edge(`${base}-${n++}`, parentId, id, `edgeStyle=entityRelationEdgeStyle;curved=1;html=1;startArrow=none;endArrow=none;strokeWidth=${node.depth === 1 ? 3 : 2};strokeColor=${line};`));
+        }
+        node.kids.forEach((k) => emit(k, id));
+    };
+    emit(tree, null);
+    return cells;
+};
+
+// ---------- flowchart layout (layers) ----------
+
+const FLOW_STYLE = {
+    box: 'rounded=1;arcSize=12;',
+    round: 'rounded=1;arcSize=40;',
+    stadium: 'rounded=1;arcSize=50;',
+    circle: 'ellipse;',
+    decision: 'rhombus;',
+    hexagon: 'shape=hexagon;perimeter=hexagonPerimeter2;size=0.15;',
+    database: 'shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=12;',
+    subroutine: 'shape=process;backgroundOutline=1;size=0.08;',
+    parallelogram: 'shape=parallelogram;perimeter=parallelogramPerimeter;fixedSize=1;size=14;',
+    trapezoid: 'shape=trapezoid;perimeter=trapezoidPerimeter;fixedSize=1;size=14;',
+    flag: 'shape=step;perimeter=stepPerimeter;fixedSize=1;size=12;',
+};
+const FLOW_COLOUR = { decision: PALETTE[2], stadium: PALETTE[1], circle: PALETTE[1], database: PALETTE[4] };
+
+const flowchartCells = (g) => {
+    const base = newId();
+    const horizontal = g.dir === 'LR' || g.dir === 'RL';
+    const nodes = g.nodes.map((nd, i) => {
+        const big = nd.shape === 'decision' || nd.shape === 'circle';
+        const sz = measure(nd.label, 13, false, big ? 180 : 200, big ? 100 : 90);
+        const w = nd.shape === 'decision' ? Math.max(sz.w * 1.5, 120) : nd.shape === 'circle' ? Math.max(sz.w, sz.h) : sz.w;
+        const h = nd.shape === 'decision' ? Math.max(sz.h * 1.6, 70) : nd.shape === 'circle' ? Math.max(sz.w, sz.h) : sz.h;
+        return Object.assign({}, nd, { i, w: Math.round(w / 2) * 2, h: Math.round(h / 2) * 2, out: [], inn: [] });
+    });
+    const byId = new Map(nodes.map((nd) => [nd.id, nd]));
+    g.edges.forEach((e) => { const a = byId.get(e.from); const b = byId.get(e.to); if (a && b && a !== b) { a.out.push(b); b.inn.push(a); } });
+    // layers: longest path from the starts, ignoring edges that close a loop
+    const state = new Map();
+    const back = new Set();
+    const dfs = (nd) => {
+        state.set(nd, 1);
+        nd.out.forEach((m) => {
+            if (state.get(m) === 1) { back.add(nd.i + '>' + m.i); } else if (!state.get(m)) { dfs(m); }
+        });
+        state.set(nd, 2);
+    };
+    nodes.filter((nd) => !nd.inn.length).forEach((nd) => { if (!state.get(nd)) { dfs(nd); } });
+    nodes.forEach((nd) => { if (!state.get(nd)) { dfs(nd); } });
+    const layer = new Map();
+    const depthOf = (nd, seen = new Set()) => {
+        if (layer.has(nd)) { return layer.get(nd); }
+        if (seen.has(nd)) { return 0; }
+        seen.add(nd);
+        const preds = nd.inn.filter((p) => !back.has(p.i + '>' + nd.i));
+        const d = preds.length ? Math.max(...preds.map((p) => depthOf(p, seen) + 1)) : 0;
+        layer.set(nd, d);
+        return d;
+    };
+    nodes.forEach((nd) => depthOf(nd));
+    const layers = [];
+    nodes.forEach((nd) => { const d = layer.get(nd); (layers[d] = layers[d] || []).push(nd); });
+    // order inside each layer by the average place of the neighbours (a few sweeps)
+    const pos = new Map();
+    layers.forEach((L) => L.forEach((nd, k) => pos.set(nd, k)));
+    for (let sweep = 0; sweep < 4; sweep++) {
+        const down = sweep % 2 === 0;
+        const seq = down ? layers.slice(1) : layers.slice(0, -1).reverse();
+        seq.forEach((L) => {
+            L.forEach((nd) => {
+                const nb = down ? nd.inn : nd.out;
+                nd.bary = nb.length ? nb.reduce((s, m) => s + pos.get(m), 0) / nb.length : pos.get(nd);
+            });
+            L.sort((a, b) => a.bary - b.bary || a.i - b.i);
+            L.forEach((nd, k) => pos.set(nd, k));
+        });
+    }
+    // coordinates: layers along the flow, nodes side by side across it
+    const GAP_ALONG = horizontal ? 80 : 60;
+    const GAP_ACROSS = horizontal ? 30 : 40;
+    let along = 0;
+    layers.forEach((L) => {
+        const thick = Math.max(...L.map((nd) => (horizontal ? nd.w : nd.h)));
+        const width = L.reduce((s, nd) => s + (horizontal ? nd.h : nd.w), 0) + GAP_ACROSS * (L.length - 1);
+        let across = -width / 2;
+        L.forEach((nd) => {
+            const size = horizontal ? nd.h : nd.w;
+            if (horizontal) { nd.x = along + (thick - nd.w) / 2; nd.y = across; } else { nd.x = across; nd.y = along + (thick - nd.h) / 2; }
+            across += size + GAP_ACROSS;
+        });
+        along += thick + GAP_ALONG;
+    });
+    if (g.dir === 'BT' || g.dir === 'RL') {
+        nodes.forEach((nd) => { if (g.dir === 'BT') { nd.y = -nd.y - nd.h; } else { nd.x = -nd.x - nd.w; } });
+    }
+    const minX = Math.min(...nodes.map((nd) => nd.x));
+    const minY = Math.min(...nodes.map((nd) => nd.y));
+    const cells = [];
+    const ids = new Map();
+    nodes.forEach((nd, k) => {
+        const id = `${base}-${k}`;
+        ids.set(nd.id, id);
+        const [fill, line] = FLOW_COLOUR[nd.shape] || PALETTE[0];
+        const style = `${FLOW_STYLE[nd.shape] || FLOW_STYLE.box}whiteSpace=wrap;html=1;fillColor=${fill};strokeColor=${line};fontColor=${INK};fontSize=13;`;
+        cells.push(vertex(id, nd.label, style, nd.x - minX + 40, nd.y - minY + 40, nd.w, nd.h));
+    });
+    const nodeOf = new Map(nodes.map((nd) => [nd.id, nd]));
+    g.edges.forEach((e, k) => {
+        if (!ids.has(e.from) || !ids.has(e.to)) { return; }
+        // a line back up the flow goes round the right side (or underneath for LR) instead of through the boxes
+        const a = nodeOf.get(e.from);
+        const b = nodeOf.get(e.to);
+        const up = a && b && layer.get(b) <= layer.get(a) && a !== b;
+        const round = !up ? '' : horizontal ? 'exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=1;entryDx=0;entryDy=0;' : 'exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;';
+        const style = round + 'edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#64748b;fontColor=#1e293b;labelBackgroundColor=#ffffff;' +
+            `endArrow=${e.arrow ? 'block;endFill=1' : 'none'};startArrow=${e.both ? 'block;startFill=1' : 'none'};` +
+            (e.dashed ? 'dashed=1;' : '') + (e.thick ? 'strokeWidth=3;' : 'strokeWidth=1.5;');
+        cells.push(edge(`${base}-e${k}`, ids.get(e.from), ids.get(e.to), style, e.label));
+    });
+    return cells;
+};
+
+// ---------- text -> stored JSON ----------
+
+const cellsFromText = (text, title) => {
+    const kind = kindOf(text);
+    if (kind === 'flowchart') {
+        const g = parseFlowchart(text);
+        if (!g.nodes.length) { throw new Error('No boxes found. Write a flowchart like "flowchart TD" then "A[Start] --> B{Done?}".'); }
+        return flowchartCells(g);
+    }
+    const tree = kind === 'mermaid-mindmap' ? parseMermaidMindmap(text, title) : parseOutline(text, title);
+    if (!tree.text && !tree.kids.length) { throw new Error('The diagram text is empty. Write a mind map as "# Centre" and "- Branch" lines, or a flowchart.'); }
+    return mindmapCells(tree);
+};
+
+// sections: [{ index, name, cells }]; pages not named stay as they are
+const withPages = (obj, sections) => {
+    const out = Object.assign({}, obj || {});
+    const mxfile = Object.assign({ _type: 'embed' }, (obj && obj.mxfile) || {});
+    const pages = pagesOf(obj).slice();
+    sections.forEach(({ index, name, cells }) => {
+        const old = pages[index];
+        const page = Object.assign({ _id: newId(index), _name: name || `Page-${index + 1}` }, old || {});
+        page.mxGraphModel = Object.assign({}, EMPTY_MODEL, modelOf(old) || {}, {
+            root: { mxCell: [{ _id: 0 }, { _id: 1, _parent: 0 }].concat(cells) },
+        });
+        delete page.__text;
+        pages[index] = page;
+    });
+    const list = pages.filter(Boolean);
+    mxfile.diagram = list.length > 1 ? list : list[0];
+    out.mxfile = mxfile;
+    return out;
+};
+const PAGE_MARK = /^\s*<!--\s*page\s+(\d+)\s*(?::\s*(.*?))?\s*-->\s*$/im;
+const sectionsOf = (text, title) => {
+    const t = String(text || '');
+    if (!PAGE_MARK.test(t)) { return [{ index: 0, cells: cellsFromText(t, title) }]; }
+    const out = [];
+    let cur = null;
+    t.split('\n').forEach((line) => {
+        const m = PAGE_MARK.exec(line);
+        if (m) { cur = { index: Number(m[1]) - 1, name: m[2], lines: [] }; out.push(cur); return; }
+        if (cur) { cur.lines.push(line); }
+    });
+    return out.filter((x) => x.index >= 0).map((x) => ({ index: x.index, name: x.name, cells: cellsFromText(x.lines.join('\n'), x.name || title) }));
+};
+
+// ---------- stored JSON -> text ----------
+
+const graphOf = (page) => {
+    const all = cellsOf(page);
+    const byId = new Map(all.map((c) => [str(c.cell._id), c]));
+    const vertices = [];
+    const edges = [];
+    const edgeLabels = new Map();
+    all.forEach((c) => {
+        const cell = c.cell;
+        const style = str(cell._style);
+        if (String(cell._edge) === '1') {
+            edges.push({ id: str(cell._id), from: str(cell._source), to: str(cell._target), label: plain(c.label, style), style });
+        } else if (String(cell._vertex) === '1') {
+            const parent = byId.get(str(cell._parent));
+            if (parent && String(parent.cell._edge) === '1') {
+                const t = plain(c.label, style);
+                if (t) { edgeLabels.set(str(cell._parent), [edgeLabels.get(str(cell._parent)), t].filter(Boolean).join(' ')); }
+                return;
+            }
+            const g = cell.mxGeometry || {};
+            vertices.push({ id: str(cell._id), label: plain(c.label, style), style, x: Number(g._x) || 0, y: Number(g._y) || 0, w: Number(g._width) || 0, h: Number(g._height) || 0, size: (Number(g._width) || 0) * (Number(g._height) || 0) });
+        }
+    });
+    edges.forEach((e) => { if (!e.label && edgeLabels.has(e.id)) { e.label = edgeLabels.get(e.id); } });
+    const vIds = new Set(vertices.map((v) => v.id));
+    return { vertices, edges: edges.filter((e) => vIds.has(e.from) && vIds.has(e.to) && e.from !== e.to) };
+};
+
+const outlineLine = (s) => s.replace(/\n/g, ' ');
+
+// A tree (connected, one path between any two boxes, no edge labels) reads as an outline
+const asOutline = (g) => {
+    const { vertices: V, edges: E } = g;
+    // only lines without arrows: a chain of arrows is a flowchart, not a mind map
+    if (V.length < 2 || E.length !== V.length - 1 || E.some((e) => e.label || !/endArrow=none/.test(e.style)) || V.some((v) => !v.label)) { return null; }
+    const nb = new Map(V.map((v) => [v.id, []]));
+    E.forEach((e) => { nb.get(e.from).push(e.to); nb.get(e.to).push(e.from); });
+    const indeg = new Map(V.map((v) => [v.id, 0]));
+    E.forEach((e) => indeg.set(e.to, indeg.get(e.to) + 1));
+    const starts = V.filter((v) => indeg.get(v.id) === 0);
+    const root = starts.length === 1 && E.every((e) => indeg.get(e.to) === 1)
+        ? starts[0]
+        : V.slice().sort((a, b) => nb.get(b.id).length - nb.get(a.id).length || b.size - a.size)[0];
+    const byId = new Map(V.map((v) => [v.id, v]));
+    const seen = new Set([root.id]);
+    const lines = [`# ${outlineLine(root.label)}`];
+    const cx = (v) => v.x + v.w / 2;
+    const cy = (v) => v.y + v.h / 2;
+    const walk = (v, depth) => {
+        const kids = nb.get(v.id).filter((k) => !seen.has(k)).map((k) => byId.get(k));
+        kids.forEach((k) => seen.add(k.id));
+        // right side top to bottom, then left side top to bottom (mind maps); else left to right
+        const sideways = kids.some((k) => Math.abs(cx(k) - cx(v)) > Math.abs(cy(k) - cy(v)));
+        kids.sort(sideways
+            ? (a, b) => ((cx(a) < cx(v)) - (cx(b) < cx(v))) || (cy(a) - cy(b))
+            : (a, b) => (cx(a) - cx(b)) || (cy(a) - cy(b)));
+        kids.forEach((k) => { lines.push(`${'  '.repeat(depth)}- ${outlineLine(k.label)}`); walk(k, depth + 1); });
+    };
+    walk(root, 0);
+    return seen.size === V.length ? lines.join('\n') : null;
+};
+
+const shapeOf = (style) => {
+    const s = str(style);
+    if (/(^|;)rhombus(;|$)|shape=rhombus/.test(s)) { return ['{', '}']; }
+    if (/(^|;)ellipse(;|$)|shape=ellipse|shape=doubleEllipse/.test(s)) { return ['((', '))']; }
+    if (/shape=cylinder/.test(s)) { return ['[(', ')]']; }
+    if (/shape=hexagon/.test(s)) { return ['{{', '}}']; }
+    if (/shape=parallelogram/.test(s)) { return ['[/', '/]']; }
+    if (/shape=process/.test(s)) { return ['[[', ']]']; }
+    if (/arcSize=(4\d|50)/.test(s) && /rounded=1/.test(s)) { return ['([', '])']; }
+    return ['[', ']'];
+};
+const mermaidText = (s) => {
+    const t = outlineLine(s) || ' ';
+    return /["[\](){}|<>;]/.test(t) || /^\s|\s$/.test(t) ? `"${t.replace(/"/g, "'")}"` : t;
+};
+
+const asFlowchart = (g) => {
+    const { vertices: V, edges: E } = g;
+    const ids = new Map();
+    V.forEach((v, i) => ids.set(v.id, `n${i + 1}`));
+    // left to right when the boxes connected by lines mostly sit side by side
+    let across = 0;
+    let down = 0;
+    const byId = new Map(V.map((v) => [v.id, v]));
+    E.forEach((e) => { const a = byId.get(e.from); const b = byId.get(e.to); across += Math.abs((b.x + b.w / 2) - (a.x + a.w / 2)); down += Math.abs((b.y + b.h / 2) - (a.y + a.h / 2)); });
+    const lines = [`flowchart ${across > down * 1.2 ? 'LR' : 'TD'}`];
+    V.slice().sort((a, b) => (a.y - b.y) || (a.x - b.x)).forEach((v) => {
+        const [o, c] = shapeOf(v.style);
+        lines.push(`  ${ids.get(v.id)}${o}${mermaidText(v.label)}${c}`);
+    });
+    E.forEach((e) => {
+        const s = e.style;
+        const arrow = !/endArrow=none/.test(s);
+        const both = /startArrow=(?!none)/.test(s);
+        const dashed = /dashed=1/.test(s);
+        let link = dashed ? (arrow ? '-.->' : '-.-') : (arrow ? '-->' : '---');
+        if (both && arrow) { link = '<' + link; }
+        lines.push(`  ${ids.get(e.from)} ${link}${e.label ? `|${outlineLine(e.label).replace(/\|/g, '/')}|` : ''} ${ids.get(e.to)}`);
+    });
+    return lines.join('\n');
+};
+
+const pageText = (page) => {
+    const g = graphOf(page);
+    if (!g.vertices.length) { return '(empty diagram)'; }
+    if (!g.edges.length && g.vertices.length === 1) { return `# ${outlineLine(g.vertices[0].label)}`; }
+    return asOutline(g) || asFlowchart(g);
+};
+
+const toText = (obj) => {
+    const pages = pagesOf(obj);
+    if (!pages.length) { return '(empty diagram)'; }
+    if (pages.length === 1) { return pageText(pages[0]); }
+    return pages.map((p, i) => `<!-- page ${i + 1}: ${str(p._name) || 'Page'} -->\n${pageText(p)}`).join('\n\n');
+};
+
+// ---------- public ----------
+
+const fromText = (obj, text) => {
+    const md = (obj && obj.metadata) || {};
+    return withPages(obj, sectionsOf(text, md.title || md.defaultTitle));
+};
+
+// Label edits that keep the layout: old_text must sit in exactly one label
+const applyEdits = (obj, edits) => {
+    const out = JSON.parse(JSON.stringify(obj || {}));
+    const pages = pagesOf(out);
+    edits.forEach((e, n) => {
+        const where = edits.length > 1 ? ` (edit ${n + 1})` : '';
+        const old = String(e.old_text || '');
+        const hits = [];
+        pages.forEach((p) => cellsOf(p).forEach((c) => {
+            const t = plain(c.label, c.cell._style);
+            const count = old ? t.split(old).length - 1 : 0;
+            for (let k = 0; k < count; k++) { hits.push({ c, t }); }
+        }));
+        if (hits.length !== 1) {
+            throw new Error(hits.length
+                ? `old_text occurs ${hits.length} times${where}. Include more of the label so it is unique.`
+                : `old_text was not found in any label${where}. Labels are matched one at a time: read the diagram again and copy text from one label.`);
+        }
+        const { c, t } = hits[0];
+        const next = t.replace(old, () => String(e.new_text || ''));
+        const html = isHtml(c.cell._style);
+        const value = html ? htmlLabel(next) : next;
+        if (c.wrap) { c.wrap._label = value; } else {
+            // a cell that only held its label in the stored HTML: change it in place
+            c.cell._value = value;
+        }
+    });
+    return out;
+};
+
+const newDocument = (title, text) => {
+    const metadata = { title, defaultTitle: title, type: 'diagram' };
+    return withPages({ metadata }, sectionsOf(text || `# ${title}`, title));
+};
+
+module.exports = { toText, fromText, applyEdits, newDocument, _test: { parseOutline, parseMermaidMindmap, parseFlowchart, kindOf, plain, graphOf } };

@@ -47,7 +47,7 @@ Properties, Help.
 | Code / Markdown | Theme (colours, language), Insert, Tools, Preview | file type of the language | Print window (the preview) |
 | Kanban | Boards, cards, tags | .json | Print window: boards as columns |
 | Whiteboard | Insert, Save as image. One slim bar on every screen: Draw, Select, Text, pen, Undo, Redo, Delete, pages. **Pages**: + Page adds one, the numbers switch (phones: the 2/5 button lists them); an empty last page disappears when you leave it; undo stays on its page. **Pen** button: thickness presets 2, 4, 8 (start), 16 px, opacity, colours, Clear (asks first) | .png .svg (the page on screen) | Print window: every page on its own sheet |
-| Diagram (draw.io) | Theme (Sketch, Simple, Classic) | .drawio | Print window: the diagram |
+| Diagram (draw.io) | Theme (Sketch, Simple, Classic). Claude (connector) creates mind maps and flowcharts here, already laid out, and can read and change any diagram | .drawio | Print window: the diagram |
 | Form | Responses, Preview form, Copy public link, Form settings | .json, answers .csv | Print window: the questions |
 | PDF file | PDF editor: text, drawing, highlight, image, signature, forms, pages; Save | the PDF | it is one |
 | Other uploaded files | Preview, Download | the file | (as uploaded) |

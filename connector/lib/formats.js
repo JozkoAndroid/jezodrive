@@ -6,11 +6,12 @@
 const { marked } = require('./cryptpad');
 const { parseHTML } = require('linkedom');
 const TurndownService = require('turndown');
+const Diagram = require('./diagram');
 
 // Public document types and the CryptPad app behind each.
-const APP = { slides: 'slide', markdown: 'code', code: 'code', richtext: 'pad', kanban: 'kanban' };
+const APP = { slides: 'slide', markdown: 'code', code: 'code', richtext: 'pad', kanban: 'kanban', diagram: 'diagram' };
 const TYPES = Object.keys(APP);
-const SUPPORTED_APPS = ['slide', 'code', 'pad', 'kanban'];
+const SUPPORTED_APPS = ['slide', 'code', 'pad', 'kanban', 'diagram'];
 
 const randomId = () => Math.floor(Math.random() * Number.MAX_SAFE_INTEGER);
 
@@ -37,6 +38,7 @@ const typeOf = (app, obj) => {
     if (app === 'slide') { return 'slides'; }
     if (app === 'pad') { return 'richtext'; }
     if (app === 'kanban') { return 'kanban'; }
+    if (app === 'diagram') { return 'diagram'; }
     if (app === 'code') {
         const mode = obj && obj.highlightMode;
         return (!mode || mode === 'gfm' || mode === 'markdown') ? 'markdown' : 'code';
@@ -240,6 +242,7 @@ const toText = (app, obj) => {
     if (app === 'slide' || app === 'code') { return obj.content || ''; }
     if (app === 'pad') { return toMarkdown(padParts(obj).children.map(hjsonToHtml).join('')); }
     if (app === 'kanban') { return kanbanToText(obj.content); }
+    if (app === 'diagram') { return Diagram.toText(obj); }
     throw new Error(`Reading ${app} documents is not supported yet.`);
 };
 
@@ -254,6 +257,7 @@ const fromText = (app, obj, text) => {
     if (app === 'kanban') {
         return Object.assign({}, obj || {}, { content: kanbanFromText(obj && obj.content, text) });
     }
+    if (app === 'diagram') { return Diagram.fromText(obj, text); }
     throw new Error(`Writing ${app} documents is not supported yet.`);
 };
 
@@ -261,6 +265,7 @@ const fromText = (app, obj, text) => {
 // must occur exactly once. Rich text keeps its formatting when every edit
 // stays inside one run of plain text.
 const applyEdits = (app, obj, edits) => {
+    if (app === 'diagram') { return Diagram.applyEdits(obj, edits); }
     if (app === 'pad') {
         const p = padParts(obj);
         let kids = p.children;
@@ -301,6 +306,7 @@ const newDocument = (type, title, text, opts = {}) => {
     if (app === 'kanban') {
         return { content: kanbanFromText(null, text || '## To do\n\n## In progress\n\n## Done'), metadata };
     }
+    if (app === 'diagram') { return Diagram.newDocument(title, text); }
     throw new Error(`Creating ${type} documents is not supported.`);
 };
 

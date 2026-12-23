@@ -12,8 +12,9 @@ sign-in, running next to CryptPad on the same server.
 - Nothing else: not the rest of your drive, not your account.
 
 Claude can list, read, edit, rewrite and create slides, Markdown, code,
-rich text, kanban boards and Word, Excel and PowerPoint documents (the ones
-made in JezoDrive's Office editors). It cannot delete anything.
+rich text, kanban boards, diagrams (mind maps and flowcharts) and Word,
+Excel and PowerPoint documents (the ones made in JezoDrive's Office
+editors). It cannot delete anything.
 
 Claude can also read uploaded files: PDF (text, not scans), Word, PowerPoint
 (with speaker notes), Excel (with formulas), OpenDocument, text and code
@@ -43,6 +44,15 @@ child process). It needs the Office editors installed (`OFFICE=yes`).
   whole slides (new slides use the deck's own layouts).
 - Documents made with an older Office editor version must be opened once
   in JezoDrive (that updates them) before Claude can change them.
+
+Diagrams reach Claude as text. A mind map is a Markdown outline (`# Centre`,
+`- Branch`, indented `- Sub-branch`); anything else is a Mermaid flowchart
+(`flowchart TD`, `A[Box] --> B{Question?}`, `-->|yes|` for a label on a
+line). When Claude writes one, JezoDrive lays it out with colours (mind map:
+branches left and right of the centre; flowchart: top to bottom or left to
+right, loops go round the side). Changing a label keeps the layout and
+anything moved by hand; rewriting lays it out again. Diagrams with several
+pages show each page under `<!-- page n: name -->`.
 
 Rich text and kanban boards reach Claude as Markdown. When Claude rewrites a
 rich text document, formatting that Markdown cannot express (colours,
@@ -126,7 +136,7 @@ Claude stays signed in. The sign-in lasts 60 days from the last use.
 | `read_document` | Returns a document or uploaded file as text (or a picture), with its links. Long text comes in parts of 40,000 characters. |
 | `edit_document` | Replaces exact pieces of text. It is cheaper than rewriting. |
 | `write_document` | Replaces the whole text. Title and settings are kept. |
-| `create_document` | Creates slides, Markdown, code, rich text or a kanban board. Can create it in a sub-folder. |
+| `create_document` | Creates slides, Markdown, code, rich text, a kanban board, a diagram (mind map or flowchart) or a Word, Excel or PowerPoint document. Can create it in a sub-folder. |
 | `check_slides` | Checks a deck against the slide guide, then renders it in the real slide app: which slides shrank or do not fit, which embeds failed. With `pictures`, also returns pictures of the slides. |
 | `slides_guide` | Returns [`docs/slides-format.md`](../docs/slides-format.md). |
 

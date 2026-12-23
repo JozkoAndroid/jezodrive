@@ -20,14 +20,15 @@ const INSTRUCTIONS = `JezoDrive is the owner's document drive (a CryptPad server
 - Find documents with list_documents. Read one before you change it.
 - For small changes use edit_document (cheaper than rewriting with write_document).
 - Before you write or restyle slides, call slides_guide once in the conversation. After writing slides, run check_slides and fix what it reports.
-- For new documents use slides or markdown. Use word, excel, powerpoint, richtext or kanban when the owner asks for them.
+- For new documents use slides or markdown; for mind maps and flowcharts use diagram. Use word, excel, powerpoint, richtext or kanban when the owner asks for them.
+- diagram: a mind map is a Markdown outline ("# Centre", "- Branch", indented "- Sub-branch"); anything with arrows is a Mermaid flowchart ("flowchart TD", A[Box] --> B{Question?} -->|yes| C). JezoDrive lays it out with colours. edit_document changes label text and keeps the layout; write_document lays it out again.
 - Word, Excel and PowerPoint documents made in JezoDrive are read, edited, rewritten and created like the others (1-3 seconds a call); people who have them open see the change at once.
   word: Markdown. excel: "## Sheet" sections with tables (first column row numbers, header row column letters; =↑ is the formula above copied down, a row label like 5-9 covers rows that read the same); edit cells with cell and new_text. powerpoint: "## Slide n", "# Title", "- bullet", "Notes: ..."; edit text with old_text (one line) or replace a slide with slide and new_text.
 - Uploaded files (PDF, Office, OpenDocument, images) can be read, not changed.
 - Rich text, kanban and Word are shown as Markdown. Formatting Markdown cannot express (colours, alignment, images) is kept by edit_document but lost by write_document.
 - When you create a document, give the owner its edit link. Share the view link only if they ask for one.`;
 
-const LABEL = { slide: 'slides', code: 'markdown/code', pad: 'richtext', kanban: 'kanban', file: 'uploaded file', link: 'link', doc: 'word', sheet: 'excel', presentation: 'powerpoint' };
+const LABEL = { slide: 'slides', code: 'markdown/code', pad: 'richtext', kanban: 'kanban', diagram: 'diagram', file: 'uploaded file', link: 'link', doc: 'word', sheet: 'excel', presentation: 'powerpoint' };
 const CREATE_TYPES = F.TYPES.concat(Object.keys(Office.APP_OF));
 const day = (t) => (t ? new Date(t).toISOString().slice(0, 10) : '');
 
@@ -89,7 +90,7 @@ const createServer = (getDrive, renderOpts = {}) => {
 
     server.registerTool('read_document', {
         title: 'Read a document',
-        description: 'Read a document as text: slides, Markdown, rich text, kanban and Word as Markdown, code as code, Excel as one table per sheet (formulas as "=F → value"), PowerPoint as "## Slide n" sections. Uploaded PDF and Office files as text (read-only), images as pictures. Long text comes in parts; pass offset to continue.',
+        description: 'Read a document as text: slides, Markdown, rich text, kanban and Word as Markdown, code as code, Excel as one table per sheet (formulas as "=F → value"), PowerPoint as "## Slide n" sections, diagrams as an outline (mind maps) or a Mermaid flowchart. Uploaded PDF and Office files as text (read-only), images as pictures. Long text comes in parts; pass offset to continue.',
         inputSchema: {
             document: docRef,
             offset: z.number().int().min(0).optional().describe('Character offset to continue a long document'),
@@ -112,7 +113,7 @@ const createServer = (getDrive, renderOpts = {}) => {
 
     server.registerTool('edit_document', {
         title: 'Edit a document',
-        description: 'Replace text in a document. Each old_text must appear exactly once in the text read_document returns; edits apply in order to the latest version, so changes others make at the same time are kept. Word: old_text is part of one paragraph (formatting kept) or whole lines (replaced by new_text as Markdown). Excel: cell plus new_text (a value, =formula, or a table filled from that cell), or old_text from one cell. PowerPoint: old_text from one line, or slide plus new_text (that slide in the read format; empty deletes it; one past the last adds one).',
+        description: 'Replace text in a document. Each old_text must appear exactly once in the text read_document returns; edits apply in order to the latest version, so changes others make at the same time are kept. Word: old_text is part of one paragraph (formatting kept) or whole lines (replaced by new_text as Markdown). Excel: cell plus new_text (a value, =formula, or a table filled from that cell), or old_text from one cell. PowerPoint: old_text from one line, or slide plus new_text (that slide in the read format; empty deletes it; one past the last adds one). Diagram: old_text from one label (the layout stays).',
         inputSchema: {
             document: docRef,
             edits: z.array(z.object({
@@ -143,7 +144,7 @@ const createServer = (getDrive, renderOpts = {}) => {
 
     server.registerTool('create_document', {
         title: 'Create a document',
-        description: 'Create a document in the Claude folder and return its links. Types: slides (Markdown deck, read slides_guide first), markdown, code, richtext (written as Markdown), kanban (## Board, then "- Card" lines; indented lines are the card text; "  tags: a, b"), word (Markdown), excel ("## Sheet name" then a Markdown table starting at A1; =formulas allowed), powerpoint ("## Slide" sections with "# Title", "- bullet" lines, tables and "Notes: ...").',
+        description: 'Create a document in the Claude folder and return its links. Types: slides (Markdown deck, read slides_guide first), markdown, code, richtext (written as Markdown), kanban (## Board, then "- Card" lines; indented lines are the card text; "  tags: a, b"), word (Markdown), excel ("## Sheet name" then a Markdown table starting at A1; =formulas allowed), powerpoint ("## Slide" sections with "# Title", "- bullet" lines, tables and "Notes: ..."), diagram (mind map: "# Centre" then "- Branch" lines, indented for sub-branches; flowchart: Mermaid "flowchart TD" or "LR" with A[Box] --> B{Question?} -->|yes| C; laid out with colours).',
         inputSchema: {
             type: z.enum(CREATE_TYPES),
             title: z.string().min(1).max(200),

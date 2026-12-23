@@ -160,7 +160,7 @@ class Drive {
     _checkApp(app) {
         if (!F.SUPPORTED_APPS.includes(app)) {
             if (app === 'file') { throw new Error('Uploaded files can be read but not changed. Create a new document instead.'); }
-            throw new Error(`This is a ${app || 'unknown'} document; Claude can read and write slides, Markdown, code, rich text, kanban, Word, Excel and PowerPoint documents, and read uploaded files.`);
+            throw new Error(`This is a ${app || 'unknown'} document; Claude can read and write slides, Markdown, code, rich text, kanban, diagrams, Word, Excel and PowerPoint documents, and read uploaded files.`);
         }
     }
 

@@ -37,7 +37,8 @@ exactly like a browser does, so they stay encrypted on the server.
 What Claude can do with it:
 
 - Read, edit, rewrite and create slides, Markdown, code, rich text,
-  kanban boards and Word, Excel and PowerPoint documents in the folder
+  kanban boards, diagrams (mind maps, flowcharts) and Word, Excel and
+  PowerPoint documents in the folder
   "Claude" (and its sub-folders). Office documents take 1 to 3 seconds a
   call, and if you have one open you see Claude's change right away.
 - Read uploaded PDF, Word, PowerPoint, Excel, OpenDocument, text and image
