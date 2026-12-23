@@ -62,8 +62,17 @@ server=$(awk -v l="$(cut -d' ' -f1,2,3 /proc/loadavg)" '
 rss=$( (ps -o rss= -u cryptpad 2>/dev/null || true) | awk '{ s += $1 } END { printf "%d", s/1024 }')
 server="$server,\"cryptpad_rss_mb\":${rss:-0},\"uptime_days\":$(awk '{ printf "%d", $1/86400 }' /proc/uptime)}"
 jq -e . >/dev/null 2>&1 <<<"$server" || server=null
-printf '{"time":"%s","disk_used_pct":%s,"disk_free_gb":%s,"disk_total_gb":%s,"backup_enabled":%s,"backup":%s,"purge_deleted":%s,"server":%s}\n' \
+# Claude connector: the last 40 tool calls (tool, seconds, characters in and
+# out, time). The gaps between calls are the time Claude spent writing.
+calls=null
+CALLS=${CALLS:-/var/lib/jezodrive-connector/timings.json}
+if [ -s "$CALLS" ]; then
+    calls=$(jq -c '[.[] | {at: (.at | tostring | .[0:20]), tool: (.tool | tostring | gsub("[^a-z_]"; "")), secs: (.secs | tonumber),
+        in_chars: (.in_chars | tonumber), out_chars: (.out_chars | tonumber), ok: (.ok == true)}
+        + (if (.type | type) == "string" then {type: (.type | gsub("[^a-z]"; ""))} else {} end)] | .[-40:]' "$CALLS" 2>/dev/null) || calls=null
+fi
+printf '{"time":"%s","disk_used_pct":%s,"disk_free_gb":%s,"disk_total_gb":%s,"backup_enabled":%s,"backup":%s,"purge_deleted":%s,"server":%s,"connector_calls":%s}\n' \
     "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$disk_pct" "$(( disk_free_kb / 1024 / 1024 ))" \
-    "$(( (disk_total_kb + 524288) / 1024 / 1024 ))" "$timer" "$backup" "$purge" "$server" > "$STATUS_DIR/status.json.tmp"
+    "$(( (disk_total_kb + 524288) / 1024 / 1024 ))" "$timer" "$backup" "$purge" "$server" "${calls:-null}" > "$STATUS_DIR/status.json.tmp"
 chmod 644 "$STATUS_DIR/status.json.tmp"
 mv "$STATUS_DIR/status.json.tmp" "$STATUS_DIR/status.json"

@@ -21,7 +21,7 @@ const INSTRUCTIONS = `JezoDrive is the owner's document drive (a CryptPad server
 - For small changes use edit_document (cheaper than rewriting with write_document).
 - Before you write or restyle slides, call slides_guide once in the conversation. After writing slides, run check_slides and fix what it reports.
 - For new documents use slides or markdown; for mind maps and flowcharts use diagram. Use word, excel, powerpoint, richtext or kanban when the owner asks for them.
-- diagram: a mind map is a Markdown outline ("# Centre", "- Branch", indented "- Sub-branch"); anything with arrows is a Mermaid flowchart ("flowchart TD", A[Box] --> B{Question?} -->|yes| C). JezoDrive lays it out with colours. edit_document changes label text and keeps the layout; write_document lays it out again.
+- diagram: a mind map is a Markdown outline ("# Centre", "- Branch", indented "- Sub-branch"); anything with arrows is a Mermaid flowchart ("flowchart TD", A[Box] --> B{Question?} -->|yes| C). JezoDrive lays it out with colours, so write only the words: no XML, no coordinates, no styles (that takes minutes; the outline takes seconds). draw.io XML is accepted only when the owner asks for exact positions. edit_document changes label text and keeps the layout; write_document lays it out again.
 - Word, Excel and PowerPoint documents made in JezoDrive are read, edited, rewritten and created like the others (1-3 seconds a call); people who have them open see the change at once.
   word: Markdown. excel: "## Sheet" sections with tables (first column row numbers, header row column letters; =↑ is the formula above copied down, a row label like 5-9 covers rows that read the same); edit cells with cell and new_text. powerpoint: "## Slide n", "# Title", "- bullet", "Notes: ..."; edit text with old_text (one line) or replace a slide with slide and new_text.
 - Uploaded files (PDF, Office, OpenDocument, images) can be read, not changed.
@@ -52,8 +52,34 @@ const header = (d) => {
     return lines.join('\n');
 };
 
+// The last 40 tool calls: name, seconds, characters in and out, when. Numbers
+// only (no titles, ids or text): the status file shows them publicly, so a
+// slow chat can be split into server time and the time Claude spent writing.
+const TIMINGS = process.env.JD_CONNECTOR_DATA ? path.join(process.env.JD_CONNECTOR_DATA, 'timings.json') : null;
+const calls = [];
+try { calls.push(...JSON.parse(fs.readFileSync(TIMINGS, 'utf8')).slice(-40)); } catch (e) { /* none yet */ }
+let saving = null;
+const timed = (name, handler) => async (args, extra) => {
+    const start = Date.now();
+    const out = await handler(args, extra);
+    if (TIMINGS) {
+        const size = (out && out.content || []).reduce((s, c) => s + (c.text ? c.text.length : c.data ? c.data.length : 0), 0);
+        calls.push({
+            at: new Date(start).toISOString().slice(0, 19) + 'Z', tool: name, secs: Math.round((Date.now() - start) / 100) / 10,
+            in_chars: JSON.stringify(args || {}).length, out_chars: size, ok: !(out && out.isError),
+            ...(name === 'create_document' && args && /^[a-z]+$/.test(args.type || '') ? { type: args.type } : {}),
+        });
+        if (calls.length > 40) { calls.splice(0, calls.length - 40); }
+        clearTimeout(saving);
+        saving = setTimeout(() => fs.writeFile(TIMINGS, JSON.stringify(calls), () => {}), 500);
+    }
+    return out;
+};
+
 const createServer = (getDrive, renderOpts = {}) => {
     const server = new McpServer({ name: 'jezodrive', version: VERSION }, { instructions: INSTRUCTIONS });
+    const register = server.registerTool.bind(server);
+    server.registerTool = (name, config, handler) => register(name, config, timed(name, handler));
 
     server.registerTool('list_documents', {
         title: 'List documents',
@@ -144,7 +170,7 @@ const createServer = (getDrive, renderOpts = {}) => {
 
     server.registerTool('create_document', {
         title: 'Create a document',
-        description: 'Create a document in the Claude folder and return its links. Types: slides (Markdown deck, read slides_guide first), markdown, code, richtext (written as Markdown), kanban (## Board, then "- Card" lines; indented lines are the card text; "  tags: a, b"), word (Markdown), excel ("## Sheet name" then a Markdown table starting at A1; =formulas allowed), powerpoint ("## Slide" sections with "# Title", "- bullet" lines, tables and "Notes: ..."), diagram (mind map: "# Centre" then "- Branch" lines, indented for sub-branches; flowchart: Mermaid "flowchart TD" or "LR" with A[Box] --> B{Question?} -->|yes| C; laid out with colours).',
+        description: 'Create a document in the Claude folder and return its links. Types: slides (Markdown deck, read slides_guide first), markdown, code, richtext (written as Markdown), kanban (## Board, then "- Card" lines; indented lines are the card text; "  tags: a, b"), word (Markdown), excel ("## Sheet name" then a Markdown table starting at A1; =formulas allowed), powerpoint ("## Slide" sections with "# Title", "- bullet" lines, tables and "Notes: ..."), diagram (mind map: "# Centre" then "- Branch" lines, indented for sub-branches; flowchart: Mermaid "flowchart TD" or "LR" with A[Box] --> B{Question?} -->|yes| C; JezoDrive lays it out with colours, so do not write XML or coordinates).',
         inputSchema: {
             type: z.enum(CREATE_TYPES),
             title: z.string().min(1).max(200),

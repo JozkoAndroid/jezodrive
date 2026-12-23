@@ -53,6 +53,90 @@ const plain = (label, style) => {
 const escHtml = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const htmlLabel = (text) => escHtml(text).replace(/\n/g, '<br>');
 
+// ---------- draw.io XML -> stored JSON (what the app's x2js makes) ----------
+
+const NUM = /^[+-]?(0|(([1-9]\d*)(\.\d+)?))$/;
+const xmlValue = (v) => (NUM.test(v) ? parseFloat(v) : v);
+const parseXml = (xml) => {
+    const top = { kids: [] };
+    const stack = [top];
+    const TOKEN = /<!--[\s\S]*?-->|<\?[\s\S]*?\?>|<!\[CDATA\[([\s\S]*?)\]\]>|<\/\s*([\w:.-]+)\s*>|<([\w:.-]+)((?:\s+[\w:.-]+\s*=\s*(?:"[^"]*"|'[^']*'))*)\s*(\/?)>|([^<]+)/g;
+    const ATTR = /([\w:.-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
+    let m;
+    let pos = 0;
+    while ((m = TOKEN.exec(xml))) {
+        if (m.index !== pos) { throw new Error(`The draw.io XML is broken near "${xml.slice(pos, pos + 40)}".`); }
+        pos = TOKEN.lastIndex;
+        const cur = stack[stack.length - 1];
+        if (m[2]) {
+            if (stack.length < 2 || cur.name !== m[2]) { throw new Error(`The draw.io XML closes <${m[2]}> that is not open.`); }
+            stack.pop();
+        } else if (m[3]) {
+            const el = { name: m[3], attrs: [], kids: [], text: '' };
+            let a;
+            ATTR.lastIndex = 0;
+            while ((a = ATTR.exec(m[4] || ''))) { el.attrs.push([a[1], decode(a[2] !== undefined ? a[2] : a[3])]); }
+            cur.kids.push(el);
+            if (!m[5]) { stack.push(el); }
+        } else if (m[1] !== undefined || m[6] !== undefined) {
+            if (cur !== top) { cur.text += m[1] !== undefined ? m[1] : decode(m[6]); }
+        }
+    }
+    if (pos !== xml.length || stack.length !== 1) { throw new Error('The draw.io XML is not complete: an element is not closed.'); }
+    const toJson = (el) => {
+        const o = {};
+        el.attrs.forEach(([k, v]) => { o[`_${k}`] = xmlValue(v); });
+        const groups = new Map();
+        el.kids.forEach((k) => { if (!groups.has(k.name)) { groups.set(k.name, []); } groups.get(k.name).push(toJson(k)); });
+        groups.forEach((list, k) => { o[k] = list.length === 1 ? list[0] : list; });
+        const text = el.text.trim();
+        if (!el.attrs.length && !el.kids.length) { return text ? xmlValue(text) : ''; }
+        if (text) { o.__text = text; }
+        return o;
+    };
+    return top.kids.map((k) => ({ name: k.name, json: toJson(k) }));
+};
+const XML_START = /^\s*(?:```[\w-]*\s*\n)?\s*(<\?xml|<mxfile\b|<mxGraphModel\b|<diagram\b|<root\b|<mxCell\b|<UserObject\b|<object\b)/;
+const isXml = (text) => XML_START.test(String(text || ''));
+// pages [{ name, model }] from draw.io XML: a whole mxfile, one mxGraphModel or bare cells
+const pagesFromXml = (text) => {
+    const xml = String(text).replace(/^\s*```[\w-]*\s*\n/, '').replace(/\n\s*```\s*$/, '').trim();
+    const els = parseXml(xml);
+    const modelOfEl = (json) => (json && typeof json.mxGraphModel === 'object' ? json.mxGraphModel : null);
+    let pages = [];
+    els.forEach(({ name, json }) => {
+        if (name === 'mxfile') { arr(json.diagram).forEach((d) => pages.push({ name: d._name, id: d._id, model: modelOfEl(d) })); }
+        if (name === 'diagram') { pages.push({ name: json._name, id: json._id, model: modelOfEl(json) }); }
+        if (name === 'mxGraphModel') { pages.push({ model: json }); }
+    });
+    if (!pages.length) {
+        // bare cells: <root>...</root> or a list of mxCell/UserObject
+        const root = els.find((e) => e.name === 'root');
+        const cellsRoot = root ? root.json : {};
+        if (!root) {
+            els.forEach(({ name, json }) => { if (/^(mxCell|UserObject|object)$/.test(name)) { cellsRoot[name] = arr(cellsRoot[name]).concat([json]); } });
+        }
+        pages = [{ model: { root: cellsRoot } }];
+    }
+    pages = pages.filter((p) => p.model && typeof p.model === 'object');
+    if (!pages.length) { throw new Error('No diagram found in the draw.io XML (expected <mxGraphModel> with <root> and <mxCell> elements).'); }
+    pages.forEach((p) => {
+        const root = p.model.root && typeof p.model.root === 'object' ? p.model.root : {};
+        // the two cells every draw.io page has
+        const cells = arr(root.mxCell);
+        const ids = new Set(cells.map((c) => str(c._id)));
+        const base = [];
+        if (!ids.has('0')) { base.push({ _id: 0 }); }
+        if (!ids.has('1')) { base.push({ _id: 1, _parent: 0 }); }
+        const all = base.concat(cells);
+        root.mxCell = all.length === 1 ? all[0] : all;
+        p.model.root = root;
+        const count = cellsOf({ mxGraphModel: p.model }).filter((c) => String(c.cell._vertex) === '1' || String(c.cell._edge) === '1').length;
+        if (!count) { throw new Error('The draw.io XML has no shapes (cells with vertex="1" or edge="1").'); }
+    });
+    return pages;
+};
+
 // ---------- text -> tree / graph ----------
 
 const inlinePlain = (s) => String(s)
@@ -485,6 +569,9 @@ const flowchartCells = (g) => {
 // ---------- text -> stored JSON ----------
 
 const cellsFromText = (text, title) => {
+    if (/^\s*(?:[-*+]\s+)?<\/?[A-Za-z][\w:.-]*(\s|>|\/>)/m.test(text) && /<\/?(mxCell|mxGeometry|mxGraphModel|root|diagram|mxfile|svg|div)\b/.test(text)) {
+        throw new Error('This looks like XML or HTML but is not a complete draw.io diagram. Write a mind map as "# Centre" and "- Branch" lines, or a Mermaid flowchart.');
+    }
     const kind = kindOf(text);
     if (kind === 'flowchart') {
         const g = parseFlowchart(text);
@@ -501,16 +588,17 @@ const withPages = (obj, sections) => {
     const out = Object.assign({}, obj || {});
     const mxfile = Object.assign({ _type: 'embed' }, (obj && obj.mxfile) || {});
     const pages = pagesOf(obj).slice();
-    sections.forEach(({ index, name, cells }) => {
+    sections.forEach(({ index, name, cells, model }) => {
         const old = pages[index];
         const page = Object.assign({ _id: newId(index), _name: name || `Page-${index + 1}` }, old || {});
-        page.mxGraphModel = Object.assign({}, EMPTY_MODEL, modelOf(old) || {}, {
-            root: { mxCell: [{ _id: 0 }, { _id: 1, _parent: 0 }].concat(cells) },
-        });
+        if (name) { page._name = name; }
+        page.mxGraphModel = model
+            ? Object.assign({}, EMPTY_MODEL, model)
+            : Object.assign({}, EMPTY_MODEL, modelOf(old) || {}, { root: { mxCell: [{ _id: 0 }, { _id: 1, _parent: 0 }].concat(cells) } });
         delete page.__text;
         pages[index] = page;
     });
-    const list = pages.filter(Boolean);
+    const list = (sections.replaceAll ? pages.slice(0, sections.length) : pages).filter(Boolean);
     mxfile.diagram = list.length > 1 ? list : list[0];
     out.mxfile = mxfile;
     return out;
@@ -518,6 +606,11 @@ const withPages = (obj, sections) => {
 const PAGE_MARK = /^\s*<!--\s*page\s+(\d+)\s*(?::\s*(.*?))?\s*-->\s*$/im;
 const sectionsOf = (text, title) => {
     const t = String(text || '');
+    if (isXml(t)) {
+        const out = pagesFromXml(t).map((p, index) => ({ index, name: p.name, model: p.model }));
+        out.replaceAll = true; // a whole draw.io file replaces every page
+        return out;
+    }
     if (!PAGE_MARK.test(t)) { return [{ index: 0, cells: cellsFromText(t, title) }]; }
     const out = [];
     let cur = null;
@@ -526,7 +619,11 @@ const sectionsOf = (text, title) => {
         if (m) { cur = { index: Number(m[1]) - 1, name: m[2], lines: [] }; out.push(cur); return; }
         if (cur) { cur.lines.push(line); }
     });
-    return out.filter((x) => x.index >= 0).map((x) => ({ index: x.index, name: x.name, cells: cellsFromText(x.lines.join('\n'), x.name || title) }));
+    return out.filter((x) => x.index >= 0).map((x) => {
+        const body = x.lines.join('\n');
+        if (isXml(body)) { return { index: x.index, name: x.name, model: pagesFromXml(body)[0].model }; }
+        return { index: x.index, name: x.name, cells: cellsFromText(body, x.name || title) };
+    });
 };
 
 // ---------- stored JSON -> text ----------
@@ -690,4 +787,4 @@ const newDocument = (title, text) => {
     return withPages({ metadata }, sectionsOf(text || `# ${title}`, title));
 };
 
-module.exports = { toText, fromText, applyEdits, newDocument, _test: { parseOutline, parseMermaidMindmap, parseFlowchart, kindOf, plain, graphOf } };
+module.exports = { toText, fromText, applyEdits, newDocument, _test: { parseOutline, parseMermaidMindmap, parseFlowchart, kindOf, plain, graphOf, parseXml, pagesFromXml } };

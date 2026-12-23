@@ -71,3 +71,20 @@ test('rewriting keeps the title and other pages', () => {
     assert.strictEqual(next.metadata.title, 'Two');
     assert.strictEqual(F.toText('diagram', next), '<!-- page 1: One -->\n# One\n- a\n\n<!-- page 2: Two -->\n# Zwei\n- c');
 });
+
+test('draw.io XML is drawn as written, half XML is refused', () => {
+    const xml = '<mxGraphModel dx="800"><root><mxCell id="0"/><mxCell id="1" parent="0"/>\n' +
+        '<mxCell id="a" value="&lt;b&gt;Hub&lt;/b&gt;&lt;br&gt;centre" style="rounded=1;html=1;" vertex="1" parent="1"><mxGeometry x="300" y="200" width="120" height="50" as="geometry"/></mxCell>\n' +
+        '<mxCell id="b" value="Leaf" style="html=1;" vertex="1" parent="1"><mxGeometry x="40" y="40" width="80" height="40" as="geometry"/></mxCell>\n' +
+        '<mxCell id="e" style="endArrow=none;html=1;" edge="1" parent="1" source="a" target="b"><mxGeometry relative="1" as="geometry"/></mxCell>\n' +
+        '</root></mxGraphModel>';
+    const doc = F.newDocument('diagram', 'X', '```xml\n' + xml + '\n```');
+    const c = cells(doc);
+    assert.strictEqual(c.length, 5);
+    assert.strictEqual(c[2]._value, '<b>Hub</b><br>centre');
+    assert.deepStrictEqual(c[2].mxGeometry, { _x: 300, _y: 200, _width: 120, _height: 50, _as: 'geometry' });
+    assert.strictEqual(F.toText('diagram', doc), '# Hub centre\n- Leaf');
+    assert.throws(() => F.newDocument('diagram', 'X', '# T\n- <mxCell id="a" value="x" vertex="1"/>'), /not a complete draw.io diagram/);
+    assert.throws(() => F.newDocument('diagram', 'X', '<mxGraphModel><root><mxCell id="2"'), /broken/);
+    assert.throws(() => F.newDocument('diagram', 'X', '<mxGraphModel><root></root></mxGraphModel>'), /no shapes/);
+});

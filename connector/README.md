@@ -52,7 +52,14 @@ line). When Claude writes one, JezoDrive lays it out with colours (mind map:
 branches left and right of the centre; flowchart: top to bottom or left to
 right, loops go round the side). Changing a label keeps the layout and
 anything moved by hand; rewriting lays it out again. Diagrams with several
-pages show each page under `<!-- page n: name -->`.
+pages show each page under `<!-- page n: name -->`. draw.io XML is also
+accepted and drawn exactly as written, but Claude is told to use it only for
+exact positions: writing coordinates takes Claude minutes, the outline
+seconds. Broken or partial XML is refused with an error.
+
+`/jd-status.json` lists the last 40 tool calls (tool, seconds, characters in
+and out, time; no titles or ids). The gaps between calls are the time Claude
+spent writing, the seconds are the server's.
 
 Rich text and kanban boards reach Claude as Markdown. When Claude rewrites a
 rich text document, formatting that Markdown cannot express (colours,
