@@ -152,8 +152,18 @@ const VIEWER = path.join(require('./cryptpad').ROOT, 'www', 'components', 'drawi
 const MAX_PAGES = 6;
 const MAX_WIDTH = 1600;
 
+// MemAvailable in MB (Linux), or Infinity elsewhere.
+const freeMb = () => {
+    try { return Number(/^MemAvailable:\s+(\d+)/m.exec(fs.readFileSync('/proc/meminfo', 'utf8'))[1]) / 1024; } catch (e) { return Infinity; }
+};
+const SMALL_SERVER_FREE_MB = 350;
+
 const runDiagram = async (xml, pages, opts) => {
     if (!fs.existsSync(VIEWER)) { throw new Error('Diagram pictures need draw.io, which is not installed on this server.'); }
+    // On a 1 GB server Chromium only starts when it will not push the site into swap.
+    if (opts.small && !browserPromise && freeMb() < SMALL_SERVER_FREE_MB) {
+        throw new Error('The server is short on memory right now, so no picture. The quick check above still applies.');
+    }
     const browser = await getBrowser(opts);
     const ctx = await browser.newContext({ viewport: { width: MAX_WIDTH + 40, height: 1200 } });
     const errors = [];
@@ -190,7 +200,12 @@ const runDiagram = async (xml, pages, opts) => {
 
 // xml: the diagram as draw.io XML; pages: how many pages it has.
 const renderDiagram = (xml, pages, opts = {}) => {
-    const job = queue.then(() => runDiagram(xml, pages, opts));
+    const job = queue.then(() => runDiagram(xml, pages, opts))
+        .finally(() => { // small server: give the memory back at once
+            const b = opts.small ? browserPromise : null;
+            browserPromise = opts.small ? null : browserPromise;
+            return b ? b.then((x) => x.close()).catch(() => {}) : undefined;
+        });
     queue = job.catch(() => {});
     return job;
 };

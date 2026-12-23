@@ -158,7 +158,7 @@ const createServer = (getDrive, renderOpts = {}) => {
     const checkDiagramPictures = async (dg) => {
         const lines = [`"${dg.title}": ${diagramNote(dg.check).trim()}`];
         const content = [];
-        if (renderOpts.enabled === false) {
+        if (renderOpts.diagrams === false) {
             lines.push('Pictures are switched off on this server.');
         } else {
             try {

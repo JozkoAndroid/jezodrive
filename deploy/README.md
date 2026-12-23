@@ -24,7 +24,9 @@ to run it:
 - **Small server now:** the workflow `oracle-micro.yml` ("Create small Oracle
   server", same secrets) creates `jezodrive-micro`. Press Run workflow once.
   On the micro, `install.sh` adds 3 GB swap and sets `JD_RENDER=off` (no
-  Chromium slide previews for Claude: no room in 1 GB).
+  Chromium slide previews for Claude: no room in 1 GB). Diagram pictures
+  stay on (`JD_DIAGRAM_PICTURES=off` turns them off): Chromium starts only
+  when at least 350 MB are free and closes right after each picture.
 
 ### Keeping it running
 

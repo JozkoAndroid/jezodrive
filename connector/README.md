@@ -145,7 +145,7 @@ Claude stays signed in. The sign-in lasts 60 days from the last use.
 | `read_document` | Returns a document or uploaded file as text (or a picture), with its links. Long text comes in parts of 40,000 characters. `slides guide` returns [`docs/slides-format.md`](../docs/slides-format.md). |
 | `edit_document` | `edits`: replaces exact pieces of text (the usual way). `text`: replaces the whole document; title and settings are kept, old versions stay in History. |
 | `create_document` | Creates slides, Markdown, code, rich text, a kanban board, a diagram (mind map or flowchart) or a Word, Excel or PowerPoint document. Can create it in a sub-folder. |
-| `check_document` | Optional. Slides: renders the deck in the real slide app (10 to 30 s): which slides shrank or do not fit, which embeds failed; with `pictures`, also pictures of the slides. Diagrams: a picture of each page (up to 6) drawn by draw.io's own engine, in 1 to 3 seconds, nothing loaded from the internet. |
+| `check_document` | Optional. Slides: renders the deck in the real slide app (10 to 30 s): which slides shrank or do not fit, which embeds failed; with `pictures`, also pictures of the slides (off on the 1 GB server). Diagrams: a picture of each page (up to 6) drawn by draw.io's own engine, in 1 to 3 seconds (a few more on the 1 GB server, where Chromium starts only with 350 MB free and closes right after), nothing loaded from the internet. |
 
 A document is named by its id, its link or its title (part of the title is
 enough when it fits one document; if it fits several, Claude gets the list).

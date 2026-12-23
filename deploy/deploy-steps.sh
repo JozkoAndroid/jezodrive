@@ -125,9 +125,10 @@ else
     echo "connector node_modules up to date"
 fi
 # Slide and diagram previews for Claude (check_document): a headless Chromium matching the
-# connector's playwright-core, once per version. JD_RENDER=off skips it.
+# connector's playwright-core, once per version. Skipped only when both slide
+# previews (JD_RENDER) and diagram pictures (JD_DIAGRAM_PICTURES) are off.
 BROWSERS=/opt/jezodrive-browsers
-if [ "${JD_RENDER:-on}" != "off" ]; then
+if [ "${JD_RENDER:-on}" != "off" ] || [ "${JD_DIAGRAM_PICTURES:-on}" != "off" ]; then
     pw_cli="$APP/connector/node_modules/playwright-core/cli.js"
     pw_want="$(node -p "require('$APP/connector/node_modules/playwright-core/package.json').version")"
     if [ "$(cat "$BROWSERS/.jezodrive-version" 2>/dev/null || true)" != "$pw_want" ]; then
@@ -255,9 +256,10 @@ done
 row "connector (port 3100)" "$ccode $(systemctl is-active jezodrive-connector.service || true)"
 [ "$ccode" = "200" ] || failed=1
 # Not a failure: the connector works without previews.
-if [ "${JD_RENDER:-on}" != "off" ] && [ -e /etc/letsencrypt/live/jezodrive/fullchain.pem ]; then
+if { [ "${JD_RENDER:-on}" != "off" ] || [ "${JD_DIAGRAM_PICTURES:-on}" != "off" ]; } && [ -e /etc/letsencrypt/live/jezodrive/fullchain.pem ]; then
     preview=$(curl -s --max-time 90 -H "Host: $MAIN_DOMAIN" http://127.0.0.1:3100/claude/health/render || true)
     case "$preview" in
+        *'diagrams only'*) row "slide previews" "off (small server)" ;;
         *'"ok":true'*) row "slide previews" "ok" ;;
         *) row "slide previews" "NOT WORKING: ${preview:-no answer}" ;;
     esac

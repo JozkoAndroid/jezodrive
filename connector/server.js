@@ -40,6 +40,10 @@ const settings = (env = process.env) => {
         redirectHosts: String(env.JD_REDIRECT_HOSTS || '').split(',').map((s) => s.trim()).filter(Boolean),
         render: {
             enabled: env.JD_RENDER !== 'off',
+            // Diagram pictures need far less than the slide app. On a small
+            // server (slides off) Chromium closes right after each picture.
+            diagrams: env.JD_DIAGRAM_PICTURES !== 'off',
+            small: env.JD_RENDER === 'off',
             chromiumPath: env.JD_CHROMIUM || undefined,
             // On the server, Chromium reaches the site through local nginx.
             hostsToLocal: env.JD_RENDER_LOCAL === 'on' ? [env.MAIN_DOMAIN, env.SANDBOX_DOMAIN, env.EMBED_DOMAIN].filter(Boolean) : [],
@@ -133,9 +137,9 @@ const createApp = (s, log = console.log) => {
     app.get('/claude/health/render', async (req, res) => {
         const local = /^(127\.0\.0\.1|::1|::ffff:127\.0\.0\.1)$/.test(req.socket.remoteAddress || '');
         if (!local || req.get('x-forwarded-for')) { return res.status(404).type('text').send('Not found'); }
-        if (s.render.enabled === false) { return res.json({ ok: true, render: 'off' }); }
+        if (s.render.enabled === false && s.render.diagrams === false) { return res.json({ ok: true, render: 'off' }); }
         try {
-            const out = Object.assign({ ok: true }, await Render.selfTest(`${s.publicUrl}/`, s.render));
+            const out = Object.assign({ ok: true }, s.render.enabled === false ? { render: 'diagrams only' } : await Render.selfTest(`${s.publicUrl}/`, s.render));
             // and a diagram picture with draw.io's viewer (check_document)
             try {
                 const xml = '<mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/><mxCell id="2" value="ok" style="rounded=1;" vertex="1" parent="1"><mxGeometry width="80" height="40" as="geometry"/></mxCell></root></mxGraphModel>';
