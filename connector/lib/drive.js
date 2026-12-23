@@ -7,6 +7,7 @@ const Pads = require('./pads');
 const Files = require('./files');
 const F = require('./formats');
 const Office = require('./office');
+const Diagram = require('./diagram');
 const OFFICE_APPS = ['sheet', 'doc', 'presentation']; // JezoDrive's Office editors
 
 const LOAD_TIMEOUT = 30000;
@@ -212,6 +213,16 @@ class Drive {
         };
     }
 
+    // A diagram as stored: the quick check and draw.io XML for the picture.
+    async diagram(ref) {
+        const doc = await this.resolve(ref);
+        if (doc.app !== 'diagram') { return null; }
+        const raw = await Pads.read(await this.network(), doc.hash);
+        if (!raw) { throw new Error('This document is empty or does not exist any more.'); }
+        const obj = F.parse(raw);
+        return { title: F.titleOf(doc.app, obj) || doc.title, check: Diagram.checkDiagram(obj), xml: Diagram.toXml(obj), pages: Math.max(1, Diagram.pageCount(obj)) };
+    }
+
     // Uploaded files: decrypted and converted once, then kept for paging.
     async _readFile(doc) {
         let out = this._fileCache.get(doc.hash);
@@ -292,11 +303,18 @@ class Drive {
         const cleanTitle = String(title || '').trim().slice(0, 200) || 'Untitled';
         let hash;
         let rtChannel;
+        const notes = [];
         if (office) {
             ({ hash, rtChannel } = await Office.create(await this.network(), this.httpUrl, type, cleanTitle, text));
         } else {
             hash = Hash.createRandomHash(app);
-            await Pads.modify(await this.network(), hash, () => JSON.stringify(F.newDocument(type, cleanTitle, text, { language })));
+            try {
+                await Pads.modify(await this.network(), hash, () => JSON.stringify(F.newDocument(type, cleanTitle, text, { language })));
+            } catch (e) {
+                // sent but not confirmed: still file it, so a retry cannot make a second copy
+                if (!e.maybeSaved) { throw e; }
+                notes.push('JezoDrive did not confirm the content in time; it has probably been saved. Read the document to check it; do not create it again.');
+            }
         }
         const secret = Hash.getSecrets(app, hash);
 
@@ -319,8 +337,13 @@ class Drive {
             ...(rtChannel ? { rtChannel } : {}),
         }, (err, newId) => (err ? reject(new Error(String(err))) : resolve(newId))));
         f.uo.add(id, ['root'].concat(path));
-        await this._synced(f.rt);
-        return { id: String(id), title: cleanTitle, type, path: path.join('/'), links: this.links(`/${app}/#${hash}`) };
+        try {
+            await this._synced(f.rt);
+        } catch (e) {
+            // the folder keeps sending it in the background; never report a failure that invites a duplicate
+            notes.push('The Claude folder has not confirmed the new entry yet; it is still being sent. Do not create the document again.');
+        }
+        return { id: String(id), title: cleanTitle, type, path: path.join('/'), links: this.links(`/${app}/#${hash}`), notes };
     }
 
     close() {

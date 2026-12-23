@@ -50,8 +50,10 @@ Diagrams reach Claude as text. A mind map is a Markdown outline (`# Centre`,
 (`flowchart TD`, `A[Box] --> B{Question?}`, `-->|yes|` for a label on a
 line). When Claude writes one, JezoDrive lays it out with colours (mind map:
 branches left and right of the centre; flowchart: top to bottom or left to
-right, loops go round the side). Changing a label keeps the layout and
-anything moved by hand; rewriting lays it out again. Diagrams with several
+right, loops go round the side). Long text wraps inside its box. Changing a
+label keeps the layout and anything moved by hand; a label that needs more
+room makes its box bigger (on a layout JezoDrive made, the page is laid out
+again so nothing overlaps); rewriting lays it out again. Diagrams with several
 pages show each page under `<!-- page n: name -->`. draw.io XML is also
 accepted and drawn exactly as written, but Claude is told to use it only for
 exact positions: writing coordinates takes Claude minutes, the outline
@@ -143,12 +145,16 @@ Claude stays signed in. The sign-in lasts 60 days from the last use.
 | `read_document` | Returns a document or uploaded file as text (or a picture), with its links. Long text comes in parts of 40,000 characters. `slides guide` returns [`docs/slides-format.md`](../docs/slides-format.md). |
 | `edit_document` | `edits`: replaces exact pieces of text (the usual way). `text`: replaces the whole document; title and settings are kept, old versions stay in History. |
 | `create_document` | Creates slides, Markdown, code, rich text, a kanban board, a diagram (mind map or flowchart) or a Word, Excel or PowerPoint document. Can create it in a sub-folder. |
-| `check_slides` | Optional: renders a deck in the real slide app (10 to 30 s): which slides shrank or do not fit, which embeds failed. With `pictures`, also returns pictures of the slides. |
+| `check_document` | Optional. Slides: renders the deck in the real slide app (10 to 30 s): which slides shrank or do not fit, which embeds failed; with `pictures`, also pictures of the slides. Diagrams: a picture of each page (up to 6) drawn by draw.io's own engine, in 1 to 3 seconds, nothing loaded from the internet. |
 
 A document is named by its id, its link or its title (part of the title is
 enough when it fits one document; if it fits several, Claude gets the list).
-After slides are created or changed, the reply already carries the guide
-check (length, headings, themes, layouts), so no extra call is needed.
+After slides or a diagram are created or changed, the reply already carries
+a quick check (slides: length, headings, themes, layouts; diagrams: text
+bigger than its box, boxes on top of each other, long line labels, lines to
+nowhere), so no extra call is needed. A save that JezoDrive does not confirm
+within 20 seconds is reported as "probably saved, read before trying again";
+a new document is always filed once, so a retry cannot make a copy.
 
 Five tools, so Claude asks for at most five permissions. In Claude:
 Settings > Connectors > JezoDrive, set the tools to "Always allow" once and

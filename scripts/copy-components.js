@@ -54,5 +54,7 @@ Fse.rmSync(oldComponentsPath, { recursive: true, force: true });
     const source = Path.join("node_modules", s);
     const destination = Path.join(componentsPath, l);
     Fs.rmSync(destination, { recursive: true, force: true });
-    Fs.cpSync(source, destination, { recursive: true });
+    // JezoDrive: keep the files' times, so their ETags (size + time) stay the
+    // same across deploys and browsers keep their cache (draw.io alone is 10 MB).
+    Fs.cpSync(source, destination, { recursive: true, preserveTimestamps: true });
 });

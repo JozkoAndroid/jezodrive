@@ -182,7 +182,7 @@ https://jezodrive.duckdns.org/pad/#/2/pad/view/…/
    popups.
 5. Give each embed a height that leaves room for the heading (50 to 75).
 6. Creating or changing slides answers with the text check (length,
-   headings, themes, layouts); fix what it reports. Run `check_slides` only
+   headings, themes, layouts); fix what it reports. Run `check_document` only
    for decks with interactive embeds or when the owner asks how it looks: it
    renders the deck (10 to 30 s), says which slides shrank and which embeds
    failed, and with `pictures: true` (and `slides` to pick a few) shows them.

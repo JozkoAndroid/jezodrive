@@ -88,3 +88,62 @@ test('draw.io XML is drawn as written, half XML is refused', () => {
     assert.throws(() => F.newDocument('diagram', 'X', '<mxGraphModel><root><mxCell id="2"'), /broken/);
     assert.throws(() => F.newDocument('diagram', 'X', '<mxGraphModel><root></root></mxGraphModel>'), /no shapes/);
 });
+
+const D = require('../lib/diagram');
+
+test('the quick check finds text bigger than its box, overlaps, long line labels and broken lines', () => {
+    const good = F.newDocument('diagram', 'P', MAP);
+    assert.deepStrictEqual(D.checkDiagram(good).problems, []);
+    assert.strictEqual(D.checkDiagram(good).boxes, 9);
+    const drawn = F.newDocument('diagram', 'X', '<mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/>' +
+        '<mxCell id="a" value="A very long label that cannot fit into this tiny box at all" style="rounded=1;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="0" y="0" width="60" height="30" as="geometry"/></mxCell>' +
+        '<mxCell id="b" value="B" style="rounded=1;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="20" y="10" width="80" height="40" as="geometry"/></mxCell>' +
+        '<mxCell id="e" value="yes, but only when everybody agreed to it" style="endArrow=classic;" edge="1" parent="1" source="a" target="zz"><mxGeometry relative="1" as="geometry"/></mxCell>' +
+        '</root></mxGraphModel>');
+    const p = D.checkDiagram(drawn).problems.join('\n');
+    assert.match(p, /"A very long label.*bigger than its box/);
+    assert.match(p, /1 pair of boxes overlap/);
+    assert.match(p, /1 line points to a box that does not exist/);
+    const flow = F.newDocument('diagram', 'F', 'flowchart TD\n A[Start] -->|yes, but only when everybody agreed| B[End]');
+    assert.match(D.checkDiagram(flow).problems.join(), /Line label "yes, but only when everybody/);
+});
+
+test('a longer label grows its box; JezoDrive layouts are laid out again, drawn ones grow in place', () => {
+    const doc = F.newDocument('diagram', 'P', MAP);
+    const long = 'Logo in three sizes for the poster, the stickers and the video';
+    const out = F.applyEdits('diagram', doc, [{ old_text: 'Logo', new_text: long }]);
+    assert.strictEqual(F.toText('diagram', out), MAP.replace('Logo', long));
+    assert.deepStrictEqual(D.checkDiagram(out).problems, []);
+    const before = cells(doc).find((c) => c._value === 'Logo').mxGeometry;
+    const after = cells(out).find((c) => String(c._value || '').startsWith('Logo in')).mxGeometry;
+    assert.ok(after._width > before._width && after._height > before._height);
+    // a short change keeps every position
+    const small = F.applyEdits('diagram', doc, [{ old_text: 'Logo', new_text: 'Logos' }]);
+    assert.deepStrictEqual(cells(small).map((c) => c.mxGeometry), cells(doc).map((c) => c.mxGeometry));
+    // drawn by hand: grows around its centre, nothing else moves
+    const drawn = F.newDocument('diagram', 'X', '<mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/>' +
+        '<mxCell id="a" value="Hi" style="rounded=0;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="100" y="100" width="60" height="30" as="geometry"/></mxCell>' +
+        '<mxCell id="b" value="B" style="ellipse;" vertex="1" parent="1"><mxGeometry x="400" y="100" width="40" height="40" as="geometry"/></mxCell></root></mxGraphModel>');
+    const grown = F.applyEdits('diagram', drawn, [{ old_text: 'Hi', new_text: long }]);
+    const g = cells(grown).find((c) => c._id === 'a').mxGeometry;
+    assert.ok(g._width > 60 && g._height >= 30);
+    assert.strictEqual(g._x + g._width / 2, 130);
+    assert.deepStrictEqual(cells(grown).find((c) => c._id === 'b').mxGeometry, cells(drawn).find((c) => c._id === 'b').mxGeometry);
+});
+
+test('the stored diagram turns back into draw.io XML that parses to the same cells', () => {
+    const doc = F.newDocument('diagram', 'P', 'flowchart LR\n A[Tom & Jerry "quoted"] -->|a<b| B((Done))');
+    const xml = D.toXml(doc);
+    assert.match(xml, /^<mxfile[^>]*><diagram /);
+    assert.match(xml, /value="Tom &amp;amp; Jerry &quot;quoted&quot;"/);
+    const again = D._test.pagesFromXml(xml);
+    assert.strictEqual(again.length, 1);
+    assert.strictEqual(F.toText('diagram', F.newDocument('diagram', 'P', xml)), F.toText('diagram', doc));
+});
+
+test('long words get break points so they wrap inside the box', () => {
+    const doc = F.newDocument('diagram', 'P', '# Rechtsschutzversicherungsgesellschaften\n- x');
+    const centre = cells(doc).find((c) => /Rechts/.test(c._value));
+    assert.match(centre._value, /\u200b/);
+    assert.strictEqual(F.toText('diagram', doc), '# Rechtsschutzversicherungsgesellschaften\n- x');
+});

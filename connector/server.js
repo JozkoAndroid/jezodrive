@@ -135,7 +135,14 @@ const createApp = (s, log = console.log) => {
         if (!local || req.get('x-forwarded-for')) { return res.status(404).type('text').send('Not found'); }
         if (s.render.enabled === false) { return res.json({ ok: true, render: 'off' }); }
         try {
-            res.set('Cache-Control', 'no-store').json(Object.assign({ ok: true }, await Render.selfTest(`${s.publicUrl}/`, s.render)));
+            const out = Object.assign({ ok: true }, await Render.selfTest(`${s.publicUrl}/`, s.render));
+            // and a diagram picture with draw.io's viewer (check_document)
+            try {
+                const xml = '<mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/><mxCell id="2" value="ok" style="rounded=1;" vertex="1" parent="1"><mxGeometry width="80" height="40" as="geometry"/></mxCell></root></mxGraphModel>';
+                const pic = await Render.renderDiagram(xml, 1, s.render);
+                out.diagram = pic.images.length ? 'ok' : 'no picture';
+            } catch (e) { out.diagram = String(e.message).split('\n')[0]; }
+            res.set('Cache-Control', 'no-store').json(out);
         } catch (e) {
             res.status(500).json({ ok: false, error: String(e.message).split('\n')[0] });
         }

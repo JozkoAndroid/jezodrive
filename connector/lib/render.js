@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Renders a slide deck in headless Chromium with the real slide app, so
-// Claude can see each slide and how much auto-fit had to shrink it.
+// Claude can see each slide and how much auto-fit had to shrink it, and
+// diagrams with draw.io's own viewer (the same drawing engine as the app).
 // Optional: needs playwright-core and a Chromium (JD_RENDER=off disables it).
 'use strict';
-/* global document */ // page.evaluate callbacks run in the browser
+/* global document, mxUtils, GraphViewer */ // page.evaluate callbacks run in the browser
+const fs = require('fs');
+const path = require('path');
 
 const IDLE_CLOSE = 5 * 60 * 1000;
 const LOAD_TIMEOUT = 60000;
@@ -143,6 +146,55 @@ const renderDeck = (viewUrl, { which, images = true, ...opts } = {}) => {
     return job;
 };
 
+// draw.io's viewer from the installed Diagram app. The page it runs in may
+// load nothing from the network (it would try MathJax from diagrams.net).
+const VIEWER = path.join(require('./cryptpad').ROOT, 'www', 'components', 'drawio', 'src', 'main', 'webapp', 'js', 'viewer-static.min.js');
+const MAX_PAGES = 6;
+const MAX_WIDTH = 1600;
+
+const runDiagram = async (xml, pages, opts) => {
+    if (!fs.existsSync(VIEWER)) { throw new Error('Diagram pictures need draw.io, which is not installed on this server.'); }
+    const browser = await getBrowser(opts);
+    const ctx = await browser.newContext({ viewport: { width: MAX_WIDTH + 40, height: 1200 } });
+    const errors = [];
+    try {
+        const page = await ctx.newPage();
+        await page.route('**/*', (r) => (r.request().url().startsWith('data:') ? r.continue() : r.abort()));
+        page.on('pageerror', (e) => errors.push(String(e.message).split('\n')[0].slice(0, 200)));
+        await page.setContent('<!DOCTYPE html><html><head><meta charset="utf-8"></head><body style="margin:0;background:#fff"></body></html>');
+        await page.addScriptTag({ path: VIEWER });
+        const images = [];
+        for (let i = 0; i < Math.min(pages, MAX_PAGES); i++) {
+            const size = await page.evaluate(({ x, n, max }) => {
+                const draw = (zoom) => {
+                    document.body.innerHTML = '<div id="g"></div>';
+                    const el = document.getElementById('g');
+                    const cfg = { highlight: 'none', nav: false, toolbar: null, border: 16, page: n, resize: true };
+                    if (zoom) { cfg.zoom = zoom; }
+                    new GraphViewer(el, mxUtils.parseXml(x).documentElement, cfg);
+                    const b = el.getBoundingClientRect();
+                    return { w: Math.ceil(b.width), h: Math.ceil(b.height) };
+                };
+                const first = draw();
+                return first.w > max ? draw(Math.max(0.35, max / first.w)) : first;
+            }, { x: xml, n: i, max: MAX_WIDTH });
+            if (!size.w || !size.h) { continue; }
+            await page.setViewportSize({ width: Math.min(size.w + 20, 4000), height: Math.min(size.h + 20, 4000) });
+            images.push((await page.locator('#g').screenshot({ type: 'jpeg', quality: 80 })).toString('base64'));
+        }
+        return { images, errors };
+    } finally {
+        await ctx.close().catch(() => {});
+    }
+};
+
+// xml: the diagram as draw.io XML; pages: how many pages it has.
+const renderDiagram = (xml, pages, opts = {}) => {
+    const job = queue.then(() => runDiagram(xml, pages, opts));
+    queue = job.catch(() => {});
+    return job;
+};
+
 // Starts Chromium (as the service runs it) and loads url. For the deploy check.
 const selfTest = (url, opts = {}) => {
     const job = queue.then(async () => {
@@ -168,4 +220,4 @@ const close = () => {
     return Promise.resolve();
 };
 
-module.exports = { renderDeck, selfTest, close, available: () => Boolean(loadPlaywright()) };
+module.exports = { renderDeck, renderDiagram, selfTest, close, available: () => Boolean(loadPlaywright()) };

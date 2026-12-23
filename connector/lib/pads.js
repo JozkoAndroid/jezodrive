@@ -38,6 +38,7 @@ const open = (network, hash, update) => new Promise((resolve, reject) => {
     let rt;
     let timer;
     let done = false;
+    let sent = false;
     const finish = (err, doc) => {
         if (done) { return; }
         done = true;
@@ -50,7 +51,15 @@ const open = (network, hash, update) => new Promise((resolve, reject) => {
         left.then(() => { if (leaving.get(secret.channel) === left) { leaving.delete(secret.channel); } });
         if (err) { reject(err); } else { resolve(doc); }
     };
-    timer = setTimeout(() => finish(new Error('JezoDrive did not answer in time. Try again.')), TIMEOUT);
+    timer = setTimeout(() => {
+        // After the change went out it has most likely been stored: say so, so
+        // Claude reads before retrying instead of saving (or creating) twice.
+        const e = new Error(sent
+            ? 'JezoDrive did not confirm the save within 20 seconds. It has probably been saved: read the document before trying again.'
+            : 'JezoDrive did not answer within 20 seconds. Nothing was changed. Try again.');
+        e.maybeSaved = sent;
+        finish(e);
+    }, TIMEOUT);
     rt = CPNetflux.start({
         network,
         channel: secret.channel,
@@ -69,6 +78,7 @@ const open = (network, hash, update) => new Promise((resolve, reject) => {
             try { next = update(doc); } catch (e) { return void finish(e); }
             if (typeof next !== 'string' || next === doc) { return void finish(null, doc); }
             chain.contentUpdate(next);
+            sent = true;
             // send now: ChainPad otherwise waits a random 0-600 ms first
             try { chain.sync(); } catch (e) { /* the timer sends it */ }
             waitSync(chain, () => {

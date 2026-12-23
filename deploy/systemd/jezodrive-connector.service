@@ -16,7 +16,7 @@ Environment=JD_CONNECTOR_DATA=/var/lib/jezodrive-connector
 Environment=JD_WS_URL=ws://127.0.0.1:3000/cryptpad_websocket
 Environment=JD_CONNECTOR_PORT=3100
 Environment=NODE_ENV=production
-# Slide previews (check_slides): Chromium from deploy-steps.sh, reaching the
+# Slide and diagram previews (check_document): Chromium from deploy-steps.sh, reaching the
 # site through local nginx. HOME and caches go to the private /tmp.
 Environment=PLAYWRIGHT_BROWSERS_PATH=/opt/jezodrive-browsers
 Environment=JD_RENDER_LOCAL=on

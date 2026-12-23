@@ -48,10 +48,13 @@ const plain = (label, style) => {
     if (isHtml(style) || /<(br|div|p|span|b|i|font)\b/i.test(s)) {
         s = decode(s.replace(/<br\s*\/?>/gi, '\n').replace(/<\/(div|p|li)>/gi, '\n').replace(/<[^>]*>/g, ''));
     }
-    return s.replace(/[ \t\u00a0]+/g, ' ').replace(/\s*\n\s*/g, '\n').trim();
+    return s.replace(/\u200b/g, '').replace(/[ \t\u00a0]+/g, ' ').replace(/\s*\n\s*/g, '\n').trim();
 };
 const escHtml = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-const htmlLabel = (text) => escHtml(text).replace(/\n/g, '<br>');
+// Words of 25+ characters (links, long compounds) get invisible break points
+// so they wrap inside the box instead of running out of it.
+const breakable = (text) => String(text).replace(/[^\s\u200b]{25,}/g, (w) => w.match(/.{1,16}/gu).join('\u200b'));
+const htmlLabel = (text) => escHtml(breakable(text)).replace(/\n/g, '<br>');
 
 // ---------- draw.io XML -> stored JSON (what the app's x2js makes) ----------
 
@@ -358,7 +361,8 @@ const measure = (text, size, bold, maxW, minW) => {
     let w = Math.max(...lines.map((l) => Math.max(1, l.length) * cw)) + pad;
     let rows = 0;
     if (w > maxW) {
-        lines.forEach((l) => { rows += Math.max(1, Math.ceil((l.length * cw) / (maxW - pad))); });
+        // words wrap whole, so a line holds a little less than its width
+        lines.forEach((l) => { rows += Math.max(1, Math.ceil((l.length * cw * 1.12) / (maxW - pad))); });
         w = maxW;
     } else { rows = lines.length; }
     w = Math.max(minW, Math.round(w / 10) * 10);
@@ -441,7 +445,9 @@ const mindmapCells = (tree) => {
     const minY = Math.min(...all.map((a) => a.y));
     const emit = (node, parentId) => {
         const id = `${base}-${n++}`;
-        cells.push(vertex(id, node.text, node.st.style, node.x - minX + 40, node.y - minY + 40, node.w, node.h));
+        // boxes of several lines keep round corners instead of turning into blobs
+        const st = node.h > node.st.size * 3.2 ? `${node.st.style}absoluteArcSize=1;arcSize=28;` : node.st.style;
+        cells.push(vertex(id, node.text, st, node.x - minX + 40, node.y - minY + 40, node.w, node.h));
         if (parentId) {
             const line = node.col ? node.col[1] : '#64748b';
             cells.push(edge(`${base}-${n++}`, parentId, id, `edgeStyle=entityRelationEdgeStyle;curved=1;html=1;startArrow=none;endArrow=none;strokeWidth=${node.depth === 1 ? 3 : 2};strokeColor=${line};`));
@@ -476,7 +482,8 @@ const flowchartCells = (g) => {
         const big = nd.shape === 'decision' || nd.shape === 'circle';
         const sz = measure(nd.label, 13, false, big ? 180 : 200, big ? 100 : 90);
         const w = nd.shape === 'decision' ? Math.max(sz.w * 1.5, 120) : nd.shape === 'circle' ? Math.max(sz.w, sz.h) : sz.w;
-        const h = nd.shape === 'decision' ? Math.max(sz.h * 1.6, 70) : nd.shape === 'circle' ? Math.max(sz.w, sz.h) : sz.h;
+        const h = nd.shape === 'decision' ? Math.max(sz.h * 1.6, 70) : nd.shape === 'circle' ? Math.max(sz.w, sz.h)
+            : nd.shape === 'database' ? sz.h + 18 : sz.h; // room for the cylinder's top
         return Object.assign({}, nd, { i, w: Math.round(w / 2) * 2, h: Math.round(h / 2) * 2, out: [], inn: [] });
     });
     const byId = new Map(nodes.map((nd) => [nd.id, nd]));
@@ -657,6 +664,95 @@ const graphOf = (page) => {
 
 const outlineLine = (s) => s.replace(/\n/g, ' ');
 
+// ---------- stored JSON -> draw.io XML (for the picture) ----------
+
+const escAttr = (v) => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/\n/g, '&#10;');
+const xmlOf = (name, node) => {
+    if (node === null || typeof node !== 'object') { return `<${name}>${escHtml(str(node))}</${name}>`; }
+    const attrs = Object.keys(node).filter((k) => k[0] === '_' && k !== '__text')
+        .map((k) => ` ${k.slice(1)}="${escAttr(node[k])}"`).join('');
+    const kids = Object.keys(node).filter((k) => k[0] !== '_')
+        .map((k) => arr(node[k]).map((c) => xmlOf(k, c)).join('')).join('');
+    const text = node.__text !== undefined ? escHtml(str(node.__text)) : '';
+    return kids || text ? `<${name}${attrs}>${text}${kids}</${name}>` : `<${name}${attrs}/>`;
+};
+const toXml = (obj) => (obj && obj.mxfile ? xmlOf('mxfile', obj.mxfile) : '');
+
+// ---------- quick check (no browser): what would look broken ----------
+
+const styleNum = (style, key, def) => {
+    const m = new RegExp(`(^|;)${key}=([\\d.]+)`).exec(str(style));
+    return m ? Number(m[2]) : def;
+};
+const short = (t) => { const one = outlineLine(t); return one.length > 32 ? `${one.slice(0, 30)}…` : one; };
+const checkDiagram = (obj) => {
+    const pages = pagesOf(obj);
+    const problems = [];
+    let boxes = 0;
+    let lines = 0;
+    pages.forEach((page, pi) => {
+        const where = pages.length > 1 ? `Page ${pi + 1}: ` : '';
+        const all = cellsOf(page);
+        const ids = new Set(all.map((c) => str(c.cell._id)));
+        const g = graphOf(page);
+        boxes += g.vertices.length;
+        lines += all.filter((c) => String(c.cell._edge) === '1').length;
+        const dangling = all.filter((c) => String(c.cell._edge) === '1' && ((c.cell._source !== undefined && !ids.has(str(c.cell._source))) || (c.cell._target !== undefined && !ids.has(str(c.cell._target)))));
+        if (dangling.length) { problems.push(`${where}${dangling.length} line${dangling.length > 1 ? 's point' : ' points'} to a box that does not exist.`); }
+        g.edges.filter((e) => e.label.length > 30).slice(0, 3).forEach((e) => {
+            problems.push(`${where}Line label "${short(e.label)}" is long and will cross other lines: keep it to a few words.`);
+        });
+        const parentOf = new Map(all.map((c) => [str(c.cell._id), str(c.cell._parent)]));
+        g.vertices.forEach((v) => {
+            if (v.label.length > 150) { problems.push(`${where}"${short(v.label)}": ${v.label.length} characters. Shorten it; long labels make huge boxes.`); }
+            if (!v.label || !v.w || !v.h || /(^|;)(text|edgeLabel)(;|$)/.test(v.style)) { return; }
+            const size = styleNum(v.style, 'fontSize', 12);
+            const bold = (styleNum(v.style, 'fontStyle', 0) & 1) === 1;
+            const round = /rhombus|ellipse|hexagon|triangle|cloud/.test(v.style);
+            const usable = round ? v.w * 0.7 : v.w;
+            const wraps = /whiteSpace=wrap/.test(v.style);
+            // a fair estimate of the rendered text (Helvetica averages ~0.55 em
+            // a character); flag only clear overflow, half a line of slack
+            const cw = size * (bold ? 0.58 : 0.52);
+            const textLines = v.label.split('\n');
+            const lineH = size * 1.2;
+            let tooBig;
+            if (wraps) {
+                const room = Math.max(20, usable - 6);
+                const longestWord = Math.max(...v.label.split(/\s+/).map((w) => Math.min(w.length, 25))) * cw;
+                const rows = textLines.reduce((n, l) => n + Math.max(1, Math.ceil((l.length * cw) / room)), 0);
+                tooBig = rows * lineH > (round ? v.h * 0.75 : v.h) + size * 0.6 || longestWord > room + size;
+            } else {
+                tooBig = Math.max(...textLines.map((l) => l.length)) * cw > usable + size || textLines.length * lineH > v.h + size * 0.6;
+            }
+            if (tooBig) { problems.push(`${where}"${short(v.label)}": the text is bigger than its box (${Math.round(v.w)}x${Math.round(v.h)}). Shorten it or make the box bigger.`); }
+        });
+        // boxes on top of each other (same parent, neither inside the other)
+        const V = g.vertices.filter((v) => v.w && v.h);
+        let overlaps = 0;
+        const named = [];
+        for (let i = 0; i < V.length; i++) {
+            for (let j = i + 1; j < V.length; j++) {
+                const a = V[i];
+                const b = V[j];
+                if (parentOf.get(a.id) !== parentOf.get(b.id)) { continue; }
+                const ix = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
+                const iy = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
+                if (ix <= 2 || iy <= 2) { continue; }
+                const inside = (p, q) => p.x >= q.x && p.y >= q.y && p.x + p.w <= q.x + q.w && p.y + p.h <= q.y + q.h;
+                if (inside(a, b) || inside(b, a)) { continue; }
+                if (ix * iy < 0.1 * Math.min(a.size, b.size)) { continue; }
+                overlaps++;
+                if (named.length < 3) { named.push(`"${short(a.label || a.id)}" and "${short(b.label || b.id)}"`); }
+            }
+        }
+        if (overlaps) { problems.push(`${where}${overlaps} pair${overlaps > 1 ? 's' : ''} of boxes overlap: ${named.join(', ')}${overlaps > 3 ? ', ...' : ''}. Shorten the text, or write the whole diagram again with text so it is laid out again.`); }
+    });
+    if (!boxes) { problems.push('The diagram is empty.'); }
+    return { boxes, lines, problems };
+};
+
 // A tree (connected, one path between any two boxes, no edge labels) reads as an outline
 const asOutline = (g) => {
     const { vertices: V, edges: E } = g;
@@ -752,10 +848,43 @@ const fromText = (obj, text) => {
     return withPages(obj, sectionsOf(text, md.title || md.defaultTitle));
 };
 
-// Label edits that keep the layout: old_text must sit in exactly one label
+// A longer label makes its box bigger (around the same centre) instead of
+// spilling out; the check then reports any box it now overlaps.
+const growToFit = (cell, text) => {
+    const g = cell.mxGeometry;
+    if (String(cell._vertex) !== '1' || !g || typeof g !== 'object' || /(^|;)(text|edgeLabel)(;|$)/.test(str(cell._style))) { return; }
+    const w = Number(g._width) || 0;
+    const h = Number(g._height) || 0;
+    if (!w || !h) { return; }
+    const style = str(cell._style);
+    const round = /rhombus|ellipse|hexagon|triangle|cloud/.test(style);
+    const sz = measure(text, styleNum(style, 'fontSize', 12), (styleNum(style, 'fontStyle', 0) & 1) === 1, Math.max(w / (round ? 1.4 : 1), 220), 0);
+    const nw = Math.max(w, Math.round(sz.w * (round ? 1.4 : 1)));
+    const nh = Math.max(h, Math.round(sz.h * (round ? 1.5 : 1)));
+    if (nw === w && nh === h) { return false; }
+    g._x = Math.round((Number(g._x) || 0) - (nw - w) / 2);
+    g._y = Math.round((Number(g._y) || 0) - (nh - h) / 2);
+    g._width = nw;
+    g._height = nh;
+    return true;
+};
+
+// Laid out by JezoDrive (mind map or flowchart), with nothing drawn by hand:
+// such a page can simply be laid out again.
+const isOurLayout = (page) => {
+    const all = cellsOf(page);
+    const edges = all.filter((c) => String(c.cell._edge) === '1');
+    const boxes = all.filter((c) => String(c.cell._vertex) === '1');
+    if (!boxes.length || all.some((c) => c.wrap)) { return false; }
+    const mind = edges.every((c) => /entityRelationEdgeStyle;curved=1/.test(str(c.cell._style)));
+    const flow = edges.every((c) => /orthogonalEdgeStyle;.*strokeColor=#64748b/.test(str(c.cell._style)));
+    return (mind || flow) && boxes.every((c) => /whiteSpace=wrap;html=1;/.test(str(c.cell._style)));
+};
+
 const applyEdits = (obj, edits) => {
     const out = JSON.parse(JSON.stringify(obj || {}));
     const pages = pagesOf(out);
+    let grown = false;
     edits.forEach((e, n) => {
         const where = edits.length > 1 ? ` (edit ${n + 1})` : '';
         const old = String(e.old_text || '');
@@ -778,7 +907,11 @@ const applyEdits = (obj, edits) => {
             // a cell that only held its label in the stored HTML: change it in place
             c.cell._value = value;
         }
+        if (growToFit(c.cell, next)) { grown = true; }
     });
+    // A box that needs more room pushes its neighbours away on a page
+    // JezoDrive laid out; on drawn pages it grows where it is.
+    if (grown && pages.every(isOurLayout)) { return fromText(out, toText(out)); }
     return out;
 };
 
@@ -787,4 +920,6 @@ const newDocument = (title, text) => {
     return withPages({ metadata }, sectionsOf(text || `# ${title}`, title));
 };
 
-module.exports = { toText, fromText, applyEdits, newDocument, _test: { parseOutline, parseMermaidMindmap, parseFlowchart, kindOf, plain, graphOf, parseXml, pagesFromXml } };
+const pageCount = (obj) => pagesOf(obj).length;
+
+module.exports = { toText, fromText, applyEdits, newDocument, checkDiagram, toXml, pageCount, _test: { parseOutline, parseMermaidMindmap, parseFlowchart, kindOf, plain, graphOf, parseXml, pagesFromXml } };

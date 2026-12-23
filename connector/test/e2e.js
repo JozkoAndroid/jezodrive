@@ -95,7 +95,7 @@ const form = (o) => new URLSearchParams(o).toString();
     await step('MCP: tools and instructions', async () => {
         mcp = await connect(tokens.access_token);
         const { tools } = await mcp.listTools();
-        assert.deepStrictEqual(tools.map((t) => t.name).sort(), ['check_slides', 'create_document', 'edit_document', 'list_documents', 'read_document']);
+        assert.deepStrictEqual(tools.map((t) => t.name).sort(), ['check_document', 'create_document', 'edit_document', 'list_documents', 'read_document']);
         assert.match(mcp.getInstructions(), /Claude" folder/);
     });
     let id;
@@ -121,15 +121,15 @@ const form = (o) => new URLSearchParams(o).toString();
         await call('edit_document', { document: id, text: `# Rewritten ${stamp}\n\nunique-marker-${stamp}` });
         assert.match(await call('list_documents', { query: `unique-marker-${stamp}`, search_text: true }), /unique-marker/);
         assert.match(await call('read_document', { document: 'slides guide' }), /JezoDrive slide format/);
-        assert.match(await call('check_slides', { document: id }), /1 slide\. Guide check: no problems\./);
+        assert.match(await call('check_document', { document: id }), /1 slide\. Guide check: no problems\./);
         assert.match(await call('edit_document', { document: id, text: '<!-- theme: neon -->\n# A\n\n---\n\nno heading here' }), /Slide check, 2 problems/);
-        assert.match(await call('check_slides', { document: id }), /unknown theme "neon"[\s\S]*Slide 2: has no "# " heading/);
+        assert.match(await call('check_document', { document: id }), /unknown theme "neon"[\s\S]*Slide 2: has no "# " heading/);
     });
     if (process.env.JD_RENDER !== 'off') {
-        await step('MCP: check_slides renders, measures and pictures slides', async () => {
+        await step('MCP: check_document renders, measures and pictures slides', async () => {
             const long = Array.from({ length: 16 }, (_, i) => `- Point ${i + 1} with quite a few words in it`).join('\n');
             await call('edit_document', { document: id, text: `# Short\n\n---\n\n# Long\n\n${long}\n\n---\n\n# Embed\n\n\`\`\`embed 40\n<p id="p">ok</p><script>nope();</script>\n\`\`\`` });
-            const r = await mcp.callTool({ name: 'check_slides', arguments: { document: id, pictures: true, slides: [1, 2] } });
+            const r = await mcp.callTool({ name: 'check_document', arguments: { document: id, pictures: true, slides: [1, 2] } });
             const text = r.content.filter((c) => c.type === 'text').map((c) => c.text).join('\n');
             assert.ok(!r.isError, text);
             assert.match(text, /Slide 2: (text shrunk to \d+%|DOES NOT FIT)/);
@@ -139,6 +139,16 @@ const form = (o) => new URLSearchParams(o).toString();
             assert.strictEqual(images.length, 2);
             assert.strictEqual(images[0].mimeType, 'image/jpeg');
             assert.ok(Buffer.from(images[0].data, 'base64').length > 2000);
+        });
+        await step('MCP: diagrams answer with the quick check; check_document draws them', async () => {
+            const title = `E2E diagram ${stamp}`;
+            assert.match(await call('create_document', { type: 'diagram', title, text: '# Plan\n- Sell\n  - Price\n- Design' }), /Diagram check: 4 boxes, 3 lines, no problems\./);
+            assert.match(await call('edit_document', { document: title, edits: [{ old_text: 'Price', new_text: 'Price list for every class, with the discount for the first fifteen packs' }] }), /Diagram check: 4 boxes/);
+            const r = await mcp.callTool({ name: 'check_document', arguments: { document: title } });
+            assert.ok(!r.isError, JSON.stringify(r.content).slice(0, 300));
+            const images = r.content.filter((c) => c.type === 'image');
+            assert.strictEqual(images.length, 1);
+            assert.ok(Buffer.from(images[0].data, 'base64').length > 5000);
         });
     }
     if (process.env.JD_TEST_FILE) {

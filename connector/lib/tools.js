@@ -10,6 +10,7 @@ const { ROOT } = require('./cryptpad');
 const F = require('./formats');
 const { checkDeck } = require('./slidecheck');
 const Render = require('./render');
+const Diagram = require('./diagram');
 const Office = require('./office');
 
 const VERSION = require('../package.json').version || '1.0.0';
@@ -26,7 +27,8 @@ const INSTRUCTIONS = `JezoDrive is the owner's document drive. You work in their
   excel: "## Sheet" then a Markdown table (row numbers first, column letters on top; =formulas; =↑ copies the formula above; a row label 5-9 covers rows that read the same). Change cells with cell + new_text.
   powerpoint: "## Slide n", "# Title", "- bullet", "Notes: ...". kanban: "## Board", "- Card", indented card text.
   diagram: a mind map as "# Centre" with indented "- Branch" lines, or a Mermaid flowchart. JezoDrive draws it; never write XML or coordinates.
-- Saves are instant for everyone who has the document open. The reply confirms the save, so do not read the document again to check it.
+- Saves are instant for everyone who has the document open. The reply confirms the save, so do not read the document again to check it. For slides and diagrams the reply also lists layout problems: fix those.
+- If a save reports that it may have been saved, read the document before trying again; never create the same document twice.
 - Uploaded files (PDF, Office, images) can be read, not changed.
 - When you create a document, give the owner its edit link.`;
 
@@ -149,9 +151,36 @@ const createServer = (getDrive, renderOpts = {}) => {
             ? `\nSlide check, ${r.problems.length} problem${r.problems.length > 1 ? 's' : ''}:\n${r.problems.join('\n')}`
             : `\nSlide check: ${r.slides} slide${r.slides === 1 ? '' : 's'}, no problems.`;
     };
-    const afterChange = async (d) => {
-        if (d.app !== 'slide') { return ''; }
-        try { return slideNote((await getDrive().read(d)).text); } catch (e) { return ''; }
+    // Diagrams: the same idea (text overflowing its box, overlaps, broken lines).
+    const diagramNote = (r) => (r.problems.length
+        ? `\nDiagram check, ${r.problems.length} problem${r.problems.length > 1 ? 's' : ''}:\n${r.problems.join('\n')}`
+        : `\nDiagram check: ${r.boxes} box${r.boxes === 1 ? '' : 'es'}, ${r.lines} line${r.lines === 1 ? '' : 's'}, no problems.`);
+    const checkDiagramPictures = async (dg) => {
+        const lines = [`"${dg.title}": ${diagramNote(dg.check).trim()}`];
+        const content = [];
+        if (renderOpts.enabled === false) {
+            lines.push('Pictures are switched off on this server.');
+        } else {
+            try {
+                const out = await Render.renderDiagram(dg.xml, dg.pages, renderOpts);
+                if (out.errors.length) { lines.push(`Drawing errors: ${out.errors.slice(0, 3).join(' | ')}`); }
+                if (dg.pages > out.images.length) { lines.push(`Showing the first ${out.images.length} of ${dg.pages} pages.`); }
+                out.images.forEach((img, i) => {
+                    if (out.images.length > 1) { content.push({ type: 'text', text: `Page ${i + 1}:` }); }
+                    content.push({ type: 'image', data: img, mimeType: 'image/jpeg' });
+                });
+            } catch (e) {
+                lines.push(`Drawing failed: ${e.message}`);
+            }
+        }
+        return { content: [{ type: 'text', text: lines.join('\n') }].concat(content) };
+    };
+    const afterChange = async (d, text) => {
+        try {
+            if (d.app === 'slide') { return slideNote(text !== undefined ? text : (await getDrive().read(d)).text); }
+            if (d.app === 'diagram') { return diagramNote((await getDrive().diagram(d)).check); }
+        } catch (e) { /* the save itself worked */ }
+        return '';
     };
 
     server.registerTool('edit_document', {
@@ -172,7 +201,7 @@ const createServer = (getDrive, renderOpts = {}) => {
         if ((edits ? 1 : 0) + (text !== undefined ? 1 : 0) !== 1) { throw new Error('Give either edits (for changes) or text (to replace the whole document).'); }
         if (text !== undefined) {
             const d = await getDrive().write(document, text);
-            return `Saved "${d.title || d.id || 'the document'}".${d.app === 'slide' ? slideNote(text) : ''}`;
+            return `Saved "${d.title || d.id || 'the document'}".${await afterChange(d, text)}`;
         }
         edits.forEach((e, i) => {
             if (!e.old_text && !e.cell && !e.slide) { throw new Error(`Edit ${i + 1}: give old_text (or cell for Excel, slide for PowerPoint).`); }
@@ -194,21 +223,25 @@ const createServer = (getDrive, renderOpts = {}) => {
         annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     }, run(async (args) => {
         const d = await getDrive().create(args);
-        return `Created ${header(Object.assign({}, d, { language: args.language }))}${args.type === 'slides' ? slideNote(args.text) : ''}`;
+        const note = args.type === 'slides' ? slideNote(args.text)
+            : args.type === 'diagram' ? diagramNote(Diagram.checkDiagram(Diagram.newDocument(args.title, args.text))) : '';
+        return `Created ${header(Object.assign({}, d, { language: args.language }))}${(d.notes || []).map((n) => `\n${n}`).join('')}${note}`;
     }));
 
-    server.registerTool('check_slides', {
-        title: 'Check a slide deck',
-        description: 'Only when the owner asks how slides look, or a deck has interactive embeds: renders it in the real slide app (10-30 s) and reports slides that shrank or do not fit and embed errors. With pictures: true it also returns pictures of the slides (up to 12; choose with slides). Writing slides already runs the quick text check.',
+    server.registerTool('check_document', {
+        title: 'Check slides or a diagram',
+        description: 'Only when the owner asks how slides or a diagram look, or a deck has interactive embeds. Creating or changing slides and diagrams already runs the quick text check. Slides: renders the deck in the real slide app (10-30 s), reports slides that shrank or do not fit and embed errors; pictures: true adds slide pictures (up to 12, choose with slides). Diagram: a picture of each page (up to 6) drawn by draw.io itself, a few seconds.',
         inputSchema: {
             document: docRef,
-            pictures: z.boolean().optional().describe('Also return slide pictures (costs tokens)'),
+            pictures: z.boolean().optional().describe('Slides: also return slide pictures (costs tokens). Diagrams always get pictures.'),
             slides: z.array(z.number().int().min(1)).max(12).optional().describe('Slide numbers to picture, e.g. [1, 4]; default all (max 12)'),
         },
         annotations: { readOnlyHint: true, openWorldHint: false },
     }, run(async ({ document, pictures, slides }) => {
-        const d = await getDrive().read(document);
-        if (d.type !== 'slides') { throw new Error(`This is a ${d.type} document, not slides.`); }
+        const doc = await getDrive().resolve(document);
+        if (doc.app === 'diagram') { return checkDiagramPictures(await getDrive().diagram(doc)); }
+        if (doc.app !== 'slide') { throw new Error('Only slides and diagrams can be checked.'); }
+        const d = await getDrive().read(doc);
         const r = checkDeck(d.text);
         const n = `${r.slides} slide${r.slides === 1 ? '' : 's'}`;
         const lines = [r.problems.length

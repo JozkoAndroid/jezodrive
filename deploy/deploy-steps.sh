@@ -124,7 +124,7 @@ if [ "$(cat "$stamp" 2>/dev/null || true)" != "$want" ]; then
 else
     echo "connector node_modules up to date"
 fi
-# Slide previews for Claude (check_slides): a headless Chromium matching the
+# Slide and diagram previews for Claude (check_document): a headless Chromium matching the
 # connector's playwright-core, once per version. JD_RENDER=off skips it.
 BROWSERS=/opt/jezodrive-browsers
 if [ "${JD_RENDER:-on}" != "off" ]; then
@@ -136,7 +136,7 @@ if [ "${JD_RENDER:-on}" != "off" ]; then
             chmod -R a+rX "$BROWSERS"
             printf '%s\n' "$pw_want" > "$BROWSERS/.jezodrive-version"
         else
-            echo "WARNING: Chromium for slide previews did not install; check_slides will only do the text checks."
+            echo "WARNING: Chromium for slide previews did not install; check_document will only do the text checks."
         fi
     else
         echo "slide preview browser up to date"
@@ -260,6 +260,10 @@ if [ "${JD_RENDER:-on}" != "off" ] && [ -e /etc/letsencrypt/live/jezodrive/fullc
     case "$preview" in
         *'"ok":true'*) row "slide previews" "ok" ;;
         *) row "slide previews" "NOT WORKING: ${preview:-no answer}" ;;
+    esac
+    case "$preview" in
+        *'"diagram":"ok"'*) row "diagram pictures" "ok" ;;
+        *) row "diagram pictures" "NOT WORKING: $(printf '%s' "$preview" | sed -n 's/.*"diagram":"\([^"]*\)".*/\1/p')" ;;
     esac
 fi
 
