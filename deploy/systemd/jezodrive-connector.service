@@ -58,6 +58,10 @@ SystemCallArchitectures=native
 SystemCallFilter=~@cpu-emulation @debug @keyring @ipc @mount @obsolete @privileged @setuid
 SystemCallFilter=pipe
 SystemCallFilter=pipe2
+# Chromium drops its capabilities at start and dies if capset is refused
+# (diagram pictures crashed with "Target crashed"). Harmless: the service
+# holds no capabilities (CapabilityBoundingSet is empty).
+SystemCallFilter=capset
 # A blocked call fails instead of killing the process (Chromium copes).
 SystemCallErrorNumber=EPERM
 ReadWritePaths=/var/lib/jezodrive-connector
