@@ -181,7 +181,8 @@ https://jezodrive.duckdns.org/pad/#/2/pad/view/…/
    variables, libraries from the CDNs above, no `localStorage`, no cookies, no
    popups.
 5. Give each embed a height that leaves room for the heading (50 to 75).
-6. After writing, run `check_slides`. It renders the deck in the real slide
-   app and says which slides had to shrink and which embeds failed. Fix
-   those, then check again. Ask for `pictures: true` (with `slides` to pick
-   a few) when the look matters: charts, columns, images.
+6. Creating or changing slides answers with the text check (length,
+   headings, themes, layouts); fix what it reports. Run `check_slides` only
+   for decks with interactive embeds or when the owner asks how it looks: it
+   renders the deck (10 to 30 s), says which slides shrank and which embeds
+   failed, and with `pictures: true` (and `slides` to pick a few) shows them.

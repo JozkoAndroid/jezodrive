@@ -125,8 +125,9 @@ const createServer = (getDrive, renderOpts = {}) => {
         },
         annotations: { readOnlyHint: true, openWorldHint: false },
     }, run(async ({ document, offset = 0 }) => {
-        if (GUIDE_NAME.test(document)) { return fs.readFileSync(GUIDE, 'utf8'); }
-        const d = await getDrive().read(document);
+        const d = GUIDE_NAME.test(document)
+            ? { title: 'Slide format guide', type: 'guide', text: fs.readFileSync(GUIDE, 'utf8'), links: {} }
+            : await getDrive().read(document);
         if (d.image) {
             return { content: [{ type: 'text', text: header(d) }, { type: 'image', data: d.image, mimeType: d.mime }] };
         }
