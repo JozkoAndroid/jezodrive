@@ -33,6 +33,12 @@ test('excel sheets as read back', () => {
     assert.strictEqual(s[1].name, 'Empty');
 });
 
+test('excel row ranges and =↑ as read back', () => {
+    const s = M.sheets('## Data\n|   | A | B |\n|---|---|---|\n| 2 | x | =A2 → x |\n| 3-5 |  | =↑ |');
+    const b = s[0].cells.filter((c) => c.col === 2).map((c) => c.row + ':' + c.value);
+    assert.deepStrictEqual(b, ['2:=A2', '3:=↑', '4:=↑', '5:=↑']);
+});
+
 test('excel plain table starts at A1', () => {
     const s = M.sheets('## Budget\n| Item | Cost |\n|---|---|\n| Train | 40 |');
     assert.deepStrictEqual(s[0].cells.find((c) => c.value === 'Train'), { row: 2, col: 1, value: 'Train' });

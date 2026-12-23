@@ -492,9 +492,22 @@ var JD = (function () {
     // ------------------------------------------------------------ Excel
     var colName = function (n) { var s = ''; for (; n > 0; n = Math.floor((n - 1) / 26)) { s = String.fromCharCode(65 + ((n - 1) % 26)) + s; } return s; };
     var MAX_CELLS = 60000;
+    var colNum = function (s) { var n = 0; for (var i = 0; i < s.length; i++) { n = n * 26 + s.charCodeAt(i) - 64; } return n; };
+    // A formula written relative to its own cell (B6 in row 6 and B7 in row 7
+    // give the same text), so copied formulas can be shown once
+    var REF = /(?<![A-Za-z_\d.$])(\$?)([A-Z]{1,3})(\$?)(\d+)(?![\w(])/g;
+    var relForm = function (f, row, col) {
+        return f.split('"').map(function (part, i) {
+            if (i % 2) { return part; }
+            return part.replace(REF, function (m, dc, letters, dr, num) {
+                return (dc ? '$' + letters : 'C' + (colNum(letters) - col)) + (dr ? '$' + num : 'R' + (Number(num) - row));
+            });
+        }).join('"');
+    };
     var sheetRead = function () {
         var out = [];
         var cellsLeft = MAX_CELLS;
+        var usedSame = false, usedRange = false;
         Api.GetSheets().forEach(function (ws) {
             var used = ws.GetUsedRange();
             var addr = used ? used.GetAddress(false, false) : '';
@@ -503,8 +516,10 @@ var JD = (function () {
             var lines = [];
             var lastCol = 0;
             var grid = [];
+            var above = [];
             for (var r = 0; r < rows && cellsLeft > 0; r++) {
                 var vals = [];
+                var forms = [];
                 var any = false;
                 for (var c = 0; c < cols; c++) {
                     cellsLeft--;
@@ -512,10 +527,18 @@ var JD = (function () {
                     var text = String(cell.GetText() || '');
                     var formula = '';
                     try { formula = String(cell.GetFormula() || '').replace(/^=\s+/, '='); } catch (e) { formula = ''; }
-                    var v = /^=/.test(formula) ? formula + (text ? ' → ' + text : '') : text;
+                    var v = text;
+                    forms.push('');
+                    if (/^=/.test(formula)) {
+                        forms[c] = relForm(formula, r0 + r, c0 + c);
+                        // the same formula as the cell above shows as =↑
+                        if (forms[c] === above[c]) { v = '=↑' + (text ? ' → ' + text : ''); usedSame = true; }
+                        else { v = formula + (text ? ' → ' + text : ''); }
+                    }
                     if (v !== '') { any = true; lastCol = Math.max(lastCol, c + 1); }
                     vals.push(cellEsc(v));
                 }
+                above = forms;
                 if (any) { grid.push({ row: r0 + r, vals: vals }); }
             }
             if (!grid.length) { out.push('## ' + ws.GetName() + ' (empty)'); return; }
@@ -524,10 +547,22 @@ var JD = (function () {
             lines.push('## ' + ws.GetName() + ' (' + addr + ')');
             lines.push('|   | ' + head.join(' | ') + ' |');
             lines.push('|---|' + head.map(function () { return '---'; }).join('|') + '|');
-            grid.forEach(function (g) { lines.push('| ' + g.row + ' | ' + g.vals.slice(0, lastCol).join(' | ') + ' |'); });
+            // Rows next to each other that read the same become one line (81-139)
+            var runs = [];
+            grid.forEach(function (g) {
+                var body = g.vals.slice(0, lastCol).join(' | ');
+                var last = runs[runs.length - 1];
+                if (last && last.body === body && last.to === g.row - 1) { last.to = g.row; usedRange = true; }
+                else { runs.push({ from: g.row, to: g.row, body: body }); }
+            });
+            runs.forEach(function (x) { lines.push('| ' + x.from + (x.to > x.from ? '-' + x.to : '') + ' | ' + x.body + ' |'); });
             out.push(lines.join('\n'));
         });
         if (cellsLeft <= 0) { out.push('[Stopped after ' + MAX_CELLS + ' cells.]'); }
+        var notes = [];
+        if (usedSame) { notes.push('=↑ is the formula of the cell above, moved down one row'); }
+        if (usedRange) { notes.push('a row label like 81-139 means every one of those rows reads the same'); }
+        if (notes.length) { out.unshift('(' + notes.join('; ') + ')'); }
         return out.join('\n\n');
     };
     var sheetByName = function (name, create) {
@@ -540,10 +575,24 @@ var JD = (function () {
         Api.AddSheet(String(name).slice(0, 31));
         return Api.GetActiveSheet();
     };
+    // =↑ (as read_document shows a copied formula): the formula of the cell
+    // above, moved down one row
+    var downOne = function (f) {
+        return f.split('"').map(function (part, i) {
+            if (i % 2) { return part; }
+            return part.replace(REF, function (m, dc, letters, dr, num) { return dc + letters + dr + (dr ? num : Number(num) + 1); });
+        }).join('"');
+    };
     var setCell = function (ws, row, col, value) {
         var range = ws.GetRangeByNumber(row - 1, col - 1);
         if (value === '' || value === null || value === undefined) { range.Clear(); return; }
-        range.SetValue(String(value));
+        value = String(value);
+        if (/^=↑/.test(value)) {
+            var above = row > 1 ? String(ws.GetRangeByNumber(row - 2, col - 1).GetFormula() || '').replace(/^=\s+/, '=') : '';
+            if (!/^=/.test(above)) { fail('Cell ' + colName(col) + row + ': =↑ copies the formula of the cell above, but that cell has no formula. Write the formula itself.'); }
+            value = downOne(above);
+        }
+        range.SetValue(value);
     };
     var sheetEdit = function (e) {
         if (e.cell) {
@@ -591,7 +640,8 @@ var JD = (function () {
             }
             var ws = sheetByName(s.name, true);
             try { ws.GetUsedRange().Clear(); } catch (e) { /* empty sheet */ }
-            s.cells.forEach(function (c) { if (c.value !== '') { setCell(ws, c.row, c.col, c.value); } });
+            s.cells.slice().sort(function (a, b) { return a.row - b.row || a.col - b.col; })
+                .forEach(function (c) { if (c.value !== '') { setCell(ws, c.row, c.col, c.value); } });
         });
     };
 

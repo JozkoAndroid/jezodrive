@@ -22,7 +22,7 @@ const INSTRUCTIONS = `JezoDrive is the owner's document drive (a CryptPad server
 - Before you write or restyle slides, call slides_guide once in the conversation. After writing slides, run check_slides and fix what it reports.
 - For new documents use slides or markdown. Use word, excel, powerpoint, richtext or kanban when the owner asks for them.
 - Word, Excel and PowerPoint documents made in JezoDrive are read, edited, rewritten and created like the others (1-3 seconds a call); people who have them open see the change at once.
-  word: Markdown. excel: "## Sheet" sections with tables (first column row numbers, header row column letters); edit cells with cell and new_text. powerpoint: "## Slide n", "# Title", "- bullet", "Notes: ..."; edit text with old_text (one line) or replace a slide with slide and new_text.
+  word: Markdown. excel: "## Sheet" sections with tables (first column row numbers, header row column letters; =↑ is the formula above copied down, a row label like 5-9 covers rows that read the same); edit cells with cell and new_text. powerpoint: "## Slide n", "# Title", "- bullet", "Notes: ..."; edit text with old_text (one line) or replace a slide with slide and new_text.
 - Uploaded files (PDF, Office, OpenDocument, images) can be read, not changed.
 - Rich text, kanban and Word are shown as Markdown. Formatting Markdown cannot express (colours, alignment, images) is kept by edit_document but lost by write_document.
 - When you create a document, give the owner its edit link. Share the view link only if they ask for one.`;

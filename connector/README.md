@@ -32,7 +32,10 @@ child process). It needs the Office editors installed (`OFFICE=yes`).
   tables). Edits keep the formatting around them; text without a "- " or
   "#" keeps its paragraph type. A rewrite loses what Markdown cannot show.
 - Excel: one Markdown table per sheet, row numbers in the first column,
-  formulas as `=SUM(B2:B3) → 70`. Claude edits cells (`cell: "B3"`, a
+  formulas as `=SUM(B2:B3) → 70`. A formula copied down a column shows once;
+  the cells below show `=↑ → value`, and rows that read the same share one
+  line (`81-139`), which keeps big sheets short. Both forms can be written
+  back. Claude edits cells (`cell: "B3"`, a
   value, a formula or a whole table from there) or rewrites named sheets;
   sheets it does not name stay as they are.
 - PowerPoint: `## Slide n`, `# Title`, bullets, tables, `Notes:`. Claude

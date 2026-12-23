@@ -153,12 +153,15 @@ const sheets = (md) => {
         if (!rows.length) { continue; }
         const head = rows[0];
         const coords = head.length > 1 && head[0] === '' && head.slice(1).every((c) => COL.test(c)) &&
-            rows.slice(1).every((r) => /^\d+$/.test(r[0]));
+            rows.slice(1).every((r) => /^\d+(-\d+)?$/.test(r[0]));
         if (coords) {
             const cols = head.slice(1).map(colNum);
             rows.slice(1).forEach((r) => {
-                const row = Number(r[0]);
-                r.slice(1).forEach((v, k) => { if (cols[k]) { cur.cells.push({ row, col: cols[k], value: cellValue(v) }); } });
+                // "81-139": rows that read the same, written once
+                const [from, to] = r[0].split('-').map(Number);
+                for (let row = from; row <= (to || from) && row - from < 100000; row++) {
+                    r.slice(1).forEach((v, k) => { if (cols[k]) { cur.cells.push({ row, col: cols[k], value: cellValue(v) }); } });
+                }
             });
         } else {
             rows.forEach((r, ri) => r.forEach((v, ci) => cur.cells.push({ row: ri + 1, col: ci + 1, value: cellValue(v) })));
