@@ -102,8 +102,13 @@ define([
             $(el).toggleClass('cp-app-slide-overflow', fitSlide(el) === false);
         });
     };
+    var lastFontSize;
+    var sizeKey = function () {
+        return $content.css('font-size') + '|' + $content.width() + 'x' + $content.height();
+    };
     var fitSlides = Slide.fitSlides = function () {
         if (!$content) { return; }
+        lastFontSize = sizeKey(); // the size this check is valid for
         var over = [];
         var measured = false;
         $content.find('.' + slideClass).each(function (i, el) {
@@ -122,14 +127,9 @@ define([
         clearTimeout(fitTo);
         fitTo = setTimeout(fitSlides, 60);
     };
-    var lastFontSize;
     var updateFontSizeAndFit = Slide.updateFontSize = function () {
         updateFontSize();
-        var size = $content.css('font-size') + '|' + $content.width() + 'x' + $content.height();
-        if (size !== lastFontSize) {
-            lastFontSize = size;
-            scheduleFit();
-        }
+        if (sizeKey() !== lastFontSize) { scheduleFit(); }
     };
 
     /*  JezoDrive themes and layouts, written as HTML comments in the Markdown
@@ -320,6 +320,9 @@ define([
         try { DiffMd.apply(m, $content, Common); } catch (e) { return console.error(e); }
         // Fit in the same task as the redraw so an overflowing slide never
         // paints at full size first; images and diagrams refit when ready.
+        // The text size first: without a slide on screen (first draw, empty
+        // document) it was the one for presenting, four times too large.
+        updateFontSize();
         fitSlides();
 
         var length = getNumberOfSlides();

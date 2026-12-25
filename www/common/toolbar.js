@@ -245,6 +245,8 @@ MessengerUI, Messages, Pages, PadTypes, Icons) {
         var $viewIcon = numberOfViewUsers === '' ? $() : Icons.get('preview');
         var $viewCount = numberOfViewUsers === '' ? $() : $('<span>').text(' ' + numberOfViewUsers);
 
+        // JezoDrive: no "0 viewers"
+        if (!numberOfViewUsers) { $separator = $viewIcon = $viewCount = $(); }
         // JezoDrive: the viewer count can be hidden on phones (studio.less)
         $separator.add($viewIcon).add($viewCount).addClass('cp-toolbar-userlist-view');
         var $spansmall = $('<span>').append($editIcon, $editCount, $separator, $viewIcon, $viewCount);
@@ -1393,6 +1395,8 @@ MessengerUI, Messages, Pages, PadTypes, Icons) {
             // type : 1 (+1 user), 0 (rename existing user), -1 (-1 user)
             if (typeof name === "undefined") { return; }
             if (Config.disableUserlistNotifications) { return; }
+            // JezoDrive: people join as "Guest" for a moment, then get their name
+            if (type === 0 && UI.getDisplayName(oldname) === Messages.anonymous) { return; }
             name = getFancyGuestName(name, uid);
             oldname = getFancyGuestName(oldname, uid);
 

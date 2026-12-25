@@ -180,6 +180,10 @@ define(['/common/translations/messages.de.js'], function (Messages) {
     Messages.jd_hist_versions = "Versionen dieses Dokuments";
     Messages.jd_hist_current = "Aktuelle Version";
     Messages.jd_hist_by = "von {0}";
+    // Kanban, drive columns
+    Messages.jd_kb_addCard = "Karte hinzufügen";
+    Messages.fm_numberOfFolders = "Ordner";
+    Messages.fm_numberOfFiles = "Dateien";
     Messages.main_title = "JezoDrive";
     return Messages;
 });

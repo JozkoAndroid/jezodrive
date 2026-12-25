@@ -265,11 +265,12 @@
                     width: 30px;
                     height: 30px;
                     border: none;
-                    border-radius: @variables_radius 0px 0px @variables_radius;
+                    border-radius: 8px; // JezoDrive: one switch, not a pair
                     background-color: @cp_form-bg1;
                     color: @cryptpad_text_col;
                     display: inline-flex;
                     align-items: center;
+                    justify-content: center;
                     &:focus-visible {
                         outline: @variables_focus_style;
                     }
@@ -280,9 +281,6 @@
                     svg {
                         margin: 0;
                     }
-                }
-                #cp-toggle-drag-on {
-                    border-radius: 0px @variables_radius @variables_radius 0px !important;
                 }
             }
 
@@ -478,6 +476,9 @@
                 flex-flow: column;
                 flex: 1 1 1000px;
                 &.cp-no-drag {
+                    // JezoDrive: no arrows where there is nothing to move to
+                    .cp-form-block:not(.cp-form-block ~ .cp-form-block) .cp-form-arrow:first-child,
+                    .cp-form-block:not(:has(~ .cp-form-block)) .cp-form-arrow:last-child { visibility: hidden; }
                     .cp-form-block {
                         .cp-form-block-arrows {
                             padding-left: 5px;

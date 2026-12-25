@@ -848,8 +848,10 @@ define([
             var store = window.cryptpadStore;
             var key = 'pad-small-width';
 
-            var hideBtn = h('button.btn.btn-default.cp-pad-hide', Icons.get('shrink-pad'));
-            var showBtn = h('button.btn.btn-default.cp-pad-show', Icons.get('expand-pad'));
+            // JezoDrive: these two had no name (tooltip, screen reader)
+            var named = function (text) { return { title: text, 'aria-label': text }; };
+            var hideBtn = h('button.btn.btn-default.cp-pad-hide', named(Messages.pad_settings_width_small), Icons.get('shrink-pad'));
+            var showBtn = h('button.btn.btn-default.cp-pad-show', named(Messages.pad_settings_width_large), Icons.get('expand-pad'));
 
             var localHide;
             $(hideBtn).click(function () { // Expand

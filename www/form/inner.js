@@ -4909,7 +4909,7 @@ define([
         };
 
         var makeFormSettings = function () {
-            var previewBtn = h('button.btn.btn-primary', [
+            var previewBtn = h('button.btn.btn-default', [
                 Icons.get('preview'),
                 Messages.form_preview
             ]);
@@ -5414,11 +5414,15 @@ define([
             };
 
             $(toggleDragOn).click(updateDrag(true));
-            $(toggleDragOff).click(updateDrag(false));
+            // JezoDrive: one switch (arrows); the second press goes back
+            $(toggleDragOff).click(function () {
+                var arrows = $(toggleDragOff).hasClass('cp-toggle-active');
+                updateDrag(arrows)();
+                toggleDragOff.setAttribute('aria-pressed', String(!arrows));
+            }).attr('aria-pressed', String('ontouchstart' in window));
 
             var drag = h('div.cp-drag-container', [
-                toggleDragOff,
-                toggleDragOn
+                toggleDragOff
             ]);
 
             return [

@@ -189,6 +189,10 @@ define(['/common/translations/messages.sk.js'], function (Messages) {
     Messages.jd_hist_versions = "Verzie tohto dokumentu";
     Messages.jd_hist_current = "Aktuálna verzia";
     Messages.jd_hist_by = "autor: {0}";
+    // Kanban, drive columns
+    Messages.jd_kb_addCard = "Pridať kartu";
+    Messages.fm_numberOfFolders = "Priečinky";
+    Messages.fm_numberOfFiles = "Súbory";
     Messages.main_title = "JezoDrive";
     return Messages;
 });

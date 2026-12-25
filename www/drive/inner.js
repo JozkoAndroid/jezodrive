@@ -338,7 +338,11 @@ define([
             // (jd-readable.js; computers only, in the background)
             if (!privateData.offline) { Readable.auto(common); }
 
+            // JezoDrive: the first "connected" message comes right after the
+            // drive was drawn: no second drawing for it
+            var connected = APP.online;
             var onDisconnect = function (noAlert) {
+                connected = false;
                 setEditable(false);
                 if (drive.refresh) { drive.refresh(); }
                 toolbar.failed();
@@ -346,7 +350,8 @@ define([
             };
             var onReconnect = function () {
                 setEditable(true);
-                if (drive.refresh) { drive.refresh(); }
+                if (drive.refresh && !connected) { drive.refresh(); }
+                connected = true;
                 toolbar.reconnecting();
                 UIElements.reconnectAlert();
             };

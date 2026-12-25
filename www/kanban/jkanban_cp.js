@@ -736,20 +736,13 @@ define([
             //footer board
             var footerBoard = document.createElement('footer');
             footerBoard.classList.add('kanban-board-footer');
-            //add button
-            var addTopBoardItem = document.createElement('span');
-            addTopBoardItem.classList.add('kanban-title-button');
-            $(addTopBoardItem).attr('tabindex', '0');
-            $(addTopBoardItem).attr('aria-label', Messages.addItemTop);
-            addTopBoardItem.setAttribute('data-top', "1");
-            addTopBoardItem.innerHTML = Icons.get('kanban-add-top').outerHTML;
-            footerBoard.appendChild(addTopBoardItem);
-            __onAddItemClickHandler(addTopBoardItem);
+            // JezoDrive: one button with words instead of two icons (top, bottom)
             var addBoardItem = document.createElement('span');
             addBoardItem.classList.add('kanban-title-button');
             $(addBoardItem).attr('tabindex', '0');
-            $(addBoardItem).attr('aria-label', Messages.addItemBottom);
-            addBoardItem.innerHTML = Icons.get('kanban-add-bottom').outerHTML;
+            $(addBoardItem).attr('role', 'button');
+            addBoardItem.innerHTML = Icons.get('add').outerHTML;
+            addBoardItem.appendChild(document.createTextNode(Messages.jd_kb_addCard));
             footerBoard.appendChild(addBoardItem);
             __onAddItemClickHandler(addBoardItem);
 

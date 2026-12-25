@@ -253,6 +253,16 @@
         }
     }
 
+    // JezoDrive: no arrows where there is nothing to move to
+    .kanban-board:not(.kanban-board ~ .kanban-board) {
+        .board-arrow:first-child, .item-arrow-container > .item-arrow:first-child { visibility: hidden; }
+    }
+    .kanban-board:not(:has(~ .kanban-board)) {
+        .board-arrow:last-child, .item-arrow-container > .item-arrow:last-child { visibility: hidden; }
+    }
+    .kanban-item:not(.kanban-item ~ .kanban-item) .item-central-arrow-container .item-arrow:last-child { visibility: hidden; }
+    .kanban-item:not(:has(~ .kanban-item)) .item-central-arrow-container .item-arrow:first-child { visibility: hidden; }
+
     .item-icon-container{ // Board arrows
         display: flex;
         width: 100%;
@@ -475,23 +485,19 @@
             span {
                 .tools_unselectable();
                 outline: none;
-                width: 50%;
-                border: 1px solid fade(@cp_kanban-fg, 70%);
-                color: fade(@cp_kanban-fg, 70%);
+                // JezoDrive: one quiet button with words
+                width: 100%;
+                gap: 6px;
+                border: 0;
+                color: fade(@cp_kanban-fg, 80%);
                 border-radius: @variables_radius;
-                font-size: 25px;
+                font-size: 14px;
                 display: inline-flex;
                 justify-content: center;
                 align-items: center;
                 line-height: 1;
                 cursor: pointer;
                 height: 40px;
-                &:first-child {
-                    margin-right: 5px;
-                }
-                &:last-child {
-                    margin-left: 5px;
-                }
                 &:hover {
                     background-color: @cp_kanban-add-hover;
                 }
@@ -509,7 +515,6 @@
         display: flex;
         position: relative;
         width: 100%;
-        justify-content: space-between;
         position: relative;
         min-height: 50px;
         align-items: center;
@@ -575,10 +580,17 @@
                 }
             }
         }
+        // JezoDrive: no filter without tags, one switch per choice
+        justify-content: flex-end;
+        &:has(.cp-kanban-filterTags-list.cp-empty) {
+            .cp-kanban-toggle-container, .cp-kanban-filterTags { display: none !important; }
+        }
+        .cp-kanban-toggle-container { margin-right: auto; }
+        .cp-kanban-changeView button.cp-kanban-view, .cp-kanban-changeView #toggle-drag-on { display: none; }
         .cp-kanban-changeView {
             right: 10px;
             height: 30px;
-            width: 60px;
+            width: 30px;
             &.drag {
                 margin-right: 10px;
             }
@@ -598,12 +610,8 @@
                 &:hover {
                     background-color: darken(@board-bg, 10%);
                 }
-                &:first-child {
-                    border-radius: @variables_radius 0px 0px @variables_radius;
-                }
-                &:last-child {
-                    border-radius: 0px @variables_radius @variables_radius 0px;
-                }
+                justify-content: center;
+                border-radius: 8px;
                 &:focus-visible {
                     outline: @variables_focus_style;
                 }

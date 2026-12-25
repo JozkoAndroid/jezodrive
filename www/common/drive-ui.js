@@ -6030,7 +6030,16 @@ define([
                 if (onRefresh.to) {
                     window.clearTimeout(onRefresh.to);
                 }
-                onRefresh.to = window.setTimeout(refresh, 500);
+                // JezoDrive: a redraw closes an open menu (New, Sort, long
+                // press) or a name being typed: wait until that is done
+                var busy = function () {
+                    return $('.cp-dropdown-content, .cp-contextmenu').is(':visible') ||
+                        $('#cp-app-drive-content-folder input[type="text"]').is(':focus');
+                };
+                onRefresh.to = window.setTimeout(function again () {
+                    if (busy()) { onRefresh.to = window.setTimeout(again, 500); return; }
+                    refresh();
+                }, 500);
             }
         };
 

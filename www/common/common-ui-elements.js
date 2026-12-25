@@ -2508,12 +2508,15 @@ define([
         var oldUrl = '';
         var oldUid;
         var oldName;
+        var replaced = false; // JezoDrive: this menu was rebuilt, the new one has its own updates
         var updateButton = function () {
+            if (replaced) { return; }
             var myData = metadataMgr.getUserData();
             var privateData = metadataMgr.getPrivateData();
             var uid = myData.uid;
             if ((!priv.plan && privateData.plan) ||
                 (!priv.accountName && privateData.accountName)) {
+                replaced = true;
                 config.$initBlock.empty();
                 UIElements.createUserAdminMenu(Common, config);
                 return;

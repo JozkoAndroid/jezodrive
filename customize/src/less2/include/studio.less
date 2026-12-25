@@ -254,6 +254,20 @@
             @media (hover: hover) { &:hover { background-color: @jd_hover; } }
         }
     }
+    // Short messages: smaller, and never in the way of a button below them
+    .alertify-logs {
+        pointer-events: none;
+        > * {
+            font-size: 14px;
+            padding: 10px 16px;
+            border-radius: 12px;
+            &:has(a, button) { pointer-events: auto; }
+        }
+        // above the bar at the bottom (drawing tools, Edit and Present)
+        @media (max-width: 600px) {
+            html &:has(#cp-app-whiteboard-controls, .jd-phone-actions) & { bottom: 84px; }
+        }
+    }
     // Share dialog: "Access" button under the tabs (www/common/inner/share.js)
     .jd-share-access-row {
         display: flex;
@@ -373,7 +387,7 @@
                 align-items: center;
                 gap: 4px;
                 padding-right: 12px;
-                > .cp-dropdown-container { height: 40px; width: auto; display: inline-flex; }
+                > .cp-dropdown-container { height: 40px; width: auto; display: inline-flex; padding-top: 0; padding-bottom: 0; }
                 button {
                     width: 40px;
                     height: 40px;
@@ -639,6 +653,8 @@
                 .cp-toolbar-title-value, .cp-toolbar-title-value-page {
                     font-size: 16px;
                     line-height: 30px;
+                    padding-top: 0;
+                    padding-bottom: 0;
                     overflow: hidden;
                     text-overflow: ellipsis;
                     white-space: nowrap;

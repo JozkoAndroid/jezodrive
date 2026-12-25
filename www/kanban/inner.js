@@ -1120,7 +1120,8 @@ define([
                 'aria-pressed': $cContainer.hasClass('cp-kanban-quick') ? 'false' : 'true'
             });
             $(small).click(function () {
-                if ($cContainer.hasClass('cp-kanban-quick')) { return; }
+                // JezoDrive: one switch per choice; the second press goes back
+                if ($cContainer.hasClass('cp-kanban-quick')) { return void $(big).click(); }
                 $cContainer.addClass('cp-kanban-quick');
                 small.setAttribute('aria-pressed', 'true');
                 big.setAttribute('aria-pressed', 'false');
@@ -1292,11 +1293,14 @@ define([
                     $(toggleDragOn).toggleClass('cp-toggle-active', state).toggleClass('cp-toggle-inactive', !state);
                     $(toggleDragOff).toggleClass('cp-toggle-active', !state).toggleClass('cp-toggle-inactive', state);
                     kanban.drag = state;
+                    toggleDragOff.setAttribute('aria-pressed', String(!state));
                     addMoveElementButton(framework, kanban);
                 };
             };
             $(toggleDragOn).click(updateDrag(true));
-            $(toggleDragOff).click(updateDrag(false));
+            // JezoDrive: one switch per choice; the second press goes back
+            $(toggleDragOff).click(function () { updateDrag(!kanban.drag)(); });
+            toggleDragOff.setAttribute('aria-pressed', String(!kanban.drag));
 
             var container = h('div#cp-kanban-controls', [
                 toggleContainer,

@@ -107,6 +107,18 @@ define([
         var drawioHandlers = {
             init: onDrawioInit,
             autosave: onDrawioAutosave,
+            // JezoDrive: phones opened a diagram with its left part outside the
+            // screen. Fit it once: draw.io's own shortcut, Ctrl+Shift+H.
+            load: function () {
+                if (drawioFrame.clientWidth > 700) { return; }
+                try {
+                    var doc = drawioFrame.contentDocument;
+                    var ev = new drawioFrame.contentWindow.KeyboardEvent('keydown', {
+                        key: 'H', code: 'KeyH', keyCode: 72, which: 72, ctrlKey: true, shiftKey: true, bubbles: true
+                    });
+                    (doc.activeElement || doc.body).dispatchEvent(ev);
+                } catch (e) { console.error(e); }
+            },
             export: function (data) {
                 if (jdExportCb) { jdExportCb(data && data.data); }
                 jdExportCb = undefined;
