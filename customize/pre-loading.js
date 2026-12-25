@@ -18,6 +18,49 @@ try {
     }
 } catch (e) {}
 
+// First visit (or first after an update): ask for everything this page needs
+// at once. RequireJS finds the files one after another, about 15 rounds to
+// the server. The lists are written by scripts/qa/preload-lists.js; with a
+// wrong or missing list the page loads as before.
+(function () {
+    try {
+        if (window.top !== window || !window.fetch || !window.Promise) { return; }
+        var app = window.location.pathname.replace(/index\.html$/, '').replace(/^\/|\/$/g, '') || 'home';
+        if (!/^[a-z]+$/.test(app)) { return; }
+        var key = 'jd_files|' + app;
+        var had = localStorage[key];
+        var list = function (ver) {
+            return window.fetch('/customize/preload/' + app + '.json' + (ver ? '?' + ver : '')).then(function (r) { return r.ok ? r.json() : null; });
+        };
+        var early = had ? null : list();
+        if (early) { early.catch(function () {}); }
+        window.fetch('/api/config').then(function (r) { return r.text(); }).then(function (text) {
+            var ver = (/"urlArgs":\s*"(ver=[\w.-]+)"/.exec(text) || [])[1];
+            var sandbox = (/"httpSafeOrigin":\s*"(https?:[^"]+)"/.exec(text) || [])[1];
+            if (!ver || had === ver) { return; }
+            return (early || list(ver)).then(function (files) {
+                if (!files) { return; }
+                // The styles are stored for light and dark: the one in use
+                var dark = localStorage['CRYPTPAD_STORE|colortheme'] || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+                if (dark === 'dark') { files = JSON.parse(JSON.stringify(files).split('/jd-css/light/').join('/jd-css/dark/')); }
+                var get = function (origin, opt) {
+                    return function (f) { return window.fetch(origin + f + (f.indexOf('?') === -1 ? '?' + ver : ''), opt).then(function (r) { return r.blob(); }).catch(function () {}); };
+                };
+                return Promise.all(files.o.map(get('', {})).concat(sandbox ? files.i.map(get(sandbox, { mode: 'no-cors', credentials: 'include' })) : [])).then(function () {
+                    localStorage[key] = ver;
+                });
+            });
+        }).catch(function () {});
+        // The browser threw its copies away: ask for all of them again next time
+        window.addEventListener('load', function () {
+            setTimeout(function () {
+                var n = window.performance.getEntriesByType('resource').filter(function (e) { return e.initiatorType === 'script' && /\?ver=\d+\.\d+\.\d+-/.test(e.name) && e.transferSize > 400; }).length;
+                if (had && n > 20) { delete localStorage[key]; }
+            }, 8000);
+        });
+    } catch (e) {}
+})();
+
 // Language or colour theme changed in another tab or app window: show it
 // here too (the page that made the change reloads itself).
 try {

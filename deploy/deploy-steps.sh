@@ -256,6 +256,32 @@ fi
 # that is down: start nginx too when it has stopped.
 systemctl is-active --quiet nginx.service || systemctl restart nginx.service || true
 
+step "File cache"
+# nginx keeps the web files compressed (nginx/jezodrive.conf.template). After
+# an update the old ones go and the new ones are fetched once, so the first
+# visitor does not wait for the small CPU to compress about 500 files.
+if [ -d /var/cache/jezodrive-files ] && [ "$(cat /run/jezodrive-files.version 2>/dev/null || true)" != "$web_hash" ]; then
+    find /var/cache/jezodrive-files -mindepth 1 -type f -delete || true
+    ver=''
+    for _ in $(seq 30); do
+        ver=$(curl -s --max-time 5 -H "Host: $MAIN_DOMAIN" http://127.0.0.1:3000/api/config | grep -oE 'ver=[0-9.]+-[0-9]+' | head -1 || true)
+        [ -z "$ver" ] || break
+        sleep 1
+    done
+    if [ -n "$ver" ]; then
+        { jq -r '.o[]' "$APP"/customize/preload/*.json | sort -u | sed "s|^|https://$MAIN_DOMAIN|"
+          jq -r '.i[]' "$APP"/customize/preload/*.json | sort -u | sed "s|^|https://$SANDBOX_DOMAIN|"; } \
+            | { grep -vF '?' || true; } | sed "s|\$|?$ver|" \
+            | { timeout 150 xargs -P 2 -n 25 curl -s --max-time 60 --resolve "$MAIN_DOMAIN:443:127.0.0.1" --resolve "$SANDBOX_DOMAIN:443:127.0.0.1" >/dev/null || true; }
+        printf '%s\n' "$web_hash" > /run/jezodrive-files.version
+        echo "filled: $(find /var/cache/jezodrive-files -type f | wc -l) files, $(du -sh /var/cache/jezodrive-files | cut -f1)"
+    else
+        echo "WARNING: CryptPad did not answer; the cache fills with the first visits."
+    fi
+else
+    echo "up to date"
+fi
+
 step "Health"
 failed=0
 row() { printf '  %-22s %s\n' "$1" "$2"; }

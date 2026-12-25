@@ -12,6 +12,33 @@
 # - /slide-embed/ is served by nginx itself with a sandboxing CSP (interactive
 #   slide embeds). The separate embed name is reserved and answers 404.
 
+# Files whose address carries the version of their content (?ver=2026.10.2-123,
+# deploy/patch-server.js) never change: nginx keeps them, already compressed,
+# and answers alone. CryptPad's process and the compression cost nothing then;
+# a first visit asks for about 300 files. A deploy with other files has other
+# addresses, so nothing old is ever served.
+proxy_cache_path /var/cache/jezodrive-files levels=1:2 keys_zone=jdfiles:4m max_size=300m inactive=60d use_temp_path=off;
+map "$request_method:$arg_ver" $jd_file {
+    default 0;
+    "~^GET:\d+\.\d+\.\d+-\d+$" 1;
+}
+# Compresses each file once for the cache above; not reachable from outside.
+server {
+    listen 127.0.0.1:3080;
+    access_log off;
+    gzip on;
+    gzip_proxied any;
+    gzip_comp_level 9;
+    gzip_min_length 1024;
+    gzip_types text/plain text/css text/less text/xml text/javascript application/javascript application/json application/xml image/svg+xml application/wasm;
+    location / {
+        proxy_pass         http://localhost:3000;
+        proxy_set_header   Host $http_host;
+        proxy_http_version 1.1;
+        proxy_set_header   Connection "";
+    }
+}
+
 server {
     listen 80;
     listen [::]:80;
@@ -130,7 +157,24 @@ server {
         proxy_set_header      X-Forwarded-For $proxy_add_x_forwarded_for;
     }
 
+    location @jdfile {
+        proxy_pass             http://127.0.0.1:3080;
+        proxy_set_header       Host $host;
+        proxy_set_header       Accept-Encoding gzip;
+        proxy_http_version     1.1;
+        proxy_set_header       Connection "";
+        proxy_cache            jdfiles;
+        proxy_cache_key        "$host$request_uri";
+        proxy_cache_valid      200 60d;
+        proxy_cache_lock       on;
+        proxy_cache_use_stale  error timeout updating;
+        proxy_ignore_headers   Vary;
+        gzip                   off;
+        gunzip                 on;
+    }
     location / {
+        error_page 418 = @jdfile;
+        if ($jd_file) { return 418; }
         proxy_pass            http://localhost:3000;
         proxy_set_header      X-Real-IP $remote_addr;
         proxy_set_header      Host $host;
