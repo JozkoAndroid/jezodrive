@@ -15,10 +15,18 @@ const secretOf = (hash) => {
 
 const canEdit = (hash) => Boolean(secretOf(hash).keys.signKey);
 
-const waitSync = (chain, cb) => setTimeout(() => {
-    if (chain.getAuthDoc() === chain.getUserDoc()) { return void cb(); }
-    chain.onSettle(cb);
-}, 0);
+// Sends what is not sent yet and resolves as soon as the server has it.
+// ChainPad's own onSettle only looks at random moments, up to 600 ms after
+// the server's answer, and it also sends only then.
+const settled = (chain, stopped = () => false) => new Promise((resolve) => {
+    const look = () => {
+        if (stopped()) { return; }
+        if (chain.getAuthDoc() === chain.getUserDoc()) { return void resolve(); }
+        try { chain.sync(); } catch (e) { /* its own timer sends it */ }
+        setTimeout(look, 10);
+    };
+    look();
+});
 
 const CHANNEL_ERRORS = {
     EDELETED: 'This document was deleted.',
@@ -79,9 +87,7 @@ const open = (network, hash, update) => new Promise((resolve, reject) => {
             if (typeof next !== 'string' || next === doc) { return void finish(null, doc); }
             chain.contentUpdate(next);
             sent = true;
-            // send now: ChainPad otherwise waits a random 0-600 ms first
-            try { chain.sync(); } catch (e) { /* the timer sends it */ }
-            waitSync(chain, () => {
+            settled(chain, () => done).then(() => {
                 const stored = chain.getAuthDoc();
                 try { chain.abort(); } catch (e) { /* ignore */ }
                 finish(null, stored);
@@ -105,4 +111,4 @@ const session = (network, hash, update) => {
 const read = (network, hash) => session(network, hash);
 const modify = (network, hash, update) => session(network, hash, update);
 
-module.exports = { read, modify, canEdit, secretOf };
+module.exports = { read, modify, settled, canEdit, secretOf };

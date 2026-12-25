@@ -19,6 +19,7 @@ const Render = require('./lib/render');
 const { Drive } = require('./lib/drive');
 const { createServer } = require('./lib/tools');
 const store = require('./lib/store');
+const Office = require('./lib/office');
 const { createReadable } = require('./lib/readable');
 
 const settings = (env = process.env) => {
@@ -47,7 +48,6 @@ const settings = (env = process.env) => {
             chromiumPath: env.JD_CHROMIUM || undefined,
             // On the server, Chromium reaches the site through local nginx.
             hostsToLocal: env.JD_RENDER_LOCAL === 'on' ? [env.MAIN_DOMAIN, env.SANDBOX_DOMAIN, env.EMBED_DOMAIN].filter(Boolean) : [],
-            // Free memory the Office editor needs before it is started (MB).
         },
     };
 };
@@ -165,11 +165,17 @@ const createApp = (s, log = console.log) => {
 if (require.main === module) {
     const s = settings();
     const log = (...a) => console.log(new Date().toISOString(), ...a);
-    const { app } = createApp(s, log);
+    const { app, getDrive } = createApp(s, log);
     // CryptPad's own workers use ports 3000-3041 (config/infra.js).
     app.listen(s.port, s.host, (err) => {
         if (err) { console.error(`Cannot listen on ${s.host}:${s.port}: ${err.message}`); process.exit(1); }
         log(`JezoDrive connector on http://${s.host}:${s.port}, public ${s.publicUrl}/claude/mcp`);
+        // Ready before the first call: the connection and the folder, then the
+        // Office editors' compiled code (only after an update of either).
+        setTimeout(() => {
+            getDrive().folder().catch(() => {})
+                .then(() => Office.warmUp()).then(() => Office.release()).catch((e) => log('office warm-up', e.message));
+        }, 5000).unref();
     });
     // Stop at once on systemctl stop/restart; close Chromium first if it runs.
     const stop = () => {

@@ -94,12 +94,10 @@ class Drive {
     async _synced(rt) {
         const chain = rt.realtime;
         if (!chain) { return; }
-        // send now: ChainPad otherwise waits a random 0-600 ms first
-        try { if (chain.getAuthDoc() !== chain.getUserDoc()) { chain.sync(); } } catch (e) { /* the timer sends it */ }
-        await withTimeout(new Promise((res) => setTimeout(() => {
-            if (chain.getAuthDoc() === chain.getUserDoc()) { return res(); }
-            chain.onSettle(res);
-        })), LOAD_TIMEOUT, 'Saving to the Claude folder timed out.');
+        let late = false;
+        await new Promise((res) => setTimeout(res)); // the change reaches ChainPad first
+        await withTimeout(Pads.settled(chain, () => late), LOAD_TIMEOUT, 'Saving to the Claude folder timed out.')
+            .finally(() => { late = true; });
     }
 
     // Every document in the folder, with its folder path.
@@ -237,23 +235,15 @@ class Drive {
         return Object.assign({ links: { view: `${this.origin}${doc.href.replace(/^https?:\/\/[^/]+/, '')}` } }, out);
     }
 
-    // Word, Excel and PowerPoint documents made in JezoDrive (lib/office).
-    // Kept for a minute so long documents can be paged.
+    // Word, Excel and PowerPoint documents made in JezoDrive (lib/office
+    // keeps the open document and its text, always checked for newer changes).
     async _readOffice(doc) {
-        const key = `office:${doc.hash}`;
-        let out = this._fileCache.get(key);
-        if (!out || out.at < Date.now() - 60000) {
-            const text = await Office.read(await this.network(), this.httpUrl, doc.app, doc.hash);
-            out = { at: Date.now(), id: doc.id, path: doc.path, title: doc.title, type: Office.NAMES[doc.app], text: text || '', links: this.links(doc.href) };
-            this._fileCache.set(key, out);
-            if (this._fileCache.size > 8) { this._fileCache.delete(this._fileCache.keys().next().value); }
-        }
-        return out;
+        const text = await Office.read(await this.network(), this.httpUrl, doc.app, doc.hash);
+        return { id: doc.id, path: doc.path, title: doc.title, type: Office.NAMES[doc.app], text: text || '', links: this.links(doc.href) };
     }
 
     async _changeOffice(ref, fn) {
         const doc = await this.resolve(ref);
-        this._fileCache.delete(`office:${doc.hash}`);
         await fn(await this.network(), doc);
         if (doc.id) { this._touch(doc.id); } // the "last change" date, in the background
         return doc;

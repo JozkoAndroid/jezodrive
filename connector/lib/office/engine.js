@@ -3,10 +3,14 @@
 // runs in a Node vm context. Opens an Office document from its last
 // checkpoint, replays the changes saved after it, and lets ops.js read or
 // edit it through OnlyOffice's own document API. Runs in a child process
-// (worker.js) so its memory is given back after every call.
+// (worker.js). Starting it means compiling 22 MB of JavaScript, so the
+// compiled code is kept: in memory while the process lives, and on disk (V8
+// code cache) for the next one.
 'use strict';
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
+const crypto = require('crypto');
 const vm = require('vm');
 const { unzipSync, zipSync } = require('fflate');
 const { ROOT } = require('../cryptpad');
@@ -21,6 +25,45 @@ const KIND = { doc: ['word', 'document'], sheet: ['cell', 'spreadsheet'], presen
 const available = () => fs.existsSync(path.join(SDK, 'word', 'sdk-all.js'));
 
 const read = (f) => fs.readFileSync(path.join(SDK, f), 'utf8');
+
+const CACHE = process.env.JD_OO_CACHE || path.join(process.env.JD_CONNECTOR_DATA || os.tmpdir(), 'office-cache');
+const compiled = new Map(); // file -> { script, cacheFile, fresh }
+const stamp = (file) => { const s = fs.statSync(path.join(SDK, file)); return `${s.size}-${Math.round(s.mtimeMs)}`; };
+const cacheFileOf = (file) => path.join(CACHE, `${file.replace(/[^\w]+/g, '_')}.${crypto.createHash('sha256').update(`${stamp(file)} ${process.version} ${process.arch}`).digest('hex').slice(0, 16)}`);
+const compile = (file, patch) => {
+    let c = compiled.get(file);
+    if (!c) {
+        const code = patch ? patch(read(file)) : read(file);
+        const cacheFile = cacheFileOf(file);
+        let cachedData;
+        try { cachedData = fs.readFileSync(cacheFile); } catch (e) { /* first time */ }
+        const script = new vm.Script(code, { filename: file, cachedData });
+        c = { script, cacheFile, fresh: !cachedData || script.cachedDataRejected };
+        compiled.set(file, c);
+    }
+    return c.script;
+};
+// After a document was opened and used: what was compiled on the way is in
+// the cache too, so the next process starts in a fraction of the time.
+const saveCache = () => {
+    const todo = Array.from(compiled.values()).filter((c) => c.fresh);
+    if (!todo.length) { return false; }
+    try {
+        fs.mkdirSync(CACHE, { recursive: true, mode: 0o700 });
+        const keep = new Set(Array.from(compiled.values()).map((c) => path.basename(c.cacheFile)));
+        todo.forEach((c) => {
+            const name = path.basename(c.cacheFile);
+            // versions of the same file from an older editor or Node.js
+            fs.readdirSync(CACHE).filter((f) => f !== name && !keep.has(f) && f.replace(/\.[^.]*$/, '') === name.replace(/\.[^.]*$/, ''))
+                .forEach((f) => fs.rmSync(path.join(CACHE, f), { force: true }));
+            fs.writeFileSync(`${c.cacheFile}.${process.pid}`, c.script.createCachedData(), { mode: 0o600 });
+            fs.renameSync(`${c.cacheFile}.${process.pid}`, c.cacheFile);
+            c.fresh = false;
+        });
+        return true;
+    } catch (e) { return false; }
+};
+const cached = (app) => { try { return fs.existsSync(cacheFileOf(`${KIND[app][0]}/sdk-all.js`)); } catch (e) { return false; } };
 
 // Empty documents, as the browser starts them (www/common/onlyoffice/oo*_base.js)
 const base = (app) => {
@@ -54,9 +97,8 @@ const font = (id) => {
     try { return new Uint8Array(fs.readFileSync(path.join(FONTS, name))); } catch (e) { return new Uint8Array(0); }
 };
 
-// bin: the checkpoint (string or bytes) or null for a new document;
-// changes: the saved change strings to replay.
-const open = (app, bin, changes) => {
+// The editor for one type of document, without a document yet.
+const prepare = (app) => {
     const kind = KIND[app];
     if (!kind) { throw new Error(`Not an Office document type: ${app}`); }
     const logs = [];
@@ -80,7 +122,7 @@ const open = (app, bin, changes) => {
     ctx.globalThis = ctx;
     ctx.CreateEmbedObject = (name) => (name === 'CZipEmbed' ? new Zip() : {});
     vm.createContext(ctx);
-    const load = (f, patch) => vm.runInContext(patch ? patch(read(f)) : read(f), ctx, { filename: f });
+    const load = (f, patch) => compile(f, patch).runInContext(ctx);
     load('common/Native/native.js');
     ctx.console = { log: (...a) => logs.push(a.join(' ').slice(0, 300)), error: (...a) => logs.push(a.map(String).join(' ').slice(0, 300)), warn() {}, info() {}, time() {}, timeEnd() {} };
     load('common/Native/jquery_native.js');
@@ -91,15 +133,26 @@ const open = (app, bin, changes) => {
     load(`${kind[0]}/sdk-all.js`);
     ctx.__fontsModule = { instantiateWasm: syncWasm(path.join(SDK, 'common/libfont/engine/fonts.wasm')) };
     load('common/libfont/engine/fonts.js', (s) => s.replace('var Module=typeof Module!="undefined"?Module:{};', 'var Module=window.__fontsModule||{};'));
-    ctx.__bin = bin || base(app);
-    vm.runInContext('NativeOpenFileData(__bin, undefined); delete window.__bin;', ctx);
-    if (changes && changes.length) {
-        ctx.__changes = changes;
-        vm.runInContext('(window.editor || Asc.editor).asc_nativeApplyChanges(__changes); delete window.__changes;', ctx);
-    }
     ctx.__app = app;
-    vm.runInContext(fs.readFileSync(path.join(__dirname, 'ops.js'), 'utf8'), ctx, { filename: 'ops.js' });
-    return { logs, call: (fn, arg) => { ctx.__arg = arg; return vm.runInContext(`JD.${fn}(__arg)`, ctx); }, eval: (code) => vm.runInContext(code, ctx) };
+    return { app, ctx, logs };
 };
 
-module.exports = { open, available, DIST };
+let ops = null;
+// bin: the checkpoint (string or bytes) or null for a new document;
+// changes: the saved change strings to replay.
+const open = (app, bin, changes, ready) => {
+    const { ctx, logs } = ready && ready.app === app ? ready : prepare(app);
+    ctx.__bin = bin || base(app);
+    vm.runInContext('NativeOpenFileData(__bin, undefined); delete window.__bin;', ctx);
+    const apply = (list) => {
+        if (!list || !list.length) { return; }
+        ctx.__changes = list;
+        vm.runInContext('(window.editor || Asc.editor).asc_nativeApplyChanges(__changes); delete window.__changes;', ctx);
+    };
+    apply(changes);
+    ops = ops || new vm.Script(fs.readFileSync(path.join(__dirname, 'ops.js'), 'utf8'), { filename: 'ops.js' });
+    ops.runInContext(ctx);
+    return { logs, apply, call: (fn, arg) => { ctx.__arg = arg; return vm.runInContext(`JD.${fn}(__arg)`, ctx); }, eval: (code) => vm.runInContext(code, ctx) };
+};
+
+module.exports = { open, prepare, saveCache, cached, available, DIST };

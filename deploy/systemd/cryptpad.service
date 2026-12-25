@@ -24,6 +24,8 @@ StandardError=journal+console
 User=cryptpad
 Group=cryptpad
 Environment='PWD="/opt/jezodrive"'
+# JD_FRESH_KEY: the version of the web files (deploy-steps.sh)
+EnvironmentFile=-/etc/jezodrive/fresh.env
 
 # cryptpad stores its data with the filesystem: raise the open file limit
 # or risk EMFILE errors.

@@ -22,6 +22,11 @@ set -a
 source "$ETC/jezodrive.env"   # MAIN_DOMAIN, SANDBOX_DOMAIN, EMBED_DOMAIN, OFFICE, ...
 set +a
 
+# The server has one slow CPU: people working in JezoDrive go first (saves
+# through the connector stalled for most of a minute next to a build).
+renice -n 15 -p $$ >/dev/null 2>&1 || true
+ionice -c 3 -p $$ 2>/dev/null || true
+
 as_app() { sudo -u "$APP_USER" -H -- env -C "$APP" "$@"; }
 step() { printf '\n==> %s\n' "$*"; }
 
@@ -115,6 +120,7 @@ else
     echo "node_modules up to date"
 fi
 as_app npm run --silent install:components
+as_app node "$APP/deploy/patch-server.js" "$APP"
 # Claude connector: its own small package (MCP SDK), same rule.
 stamp="$APP/connector/node_modules/.jezodrive-installed"
 want="$(sha256sum "$APP/connector/package-lock.json" | cut -d' ' -f1) node$(node -p 'process.versions.node.split(".")[0]')"
@@ -173,6 +179,13 @@ else
     echo "precompiled styles up to date"
 fi
 
+# The version in the address of every file browsers keep for a year: it changes
+# only when one of those files does (see deploy/patch-server.js).
+web_hash=$(as_app git ls-files -s -- www customize customize.dist src package-lock.json scripts/copy-components.js install-office.sh | sha256sum | cut -c1-12)
+printf 'JD_FRESH_KEY=%s\n' "$((16#$web_hash))" > "$ETC/fresh.env"
+chmod 644 "$ETC/fresh.env"
+restart_cryptpad=0
+
 step "Registration"
 # Invite only: close open sign-up once an admin account exists (before that
 # the /install/ link still needs to work). New people join with an
@@ -185,6 +198,7 @@ if grep -qs '"RESTRICT_REGISTRATION"' "$decrees"; then
 elif grep -qs '"ADD_ADMIN_KEY"' "$decrees"; then
     printf '["RESTRICT_REGISTRATION",[true],"jezodrive-deploy",%s]\n' "$(date +%s000)" \
         | as_app tee -a "$decrees" >/dev/null
+    restart_cryptpad=1
     echo "closed: invitations only"
 else
     echo "still open: no admin account yet (use the /install/ link first)"
@@ -202,6 +216,7 @@ if grep -qs '"ADD_ADMIN_KEY"' "$decrees" && ! grep -qs '"SET_QUOTA"' "$decrees";
             '["SET_QUOTA",[$k,{"limit":5368709120,"plan":"jezodrive","note":"first admin (deploy)"}],"jezodrive-deploy",$t]' \
             | as_app tee -a "$decrees" >/dev/null
         n=$((n + 1))
+        restart_cryptpad=1
     done < <(jq -rs 'reduce .[] as $d ({}; if $d[0] == "ADD_ADMIN_KEY" then .[$d[1][0]] = true
         elif $d[0] == "RM_ADMIN_KEY" then del(.[$d[1][0]]) else . end) | keys[]' "$decrees")
     echo "admin accounts set to 5 GB: $n"
@@ -210,7 +225,19 @@ else
 fi
 
 step "Restart"
-systemctl restart cryptpad.service
+# CryptPad restarts only when its own code, settings or the web files changed:
+# a restart disconnects everyone who is working.
+cp_hash=$({ as_app git ls-files -s -- server.js lib config package-lock.json; cat "$ETC/fresh.env" "$APP/config/config.js" \
+    "$APP/config/infra.js" "$APP/node_modules/.jezodrive-installed" "$APP/deploy/patch-server.js" /etc/systemd/system/cryptpad.service; } | sha256sum | cut -d' ' -f1)
+if [ "$restart_cryptpad" = 1 ] || [ "$(cat /run/jezodrive-cryptpad.code 2>/dev/null || true)" != "$cp_hash" ] \
+    || ! systemctl is-active --quiet cryptpad.service \
+    || [ "$(curl -s -o /dev/null --max-time 20 -w '%{http_code}' -H "Host: $MAIN_DOMAIN" http://127.0.0.1:3000/ || true)" != 200 ]; then
+    systemctl restart cryptpad.service
+    printf '%s\n' "$cp_hash" > /run/jezodrive-cryptpad.code
+    echo "cryptpad restarted"
+else
+    echo "cryptpad unchanged, not restarted"
+fi
 # The Claude connector restarts only when its code, the CryptPad parts it
 # loads or its settings changed: a restart drops Claude's calls for a moment.
 # Sign-ins under way survive a restart (connector/lib/auth.js).

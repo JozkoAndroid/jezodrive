@@ -23,11 +23,12 @@ Old `.doc`, `.xls` and `.ppt` files must be saved in the new format first.
 
 Word, Excel and PowerPoint documents made in JezoDrive (`lib/office/`) are
 read and written by OnlyOffice's own document engine, run in Node without a
-browser: the connector loads the last saved version plus the changes after
-it, Claude's edit becomes one change message like a second person typing,
-and anyone with the document open sees it within a second or two. A call
-takes 1 to 3 seconds and about 250 MB of memory only while it runs (a short
-child process). It needs the Office editors installed (`OFFICE=yes`).
+browser. The engine stays open for a few minutes (6 on a small server, 20
+otherwise; `JD_OFFICE_WARM_MIN`) and keeps the last document, so the first call
+costs about 0.4 s of CPU and every further change under 0.1 s. Its compiled
+code is kept in `office-cache` in the data folder. It uses about 250 MB while
+open and gives that back before a diagram picture. It needs the Office editors
+installed (`OFFICE=yes`).
 
 - Word reaches Claude as Markdown (headings, lists, bold, italic, links,
   tables). Edits keep the formatting around them; text without a "- " or

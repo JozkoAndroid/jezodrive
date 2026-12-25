@@ -162,6 +162,7 @@ const createServer = (getDrive, renderOpts = {}) => {
             lines.push('Pictures are switched off on this server.');
         } else {
             try {
+                if (renderOpts.small) { Office.release(); } // its memory is needed for the picture
                 const out = await Render.renderDiagram(dg.xml, dg.pages, renderOpts);
                 if (out.errors.length) { lines.push(`Drawing errors: ${out.errors.slice(0, 3).join(' | ')}`); }
                 if (dg.pages > out.images.length) { lines.push(`Showing the first ${out.images.length} of ${dg.pages} pages.`); }

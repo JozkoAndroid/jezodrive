@@ -4,8 +4,11 @@
 // messages saved after it in its realtime channel. Claude reads it through
 // the OnlyOffice engine (engine.js, in a child process) and writes by
 // sending one change message, exactly like a second person editing: open
-// editors show the change within a second, nothing is uploaded.
+// editors show the change within a second, nothing is uploaded. The process
+// keeps the last documents open: the next call only replays newer messages.
 'use strict';
+const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
 const { fork } = require('child_process');
@@ -13,7 +16,7 @@ const { Hash, Crypto } = require('../cryptpad');
 const Pads = require('../pads');
 const Files = require('../files');
 const M = require('./markdown');
-const { available } = require('./engine');
+const { available, cached } = require('./engine');
 
 const VERSION = 9; // src/common/onlyoffice/current-version.js
 const ENGINE_TIMEOUT = 90000;
@@ -22,37 +25,87 @@ const NAMES = { doc: 'word', sheet: 'excel', presentation: 'powerpoint' };
 const APP_OF = { word: 'doc', excel: 'sheet', powerpoint: 'presentation' };
 const digits = (n) => Array.from(crypto.randomBytes(n), (b) => String(b % 10)).join('').replace(/^0/, '1');
 
-// ---------- engine (one at a time: it needs about 250 MB)
+// ---------- engine process: started when needed, kept warm for a while
 
-let queue = Promise.resolve();
-const spawn = (job) => new Promise((resolve, reject) => {
-    const child = fork(path.join(__dirname, 'worker.js'), [], {
-        serialization: 'advanced',
-        execArgv: ['--max-old-space-size=768'],
-        stdio: ['ignore', 'ignore', 'pipe', 'ipc'],
-    });
-    let done = false;
-    let stderr = '';
-    let timer = null;
-    const finish = (err, value) => {
-        if (done) { return; }
-        done = true;
-        clearTimeout(timer);
-        try { child.kill(); } catch (e) { /* gone */ }
-        if (err) { reject(err); } else { resolve(value); }
-    };
-    timer = setTimeout(() => finish(new Error('The Office engine took too long. Try again.')), ENGINE_TIMEOUT);
-    child.stderr.on('data', (d) => { stderr = (stderr + d).slice(-4000); });
-    child.on('message', (m) => (m && m.error ? finish(new Error(m.error)) : finish(null, m && m.result)));
-    child.on('error', finish);
-    child.on('exit', (code) => finish(new Error(`The Office engine stopped (${code}). ${stderr.trim().split('\n').pop() || ''}`.trim())));
-    child.send(job);
-});
+const SMALL = os.totalmem() < 2e9; // the 1 GB server
+const WARM_MS = (Number(process.env.JD_OFFICE_WARM_MIN) || (SMALL ? 6 : 20)) * 60000;
+const KEEP_DOCS = SMALL ? 1 : 4;
+const MIN_FREE_MB = 120; // below this the process ends right after the call
+const freeMb = () => {
+    try { return Math.round(Number(/MemAvailable:\s+(\d+)/.exec(fs.readFileSync('/proc/meminfo', 'utf8'))[1]) / 1024); } catch (e) { return Infinity; }
+};
+
 const NOT_INSTALLED = 'The Office editors are not installed on this JezoDrive server, so Word, Excel and PowerPoint documents cannot be opened here.';
-const runEngine = async (job) => {
-    if (!available()) { throw new Error(NOT_INSTALLED); }
-    const p = queue.then(() => spawn(job));
-    queue = p.catch(() => {});
+
+const engine = {
+    child: null,
+    jobs: new Map(),
+    docs: new Map(), // realtime channel -> { app, count, last, text }: what the process has open
+    ids: 0,
+    idle: null,
+    stop(err) {
+        const c = engine.child;
+        engine.child = null;
+        engine.docs.clear();
+        clearTimeout(engine.idle);
+        const waiting = Array.from(engine.jobs.values());
+        engine.jobs.clear();
+        waiting.forEach((j) => { clearTimeout(j.timer); j.reject(err || new Error('The Office engine stopped. Try again.')); });
+        if (c) { try { c.kill('SIGKILL'); } catch (e) { /* gone */ } }
+    },
+    start() {
+        if (engine.child) { return engine.child; }
+        const child = fork(path.join(__dirname, 'worker.js'), [], {
+            serialization: 'advanced',
+            execArgv: ['--max-old-space-size=768', '--max-semi-space-size=32'],
+            stdio: ['ignore', 'ignore', 'pipe', 'ipc'],
+        });
+        let stderr = '';
+        child.stderr.on('data', (d) => { stderr = (stderr + d).slice(-4000); });
+        child.on('message', (m) => {
+            const j = m && engine.jobs.get(m.id);
+            if (!j) { return; }
+            engine.jobs.delete(m.id);
+            clearTimeout(j.timer);
+            if (m.error) { j.reject(Object.assign(new Error(m.error), { clean: m.clean })); } else { j.resolve(m.result); }
+        });
+        const gone = (why) => { if (engine.child === child) { engine.stop(new Error(`The Office engine stopped (${why}). ${stderr.trim().split('\n').pop() || ''}`.trim())); } };
+        child.on('error', (e) => gone(e.message));
+        child.on('exit', (code, signal) => gone(code === null ? signal : code));
+        child.unref();
+        child.channel.unref();
+        child.stderr.unref();
+        engine.child = child;
+        return child;
+    },
+    run(op, job = {}) {
+        if (!available()) { return Promise.reject(new Error(NOT_INSTALLED)); }
+        const child = engine.start();
+        const id = ++engine.ids;
+        clearTimeout(engine.idle);
+        return new Promise((resolve, reject) => {
+            const timer = setTimeout(() => engine.stop(new Error('The Office engine took too long. Try again.')), ENGINE_TIMEOUT);
+            engine.jobs.set(id, { resolve, reject, timer });
+            child.send(Object.assign({ id, op }, job));
+        });
+    },
+    // after a call: keep it warm, unless the server needs the memory
+    rest() {
+        clearTimeout(engine.idle);
+        if (!engine.child || engine.jobs.size) { return; }
+        engine.idle = setTimeout(() => engine.stop(), freeMb() < MIN_FREE_MB ? 0 : WARM_MS);
+        engine.idle.unref();
+    },
+};
+
+// One Office call at a time: a second one must not push the first one's
+// document out of the engine halfway.
+let queue = Promise.resolve();
+const alone = (app, fn) => {
+    // the editor starts while the document is still on its way
+    if (available() && !engine.docs.size) { engine.run('boot', { app }).catch(() => {}); }
+    const p = queue.then(fn);
+    queue = p.catch(() => {}).then(() => engine.rest());
     return p;
 };
 
@@ -108,60 +161,100 @@ const lastCp = (content) => {
 };
 
 const isText = (buf) => /^(DOCY|XLSY|PPTY|VSDY);/.test(buf.slice(0, 5).toString('latin1'));
-
-const load = async (network, httpUrl, app, hash) => {
-    const secret = Hash.getSecrets(app, hash);
-    if (!secret || !secret.channel || !secret.keys) { throw new Error('This link is not a valid document link.'); }
-    const raw = await Pads.read(network, hash);
-    if (!raw) { throw new Error('This document is empty or does not exist any more.'); }
-    let pad;
-    try { pad = JSON.parse(raw); } catch (e) { throw new Error('This document is damaged (not readable).'); }
-    const content = (pad && pad.content) || {};
-    const cp = lastCp(content);
-    const version = Number((cp && cp.version) || content.version || 0);
-    let bin = null;
-    if (cp && cp.file) {
-        let blob;
-        try { blob = await Files.download(httpUrl, Hash.parsePadUrl(cp.file).hash); } catch (e) {
-            throw new Error(`The saved version of this document cannot be loaded (${e.message}). Open it once in JezoDrive, then try again.`);
-        }
-        bin = isText(blob.content) ? blob.content.toString('latin1') : new Uint8Array(blob.content);
-    }
-    const channel = (cp && cp.rtChannel) || content.channel;
-    const out = { pad, content, secret, version, bin, channel, canEdit: Boolean(secret.keys.signKey), count: 0, changes: [], wc: null };
-    if (!channel) { return out; } // never opened: the empty document
-    const box = Crypto.createEncryptor(secret.keys);
-    const { wc, msgs } = await openChannel(network, channel, cp && cp.hash, secret.keys.validateKey, secret.channel);
-    out.wc = wc;
-    out.box = box;
-    out.count = msgs.length;
-    msgs.forEach((m) => {
-        if (/^cp\|/.test(m)) { return; }
-        let msg;
-        try { msg = JSON.parse(box.decrypt(m, secret.keys.validateKey)); } catch (e) { return; }
-        ((msg && msg.changes) || []).forEach((c) => {
-            let s;
-            try { s = JSON.parse(c.change); } catch (e) { return; }
-            if (typeof s === 'string') { out.changes.push(s); }
-        });
-    });
-    return out;
-};
+const hashOf = (m) => m.replace(/^cp\|(([A-Za-z0-9+/=]+)\|)?/, '').slice(0, 64); // as the server indexes messages
 
 const leave = (st) => { try { if (st && st.wc) { st.wc.leave(); } } catch (e) { /* gone */ } };
 
-// ---------- public
-
-const read = async (network, httpUrl, app, hash) => {
-    const st = await load(network, httpUrl, app, hash);
-    leave(st);
-    return runEngine({ op: 'read', app, bin: st.bin, changes: st.changes });
+const readPad = async (network, hash) => {
+    const raw = await Pads.read(network, hash);
+    if (!raw) { throw new Error('This document is empty or does not exist any more.'); }
+    try { return JSON.parse(raw); } catch (e) { throw new Error('This document is damaged (not readable).'); }
 };
 
+// Joins the document and brings the engine to its newest state. pad: the
+// document's content when the caller already has it (just created).
+const load = async (network, httpUrl, app, hash, pad) => {
+    const secret = Hash.getSecrets(app, hash);
+    if (!secret || !secret.channel || !secret.keys) { throw new Error('This link is not a valid document link.'); }
+    const obj = pad || await readPad(network, hash);
+    const content = (obj && obj.content) || {};
+    const cp = lastCp(content);
+    const version = Number((cp && cp.version) || content.version || 0);
+    // every checkpoint starts a new channel, so the channel names the version
+    const channel = (cp && cp.rtChannel) || content.channel;
+    const key = channel || secret.channel;
+    const box = Crypto.createEncryptor(secret.keys);
+    const st = { key, version, channel, box, canEdit: Boolean(secret.keys.signKey), wc: null };
+    let warm = engine.docs.get(key);
+    let joined = { wc: null, msgs: [] };
+    let since = warm ? warm.last : cp && cp.hash;
+    if (channel) {
+        const join = () => openChannel(network, channel, since, secret.keys.validateKey, secret.channel);
+        joined = await join().catch((e) => {
+            if (!warm) { throw e; }
+            engine.docs.delete(key); // the server does not know our last message any more: start over
+            warm = null;
+            since = cp && cp.hash;
+            return join();
+        });
+    }
+    st.wc = joined.wc;
+    // The server repeats the message we named: it is in the document already.
+    const msgs = joined.msgs.filter((m) => !since || hashOf(m) !== since);
+    const changes = [];
+    try {
+        msgs.forEach((m) => {
+            if (/^cp\|/.test(m)) { return; }
+            let msg;
+            // skip the signature check: the server made it when the message came in
+            try { msg = JSON.parse(box.decrypt(m, secret.keys.validateKey, true)); } catch (e) { return; }
+            ((msg && msg.changes) || []).forEach((c) => {
+                let t;
+                try { t = JSON.parse(c.change); } catch (e) { return; }
+                if (typeof t === 'string') { changes.push(t); }
+            });
+        });
+        if (warm) {
+            if (changes.length) { warm.text = null; await engine.run('apply', { key, changes }); }
+        } else {
+            let bin = null;
+            if (cp && cp.file) {
+                let blob;
+                try { blob = await Files.download(httpUrl, Hash.parsePadUrl(cp.file).hash); } catch (e) {
+                    throw new Error(`The saved version of this document cannot be loaded (${e.message}). Open it once in JezoDrive, then try again.`);
+                }
+                bin = isText(blob.content) ? blob.content.toString('latin1') : new Uint8Array(blob.content);
+            }
+            while (engine.docs.size >= KEEP_DOCS) { engine.docs.delete(engine.docs.keys().next().value); }
+            await engine.run('open', { key, app, bin, changes, keep: KEEP_DOCS });
+            warm = { count: 0, last: since || undefined, text: null };
+        }
+    } catch (e) {
+        engine.docs.delete(key);
+        leave(st);
+        throw e;
+    }
+    warm.count += msgs.length;
+    if (msgs.length) { warm.last = hashOf(msgs[msgs.length - 1]); }
+    engine.docs.delete(key); // newest last
+    engine.docs.set(key, warm);
+    st.doc = warm;
+    return st;
+};
+
+// ---------- public
+
+const read = (network, httpUrl, app, hash) => alone(app, async () => {
+    const st = await load(network, httpUrl, app, hash);
+    leave(st);
+    if (typeof st.doc.text !== 'string') { st.doc.text = await engine.run('read', { key: st.key }); }
+    return st.doc.text;
+});
+
 // Sends Claude's change. arg: { edits } or { write } (from prepare()).
-const send = async (network, httpUrl, app, hash, arg) => {
+const send = (network, httpUrl, app, hash, arg, pad) => alone(app, async () => {
     for (let attempt = 0; attempt < 3; attempt++) {
-        const st = await load(network, httpUrl, app, hash);
+        const st = await load(network, httpUrl, app, hash, attempt ? undefined : pad);
         try {
             if (!st.canEdit) { throw new Error('This is a view-only link: it cannot be changed.'); }
             if (st.version && st.version !== VERSION) {
@@ -170,25 +263,40 @@ const send = async (network, httpUrl, app, hash, arg) => {
             if (!st.channel) { throw new Error('This document has never been opened. Open it once in JezoDrive, then try again.'); }
             let later = 0;
             st.wc.on('message', () => { later++; });
-            const changes = await runEngine({ op: 'change', app, bin: st.bin, changes: st.changes, arg: Object.assign({ uid: digits(15) }, arg) });
+            let changes;
+            try {
+                changes = await engine.run('change', { key: st.key, arg: Object.assign({ uid: digits(15) }, arg) });
+            } catch (e) {
+                if (!e.clean) { engine.docs.delete(st.key); }
+                throw e;
+            }
             if (!changes || !changes.length) { return false; }
+            // from here the engine has the change; it must match what is stored
+            st.doc.text = null;
+            engine.docs.delete(st.key);
             if (later) { continue; } // someone edited meanwhile: redo it on the newest version
             const ooid = digits(16);
             const msg = {
                 type: 'saveChanges',
                 changes: changes.map((c) => ({ docid: 'fresh', change: `"${c}"`, time: Date.now(), user: `${ooid}1`, useridoriginal: ooid })),
-                changesIndex: st.count,
+                changesIndex: st.doc.count,
                 locks: [],
                 excelAdditionalInfo: null,
                 startSaveChanges: true,
                 endSaveChanges: true,
             };
-            await st.wc.bcast(st.box.encrypt(JSON.stringify(msg)));
+            const enc = st.box.encrypt(JSON.stringify(msg));
+            await st.wc.bcast(enc);
+            if (!later) { // nobody wrote in between: our copy is the stored one
+                st.doc.count++;
+                st.doc.last = hashOf(enc);
+                engine.docs.set(st.key, st.doc);
+            }
             return true;
         } finally { leave(st); }
     }
     throw new Error('The document kept changing while Claude was saving (someone is typing). Try again in a moment.');
-};
+});
 
 // Tool arguments to engine data (markdown.js does the parsing).
 const lines = (t) => String(t || '').replace(/\r\n?/g, '\n').split('\n').filter((l) => l.trim());
@@ -246,8 +354,18 @@ const create = async (network, httpUrl, type, title, text) => {
         metadata: { title, defaultTitle: title, type: 'oo' },
     };
     await Pads.modify(network, hash, () => JSON.stringify(pad));
-    if (String(text || '').trim()) { await send(network, httpUrl, app, hash, { write: writeArg }); }
+    if (String(text || '').trim()) { await send(network, httpUrl, app, hash, { write: writeArg }, pad); }
     return { app, hash, rtChannel: channel };
 };
 
-module.exports = { read, edit, write, create, NAMES, APP_OF, available };
+// The memory goes back at once (a diagram picture needs it on a small server)
+const release = () => { if (!engine.jobs.size) { engine.stop(); } };
+// Compiles the editors ahead, so the first call after an update is not slow.
+const warmUp = async () => {
+    if (!available()) { return; }
+    for (const app of Object.keys(NAMES)) {
+        if (!cached(app)) { await alone(app, () => engine.run('warm', { app })); }
+    }
+};
+
+module.exports = { read, edit, write, create, release, warmUp, NAMES, APP_OF, available, _engine: engine };

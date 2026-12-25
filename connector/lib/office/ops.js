@@ -35,7 +35,8 @@ var JD = (function () {
         if (isSheet()) { editorApi().collaborativeEditing.sendChanges(true); } else { AscCommon.CollaborativeEditing.Send_Changes(true); }
         var out = [];
         sent.forEach(function (c) { out = out.concat(c); });
-        return out;
+        // Word and PowerPoint always send an opening message: alone, it is no change
+        return !isSheet() && out.length === 1 ? [] : out;
     };
 
     // ------------------------------------------------------------ runs
@@ -840,6 +841,12 @@ var JD = (function () {
         change: function (arg) {
             var k = kind();
             begin(arg.uid);
+            var failed = function (err, i) {
+                var e = new Error((arg.edits && arg.edits.length > 1 ? 'Edit ' + (i + 1) + ': ' : '') + err.message + (i ? ' Nothing was saved.' : ''));
+                // nothing was touched yet: the open document can be used again
+                try { e.clean = i === 0 && !collect().length; } catch (x) { e.clean = false; }
+                return e;
+            };
             if (arg.write) {
                 if (k === 'doc') { docWrite(arg.write); } else if (k === 'sheet') { sheetWrite(arg.write); } else { presWrite(arg.write); }
             } else {
@@ -847,7 +854,7 @@ var JD = (function () {
                     try {
                         if (k === 'doc') { docEdit(e); } else if (k === 'sheet') { sheetEdit(e); } else { presEdit(e); }
                     } catch (err) {
-                        throw new Error((arg.edits.length > 1 ? 'Edit ' + (i + 1) + ': ' : '') + err.message + (i ? ' Nothing was saved.' : ''));
+                        throw failed(err, i);
                     }
                 });
             }
