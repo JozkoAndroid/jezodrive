@@ -166,6 +166,8 @@ const createReadable = ({ dataDir, apiBase, log = () => {}, now = Date.now, fetc
         if (!verify(key, `jd-readable-head:${time}:${size}`, req.get('x-jd-sighead'))) { return no(res, 403, 'Wrong signature.'); }
         if (busy) { return no(res, 409, 'A copy is being saved already.'); }
         busy = true;
+        // Answered only when the lock is off again, so a retry right after works
+        let answer;
         try {
             const h = crypto.createHash('sha256');
             let got = 0;
@@ -179,7 +181,8 @@ const createReadable = ({ dataDir, apiBase, log = () => {}, now = Date.now, fetc
             });
             await pipeline(req, count, fs.createWriteStream(zipFile));
             if (got !== size || !verify(key, `jd-readable:${time}:${h.digest('hex')}`, req.get('x-jd-sig'))) {
-                return no(res, 400, 'The copy did not arrive whole. Try again.');
+                answer = () => no(res, 400, 'The copy did not arrive whole. Try again.');
+                return;
             }
             await fsp.rm(newDir, { recursive: true, force: true });
             await fsp.mkdir(newDir, { recursive: true });
@@ -195,14 +198,15 @@ const createReadable = ({ dataDir, apiBase, log = () => {}, now = Date.now, fetc
             const s = { last: new Date(now()).toISOString(), time, files: result.files, bytes: result.bytes, failed };
             await fsp.writeFile(statusFile, JSON.stringify(s) + '\n');
             log('readable copy saved', result.files, 'files', result.bytes, 'bytes');
-            res.set('Cache-Control', 'no-store').json({ ok: true, last: s.last, files: s.files, bytes: s.bytes });
+            answer = () => res.set('Cache-Control', 'no-store').json({ ok: true, last: s.last, files: s.files, bytes: s.bytes });
         } catch (e) {
             log('readable copy failed', e && e.message);
             await fsp.rm(newDir, { recursive: true, force: true }).catch(() => {});
-            if (!res.headersSent) { no(res, 500, 'The copy could not be saved.'); }
+            answer = () => { if (!res.headersSent) { no(res, 500, 'The copy could not be saved.'); } };
         } finally {
             await fsp.rm(zipFile, { force: true }).catch(() => {});
             busy = false;
+            if (answer) { answer(); }
         }
     };
 

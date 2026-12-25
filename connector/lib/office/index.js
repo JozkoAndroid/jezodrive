@@ -16,6 +16,8 @@ const { Hash, Crypto } = require('../cryptpad');
 const Pads = require('../pads');
 const Files = require('../files');
 const M = require('./markdown');
+const Css = require('../css');
+const Place = require('../place');
 const { available, cached } = require('./engine');
 
 const VERSION = 9; // src/common/onlyoffice/current-version.js
@@ -265,12 +267,12 @@ const send = (network, httpUrl, app, hash, arg, pad) => alone(app, async () => {
             st.wc.on('message', () => { later++; });
             let changes;
             try {
-                changes = await engine.run('change', { key: st.key, arg: Object.assign({ uid: digits(15) }, arg) });
+                ({ changes, notes: st.notes } = await engine.run('change', { key: st.key, arg: Object.assign({ uid: digits(15) }, arg) }));
             } catch (e) {
                 if (!e.clean) { engine.docs.delete(st.key); }
                 throw e;
             }
-            if (!changes || !changes.length) { return false; }
+            if (!changes || !changes.length) { return { saved: false, notes: st.notes || [] }; }
             // from here the engine has the change; it must match what is stored
             st.doc.text = null;
             engine.docs.delete(st.key);
@@ -292,7 +294,7 @@ const send = (network, httpUrl, app, hash, arg, pad) => alone(app, async () => {
                 st.doc.last = hashOf(enc);
                 engine.docs.set(st.key, st.doc);
             }
-            return true;
+            return { saved: true, notes: st.notes || [] };
         } finally { leave(st); }
     }
     throw new Error('The document kept changing while Claude was saving (someone is typing). Try again in a moment.');
@@ -304,7 +306,7 @@ const prepareEdit = (app, e) => {
     const oldText = String(e.old_text || '');
     const newText = String(e.new_text || '');
     if (app === 'sheet') {
-        if (e.cell) { return { cell: M.cellRef(e.cell), grid: M.grid(newText) }; }
+        if (e.cell) { return { cell: M.cellRef(String(e.cell).replace(/:[A-Za-z]+\d+$/, '')), grid: M.grid(newText) }; }
         if (!oldText) { throw new Error('For sheets give cell (for example B3) and new_text, or old_text copied from one cell.'); }
         return { oldLines: [oldText], newRaw: newText };
     }
@@ -338,15 +340,72 @@ const prepareWrite = (app, text) => {
     return app === 'presentation' ? M.slides(text) : M.blocks(text);
 };
 
-const edit = (network, httpUrl, app, hash, edits) => send(network, httpUrl, app, hash, { edits: edits.map((e) => prepareEdit(app, e)) });
+// An edit with style, action or target: what look.js needs (see css.js, place.js).
+const prepareLook = (app, e) => {
+    const L = {};
+    const oldText = String(e.old_text || '');
+    const newText = e.new_text === undefined ? null : String(e.new_text);
+    if (e.style) { L.st = Css.parse(e.style); }
+    if (e.action) { L.act = Place.action(e.action, app); }
+    if (e.target) { L.place = Place.place(e.target, app); }
+    if (e.slide) { L.slide = Number(e.slide); }
+    if (e.cell && app === 'sheet') { L.ranges = Place.ranges(e.cell); }
+    if (oldText.trim()) { L.needles = lines(oldText).map((l) => M.plainLine(l).trim()).filter(Boolean); }
+    if (!L.st && !L.act && newText === null) { throw new Error('Give new_text, style or action.'); }
+    const act = L.act && L.act.act;
+    if (act === 'chart' || act === 'add' || act === 'addSheet') {
+        const all = lines(newText || '');
+        const table = all.filter((l) => /^\s*\|/.test(l));
+        const rest = all.filter((l) => !/^\s*\|/.test(l));
+        if (table.length) { L.table = M.tableRows(table).map((r) => r.map((c) => M.plainInline(c))); }
+        if (rest.length && act !== 'add') { L.title = M.plainLine(rest[0]).trim(); }
+        if (act === 'add') { L.paras = all.map((l) => ({ runs: M.inline(l.replace(/^\s*[-*]\s+/, '')), level: 0 })); }
+        return { look: L };
+    }
+    if (app === 'sheet') {
+        if (!L.ranges && !L.place && !L.needles) {
+            if (!act || !/^(rename|move|hide|show|autofit|filter|unfilter|sort|table|unfreeze|delete)$/.test(act)) { throw new Error('For Excel give cell, for example A1:D1.'); }
+        }
+        if (newText !== null && !act) {
+            if (!L.ranges) { L.edit = prepareEdit(app, e); return { look: L }; }
+            const r = L.ranges[0];
+            const from = /^([A-Z]*)(\d*)/.exec(r.a1);
+            const start = `${from[1] || 'A'}${from[2] || '1'}`;
+            L.edit = prepareEdit(app, { cell: `${r.sheet ? `'${r.sheet.replace(/'/g, "''")}'!` : ''}${start}`, new_text: newText });
+            // one cell given, a table written: the style covers the table
+            const w = Math.max(...L.edit.grid.map((x) => x.length)), h = L.edit.grid.length;
+            if (!r.a1.includes(':') && (w > 1 || h > 1)) { r.a1 = `${start}:${M.colName(M.colNum(from[1]) + w - 1)}${Number(from[2]) + h - 1}`; }
+        }
+        return { look: L };
+    }
+    if (newText !== null && L.place && /^(header|footer)$/.test(L.place.what)) { L.lines = lines(newText).map((l) => M.plainLine(l).trim()); return { look: L }; }
+    if (newText !== null) {
+        if (!L.needles && !(app === 'presentation' && L.slide && !L.place)) { throw new Error('new_text needs old_text (or slide for a whole slide). target is only for style and action.'); }
+        L.edit = prepareEdit(app, e);
+        if (app === 'doc') { L.newLines = lines(newText).filter((l) => !/^\s*\|/.test(l)).map((l) => M.plainLine(l).trim()).filter(Boolean); }
+    }
+    if (!L.needles && !L.place && !L.slide) { throw new Error(`Say where: old_text${app === 'presentation' ? ', slide' : ''} or target (${Place.HELP[app]}).`); }
+    return { look: L };
+};
+const prepare = (app, e) => (e.style || e.action || e.target ? prepareLook(app, e) : prepareEdit(app, e));
+
+const edit = (network, httpUrl, app, hash, edits) => send(network, httpUrl, app, hash, { edits: edits.map((e) => prepare(app, e)) });
+
+// How the document looks now (colours, fonts, sizes), in the words style uses.
+const looks = (network, httpUrl, app, hash) => alone(app, async () => {
+    const st = await load(network, httpUrl, app, hash);
+    leave(st);
+    return engine.run('looks', { key: st.key });
+});
 const write = (network, httpUrl, app, hash, text) => send(network, httpUrl, app, hash, { write: prepareWrite(app, text) });
 
 // A new Office document: the pad (like the browser makes it), then the text
 // as the first change message in its channel. Returns the pad hash and channel.
-const create = async (network, httpUrl, type, title, text) => {
+const create = async (network, httpUrl, type, title, text, edits) => {
     const app = APP_OF[type];
     if (!available()) { throw new Error(NOT_INSTALLED); }
-    const writeArg = prepareWrite(app, text);
+    const arg = { write: prepareWrite(app, text) };
+    if (edits && edits.length) { arg.edits = edits.map((e) => prepare(app, e)); }
     const hash = Hash.createRandomHash(app);
     const channel = Hash.createChannelId();
     const pad = {
@@ -354,8 +413,9 @@ const create = async (network, httpUrl, type, title, text) => {
         metadata: { title, defaultTitle: title, type: 'oo' },
     };
     await Pads.modify(network, hash, () => JSON.stringify(pad));
-    if (String(text || '').trim()) { await send(network, httpUrl, app, hash, { write: writeArg }, pad); }
-    return { app, hash, rtChannel: channel };
+    let notes = [];
+    if (String(text || '').trim()) { ({ notes } = await send(network, httpUrl, app, hash, arg, pad)); }
+    return { app, hash, rtChannel: channel, notes };
 };
 
 // The memory goes back at once (a diagram picture needs it on a small server)
@@ -368,4 +428,4 @@ const warmUp = async () => {
     }
 };
 
-module.exports = { read, edit, write, create, release, warmUp, NAMES, APP_OF, available, _engine: engine };
+module.exports = { read, looks, edit, write, create, release, warmUp, NAMES, APP_OF, available, _engine: engine };

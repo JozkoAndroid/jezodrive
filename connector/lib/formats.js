@@ -7,6 +7,7 @@ const { marked } = require('./cryptpad');
 const { parseHTML } = require('linkedom');
 const TurndownService = require('turndown');
 const Diagram = require('./diagram');
+const Look = require('./look');
 
 // Public document types and the CryptPad app behind each.
 const APP = { slides: 'slide', markdown: 'code', code: 'code', richtext: 'pad', kanban: 'kanban', diagram: 'diagram' };
@@ -155,6 +156,100 @@ const replaceInTextNodes = (children, oldText, newText) => {
     return children.map(swap);
 };
 
+// The same inside one paragraph whose words are in several text nodes (some
+// bold, some linked): the first one takes the new text.
+// Word by word: [{ at, del, put }]
+const wordOps = (a, b) => {
+    const A = a.match(/\s+|[\p{L}\p{N}_]+|./gu) || [], B = b.match(/\s+|[\p{L}\p{N}_]+|./gu) || [];
+    if (A.length * B.length > 4e6) { return [{ at: 0, del: a.length, put: b }]; }
+    const L = Array.from({ length: A.length + 1 }, () => new Uint32Array(B.length + 1));
+    for (let i = A.length - 1; i >= 0; i--) { for (let j = B.length - 1; j >= 0; j--) { L[i][j] = A[i] === B[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]); } }
+    const ops = [];
+    let i = 0, j = 0, at = 0, cur = null;
+    while (i < A.length || j < B.length) {
+        if (i < A.length && j < B.length && A[i] === B[j]) { at += A[i].length; i++; j++; cur = null; continue; }
+        if (!cur) { cur = { at, del: 0, put: '' }; ops.push(cur); }
+        if (j >= B.length || (i < A.length && L[i + 1][j] >= L[i][j + 1])) { cur.del += A[i].length; at += A[i].length; i++; } else { cur.put += B[j]; j++; }
+    }
+    return ops;
+};
+const replaceInBlock = (children, oldText, newText) => {
+    const kids = JSON.parse(JSON.stringify(children));
+    const found = [];
+    Look.eachBlock(kids, (block) => {
+        const nodes = Look.inlineNodes(block);
+        const full = nodes.map((n) => n.text.replace(/\u00a0/g, ' ')).join('');
+        for (let k = full.indexOf(oldText); k !== -1; k = full.indexOf(oldText, k + oldText.length)) { found.push({ nodes, at: k }); }
+    });
+    if (found.length !== 1 || found[0].nodes.some((n) => n.br)) { return null; }
+    // Only the words that differ change, so bold words and links around them
+    // stay. From the end to the start: earlier places stay right.
+    const empty = [];
+    wordOps(oldText, newText).reverse().forEach((op) => {
+        const s = found[0].at + op.at, e = s + op.del;
+        let at = 0;
+        let first = true;
+        const nodes = found[0].nodes;
+        nodes.forEach((n, i) => {
+            const from = at;
+            const was = n.text;
+            at += was.length;
+            // a pure insertion goes to the text before it
+            if (s === e ? !first || (at < s) || (from > s) : at <= s || from >= e) { return; }
+            if (s === e && from === s && i > 0) { return; }
+            const a = Math.max(0, s - from), b = Math.min(was.length, e - from);
+            n.text = was.slice(0, a) + (first ? op.put : '') + was.slice(b);
+            n.parent[2][n.i] = n.text;
+            first = false;
+            if (!n.text && n.parent[2].length === 1) { empty.push(n.parent); }
+        });
+    });
+    if (empty.length) { // a link or bold word whose text is gone
+        const clean = (el) => { el[2] = el[2].filter((k) => !empty.includes(k)); el[2].forEach((k) => { if (Array.isArray(k) && Array.isArray(k[2])) { clean(k); } }); };
+        clean(['BODY', {}, kids]);
+    }
+    return kids;
+};
+
+// Rich text from new Markdown: blocks that read the same as before stay as
+// they are, with their colours and alignment.
+const blockMd = (b) => toMarkdown(hjsonToHtml(b));
+const keepBlocks = (before, md) => {
+    const old = new Map();
+    before.forEach((b) => { const k = blockMd(b); if (k) { old.set(k, (old.get(k) || []).concat([b])); } });
+    return markdownToHjsonChildren(md).map((b) => { const same = old.get(blockMd(b)); return same && same.length ? same.shift() : b; });
+};
+// One rich text edit on Markdown text: only the blocks it touches are written again
+const replaceBlocks = (children, oldText, newText, where) => {
+    const mds = children.map(blockMd);
+    const starts = [];
+    let text = '';
+    mds.forEach((m, i) => { if (m && text) { text += '\n\n'; } starts[i] = text.length; text += m; });
+    const n = text.split(oldText).length - 1;
+    if (n !== 1) {
+        throw new Error(n === 0
+            ? `old_text was not found${where}. Read the document again and copy the text exactly.`
+            : `old_text occurs ${n} times${where}. Include more surrounding text so it is unique.`);
+    }
+    const s = text.indexOf(oldText), e = s + oldText.length;
+    let a = 0;
+    mds.forEach((m, i) => { if (m && starts[i] <= s) { a = i; } });
+    let b = a;
+    mds.forEach((m, i) => { if (m && starts[i] < e) { b = Math.max(b, i); } });
+    const end = starts[b] + mds[b].length;
+    const part = text.slice(starts[a], s) + newText + text.slice(e, Math.max(end, e));
+    const list = children.slice(a, b + 1);
+    return children.slice(0, a).concat(keepBlocks(list, part), children.slice(b + 1));
+};
+const padText = (children, e, where = '') => {
+    const next = String(e.new_text);
+    if (!/[\n*_#`[\]|<>]/.test(next)) {
+        const plain = replaceInTextNodes(children, e.old_text, next) || replaceInBlock(children, e.old_text, next);
+        if (plain) { return plain; }
+    }
+    return replaceBlocks(children, e.old_text, next, where);
+};
+
 // ---------- kanban <-> Markdown ----------
 //   ## Board title
 //   - Card title
@@ -213,13 +308,18 @@ const kanbanFromText = (old, text) => {
     const findBoard = (title) => Object.values(prev.data || {}).find((b) => b.title === title && !usedBoards.has(b.id));
     const findItem = (title) => Object.values(prev.items || {}).find((i) => i.title === title && !usedItems.has(i.id));
     const next = { data: {}, items: {}, list: [] };
-    boards.forEach((b) => {
-        const was = findBoard(b.title);
+    // A new title in the place of one that is gone is a renamed card or board:
+    // it keeps its colour, its tags and its id.
+    const titles = new Set(boards.map((b) => b.title));
+    const cardTitles = new Set([].concat(...boards.map((b) => b.cards.map((c) => c.title))));
+    const renamed = (ids, i, all, used, still) => { const x = (all || {})[(ids || [])[i]]; return x && !used.has(x.id) && !still.has(x.title) ? x : undefined; };
+    boards.forEach((b, bi) => {
+        const was = findBoard(b.title) || (boards.length === (prev.list || []).length ? renamed(prev.list, bi, prev.data, usedBoards, titles) : undefined);
         const id = was ? was.id : randomId();
         usedBoards.add(id);
         const board = Object.assign({}, was || {}, { id, title: b.title, item: [] });
-        b.cards.forEach((c) => {
-            const old = findItem(c.title);
+        b.cards.forEach((c, ci) => {
+            const old = findItem(c.title) || (was && (was.item || []).length === b.cards.length ? renamed(was.item, ci, prev.items, usedItems, cardTitles) : undefined);
             const iid = old ? old.id : randomId();
             usedItems.add(iid);
             while (c.body.length && !c.body[c.body.length - 1].trim()) { c.body.pop(); }
@@ -252,7 +352,7 @@ const fromText = (app, obj, text) => {
     }
     if (app === 'pad') {
         const p = padParts(obj);
-        return [p.tag, p.attrs, markdownToHjsonChildren(text), p.meta];
+        return [p.tag, p.attrs, keepBlocks(p.children, text), p.meta];
     }
     if (app === 'kanban') {
         return Object.assign({}, obj || {}, { content: kanbanFromText(obj && obj.content, text) });
@@ -261,22 +361,44 @@ const fromText = (app, obj, text) => {
     throw new Error(`Writing ${app} documents is not supported yet.`);
 };
 
+// One edit with style, target or action
+const look = (app, obj, e, notes) => {
+    if (e.cell) { throw new Error('cell is only for Excel documents.'); }
+    if (e.slide && app !== 'slide') { throw new Error('slide is only for slides and PowerPoint documents.'); }
+    if (!e.style && !e.action && e.new_text === undefined) { throw new Error('Give new_text, style or action.'); }
+    if (app === 'diagram') { return Diagram.look(obj, e, notes); }
+    if (app === 'slide') { return Look.slide(obj, e, notes); }
+    if (app === 'kanban') { return Object.assign({}, obj, { content: Look.kanban(obj && obj.content, e) }); }
+    if (app === 'pad') { const p = padParts(obj); return [p.tag, p.attrs, Look.pad(p.children, e, padText, notes), p.meta]; }
+    if (typeOf(app, obj) !== 'markdown') { throw new Error('Code documents are plain text: they have no colours or formatting.'); }
+    if (!e.style) { throw new Error('Markdown documents have no actions: use new_text or style.'); }
+    return Object.assign({}, obj, { content: Look.markdown(String(obj.content || ''), e, notes) });
+};
+// How the document looks now, in the words style uses
+const looks = (app, obj) => {
+    if (app === 'diagram') { return Diagram.describe(obj); }
+    if (app === 'slide') { return Look.slideLooks(obj); }
+    if (app === 'kanban') { return Look.kanbanLooks(obj && obj.content); }
+    if (app === 'pad') { return Look.padLooks(padParts(obj).children); }
+    return 'Formatting is in the text itself (Markdown and <span style>).';
+};
+
 // Apply [{old_text, new_text}] in order to the current text. Each old_text
 // must occur exactly once. Rich text keeps its formatting when every edit
 // stays inside one run of plain text.
-const applyEdits = (app, obj, edits) => {
+const isLook = (e) => Boolean(e.style || e.action || e.target || (e.slide && !e.old_text));
+// notes: gets remarks for Claude ("styled in 3 places")
+const applyEdits = (app, obj, edits, notes = []) => {
+    if (edits.some(isLook)) {
+        return edits.reduce((o, e, i) => {
+            try { return isLook(e) || (app === 'slide' && e.slide) ? look(app, o, e, notes) : applyEdits(app, o, [e]); } catch (err) { throw edits.length > 1 ? new Error(`Edit ${i + 1}: ${err.message} Nothing was saved.`) : err; }
+        }, obj);
+    }
     if (app === 'diagram') { return Diagram.applyEdits(obj, edits); }
     if (app === 'pad') {
         const p = padParts(obj);
-        let kids = p.children;
-        let inPlace = true;
-        for (const e of edits) {
-            if (/[\n*_#`[\]|<>]/.test(e.new_text)) { inPlace = false; break; }
-            const next = replaceInTextNodes(kids, e.old_text, e.new_text);
-            if (!next) { inPlace = false; break; }
-            kids = next;
-        }
-        if (inPlace) { return [p.tag, p.attrs, kids, p.meta]; }
+        const kids = edits.reduce((k, e, i) => padText(k, e, edits.length > 1 ? ` (edit ${i + 1})` : ''), p.children);
+        return [p.tag, p.attrs, kids, p.meta];
     }
     let text = toText(app, obj);
     edits.forEach((e, i) => {
@@ -312,7 +434,7 @@ const newDocument = (type, title, text, opts = {}) => {
 
 module.exports = {
     APP, TYPES, SUPPORTED_APPS,
-    parse, toText, fromText, applyEdits, newDocument, titleOf, typeOf, metadataOf,
+    parse, toText, fromText, applyEdits, looks, newDocument, titleOf, typeOf, metadataOf,
     htmlToMarkdown: toMarkdown,
     _test: { hjsonToHtml, markdownToHjsonChildren, kanbanToText, parseKanbanText, kanbanFromText, replaceInTextNodes },
 };

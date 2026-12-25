@@ -192,11 +192,12 @@ class Drive {
         return { edit: secret.keys.signKey ? mk(h.editHash) : undefined, view: mk(h.viewHash) };
     }
 
-    async read(ref) {
+    // looks: also how it is formatted (colours, fonts, sizes)
+    async read(ref, { looks } = {}) {
         const doc = await this.resolve(ref);
         if (doc.app === 'link') { return { id: doc.id, path: doc.path, title: doc.title, type: 'link', text: `Saved link: ${doc.href}`, links: {} }; }
         if (doc.app === 'file') { return this._readFile(doc); }
-        if (OFFICE_APPS.includes(doc.app)) { return this._readOffice(doc); }
+        if (OFFICE_APPS.includes(doc.app)) { return this._readOffice(doc, looks); }
         this._checkApp(doc.app);
         const raw = await Pads.read(await this.network(), doc.hash);
         if (!raw) { throw new Error('This document is empty or does not exist any more.'); }
@@ -207,6 +208,7 @@ class Drive {
             type: F.typeOf(doc.app, obj),
             language: doc.app === 'code' ? obj.highlightMode : undefined,
             text: F.toText(doc.app, obj),
+            ...(looks ? { looks: F.looks(doc.app, obj) } : {}),
             links: this.links(doc.href),
         };
     }
@@ -237,14 +239,15 @@ class Drive {
 
     // Word, Excel and PowerPoint documents made in JezoDrive (lib/office
     // keeps the open document and its text, always checked for newer changes).
-    async _readOffice(doc) {
+    async _readOffice(doc, looks) {
         const text = await Office.read(await this.network(), this.httpUrl, doc.app, doc.hash);
-        return { id: doc.id, path: doc.path, title: doc.title, type: Office.NAMES[doc.app], text: text || '', links: this.links(doc.href) };
+        return { id: doc.id, path: doc.path, title: doc.title, type: Office.NAMES[doc.app], text: text || '', ...(looks ? { looks: await Office.looks(await this.network(), this.httpUrl, doc.app, doc.hash) } : {}), links: this.links(doc.href) };
     }
 
     async _changeOffice(ref, fn) {
-        const doc = await this.resolve(ref);
-        await fn(await this.network(), doc);
+        const doc = Object.assign({}, await this.resolve(ref));
+        const r = await fn(await this.network(), doc);
+        doc.notes = (r && r.notes) || [];
         if (doc.id) { this._touch(doc.id); } // the "last change" date, in the background
         return doc;
     }
@@ -253,13 +256,15 @@ class Drive {
         const doc = await this.resolve(ref);
         this._checkApp(doc.app);
         let missing = false;
+        let obj; // the document as saved: the caller can check it without reading it again
         await Pads.modify(await this.network(), doc.hash, (raw) => {
             if (!raw) { missing = true; return undefined; }
-            return JSON.stringify(fn(doc.app, F.parse(raw)));
+            obj = fn(doc.app, F.parse(raw));
+            return JSON.stringify(obj);
         });
         if (missing) { throw new Error('This document is empty or does not exist any more.'); }
         if (doc.id) { this._touch(doc.id); } // the "last change" date, in the background
-        return doc;
+        return Object.assign({}, doc, { obj });
     }
 
     async write(ref, text) {
@@ -271,8 +276,9 @@ class Drive {
     async edit(ref, edits) {
         const doc = await this.resolve(ref);
         if (OFFICE_APPS.includes(doc.app)) { return this._changeOffice(doc, (n, d) => Office.edit(n, this.httpUrl, d.app, d.hash, edits)); }
-        if (edits.some((e) => !e.old_text)) { throw new Error('cell and slide are only for Excel and PowerPoint documents: give old_text.'); }
-        return this._change(doc, (app, obj) => F.applyEdits(app, obj, edits));
+        const notes = [];
+        const done = await this._change(doc, (app, obj) => { notes.length = 0; return F.applyEdits(app, obj, edits, notes); });
+        return Object.assign({}, done, { notes });
     }
 
     async _touch(id) {
@@ -284,7 +290,7 @@ class Drive {
         } catch (e) { this.log('touch', e.message); }
     }
 
-    async create({ type, title, text, folder, language }) {
+    async create({ type, title, text, folder, language, edits }) {
         const f = await this.folder();
         if (f.readOnly) { throw new Error('The Claude folder link on the server is view-only, so Claude cannot add documents.'); }
         const office = Office.APP_OF[type];
@@ -294,12 +300,17 @@ class Drive {
         let hash;
         let rtChannel;
         const notes = [];
+        let obj;
         if (office) {
-            ({ hash, rtChannel } = await Office.create(await this.network(), this.httpUrl, type, cleanTitle, text));
+            const made = await Office.create(await this.network(), this.httpUrl, type, cleanTitle, text, edits);
+            ({ hash, rtChannel } = made);
+            notes.push(...made.notes);
         } else {
             hash = Hash.createRandomHash(app);
+            obj = F.newDocument(type, cleanTitle, text, { language });
+            if (edits && edits.length) { obj = F.applyEdits(app, obj, edits, notes); }
             try {
-                await Pads.modify(await this.network(), hash, () => JSON.stringify(F.newDocument(type, cleanTitle, text, { language })));
+                await Pads.modify(await this.network(), hash, () => JSON.stringify(obj));
             } catch (e) {
                 // sent but not confirmed: still file it, so a retry cannot make a second copy
                 if (!e.maybeSaved) { throw e; }
@@ -333,7 +344,7 @@ class Drive {
             // the folder keeps sending it in the background; never report a failure that invites a duplicate
             notes.push('The Claude folder has not confirmed the new entry yet; it is still being sent. Do not create the document again.');
         }
-        return { id: String(id), title: cleanTitle, type, path: path.join('/'), links: this.links(`/${app}/#${hash}`), notes };
+        return { id: String(id), title: cleanTitle, type, path: path.join('/'), links: this.links(`/${app}/#${hash}`), notes, obj };
     }
 
     close() {

@@ -182,6 +182,8 @@ const grid = (text) => {
     const t = String(text === undefined || text === null ? '' : text).replace(/\r\n?/g, '\n');
     const lines = t.split('\n').filter((l) => l.trim());
     if (lines.length && lines.every((l) => /^\s*\|/.test(l))) { return tableRows(lines).map((r) => r.map(cellValue)); }
+    // "Rent | 800 | 750": a row without the outer bars
+    if (lines.length && lines.every((l) => /[^\\] \| /.test(l))) { return tableRows(lines.map((l) => `| ${l} |`)).map((r) => r.map(cellValue)); }
     if (lines.length > 1 || /\t/.test(t)) { return lines.map((l) => l.split('\t').map(cellValue)); }
     return [[cellValue(t)]];
 };
@@ -237,4 +239,4 @@ const slides = (md) => {
     return out.map((s) => slideOf(s.lines, s.head)).filter((s) => s.title || s.body.length || s.notes);
 };
 
-module.exports = { inline, blocks, plainLine, plainInline, plainOf, styled, sheets, cellRef, grid, slides, colName, colNum };
+module.exports = { inline, blocks, tableRows, plainLine, plainInline, plainOf, styled, sheets, cellRef, grid, slides, colName, colNum };

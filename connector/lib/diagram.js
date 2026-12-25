@@ -6,6 +6,8 @@
 // - anything else is a Mermaid flowchart: "flowchart TD", "A[Box] --> B{Question?}".
 // Writing lays the diagram out again; edits change label text and keep the layout.
 'use strict';
+const Css = require('./css');
+const Place = require('./place');
 
 // ---------- the stored JSON ----------
 
@@ -843,10 +845,6 @@ const toText = (obj) => {
 
 // ---------- public ----------
 
-const fromText = (obj, text) => {
-    const md = (obj && obj.metadata) || {};
-    return withPages(obj, sectionsOf(text, md.title || md.defaultTitle));
-};
 
 // A longer label makes its box bigger (around the same centre) instead of
 // spilling out; the check then reports any box it now overlaps.
@@ -877,8 +875,47 @@ const isOurLayout = (page) => {
     const boxes = all.filter((c) => String(c.cell._vertex) === '1');
     if (!boxes.length || all.some((c) => c.wrap)) { return false; }
     const mind = edges.every((c) => /entityRelationEdgeStyle;curved=1/.test(str(c.cell._style)));
-    const flow = edges.every((c) => /orthogonalEdgeStyle;.*strokeColor=#64748b/.test(str(c.cell._style)));
+    const flow = edges.every((c) => /edgeStyle=\w+;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;/.test(str(c.cell._style)));
     return (mind || flow) && boxes.every((c) => /whiteSpace=wrap;html=1;/.test(str(c.cell._style)));
+};
+
+// Colours and styles somebody set on a page JezoDrive laid out: what differs
+// from the look the layout itself gives. They survive a new layout.
+const edgeKey = (e, byId) => `${(byId.get(e.from) || {}).label}\u0000${(byId.get(e.to) || {}).label}`;
+const ownStyles = (page) => {
+    const own = { boxes: new Map(), lines: new Map() };
+    if (!page || !isOurLayout(page)) { return own; }
+    try {
+        const g = graphOf(page);
+        const plainPage = { mxGraphModel: { root: { mxCell: cellsFromText(pageText(page), '') } } };
+        const d = graphOf(plainPage);
+        const was = new Map(d.vertices.map((v) => [v.label.replace(/\s+/g, ' '), v]));
+        g.vertices.forEach((v) => { const w = was.get(v.label.replace(/\s+/g, ' ')); if (w && w.style !== v.style) { own.boxes.set(v.label.replace(/\s+/g, ' '), v.style); } });
+        const gi = new Map(g.vertices.map((v) => [v.id, v]));
+        const di = new Map(d.vertices.map((v) => [v.id, v]));
+        const lines = new Map(d.edges.map((e) => [edgeKey(e, di), e.style]));
+        g.edges.forEach((e) => { const k = edgeKey(e, gi); if (lines.has(k) && lines.get(k) !== e.style) { own.lines.set(k, e.style); } });
+    } catch (e) { /* drawn in a way the text cannot say: nothing to keep */ }
+    return own;
+};
+const keepStyles = (before, after) => {
+    const pages = pagesOf(after);
+    pagesOf(before).forEach((old, i) => {
+        const page = pages[i];
+        if (!page || page === old) { return; }
+        const own = ownStyles(old);
+        if (!own.boxes.size && !own.lines.size) { return; }
+        const g = graphOf(page);
+        const byId = new Map(g.vertices.map((v) => [v.id, v]));
+        const cells = new Map(cellsOf(page).map((c) => [str(c.cell._id), c.cell]));
+        g.vertices.forEach((v) => { const s = own.boxes.get(v.label.replace(/\s+/g, ' ')); if (s) { const c = cells.get(v.id); c._style = s; growToFit(c, v.label); } });
+        g.edges.forEach((e) => { const s = own.lines.get(edgeKey(e, byId)); if (s) { cells.get(e.id)._style = s; } });
+    });
+    return after;
+};
+const fromText = (obj, text) => {
+    const md = (obj && obj.metadata) || {};
+    return keepStyles(obj, withPages(obj, sectionsOf(text, md.title || md.defaultTitle)));
 };
 
 const applyEdits = (obj, edits) => {
@@ -915,6 +952,208 @@ const applyEdits = (obj, edits) => {
     return out;
 };
 
+// ---------- look: style, target, action (css.js, place.js) ----------
+
+// Values change in their place: the order of the keys tells isOurLayout
+const setKeys = (cell, keys) => {
+    let s = str(cell._style);
+    if (s && !/;$/.test(s)) { s += ';'; }
+    Object.keys(keys).forEach((k) => {
+        const re = new RegExp(`(^|;)${k}=[^;]*;`);
+        const v = keys[k];
+        if (v === null || v === undefined) { s = s.replace(re, '$1'); } else if (re.test(s)) { s = s.replace(re, (m, a) => `${a}${k}=${v};`); } else { s += `${k}=${v};`; }
+    });
+    cell._style = s;
+};
+const hash = (v) => (v === 'none' ? 'none' : `#${v.toLowerCase()}`);
+const BOX = ['fill', 'color', 'font', 'size', 'bold', 'italic', 'underline', 'strike', 'align', 'valign', 'border', 'stroke', 'radius', 'shape', 'width', 'height', 'x', 'y', 'rotate', 'padding'];
+const LINE = ['color', 'stroke', 'border', 'size', 'bold', 'italic', 'font', 'fill', 'shape'];
+const SHAPE_NAME = { rectangle: 'box', rect: 'box', square: 'box', rounded: 'round', 'rounded rectangle': 'round', pill: 'stadium', ellipse: 'circle', oval: 'circle', diamond: 'decision', rhombus: 'decision', cylinder: 'database', cloud: 'cloud', note: 'note', document: 'document', person: 'person', triangle: 'triangle' };
+const EXTRA_SHAPE = { cloud: 'ellipse;shape=cloud;', note: 'shape=note;size=12;', document: 'shape=document;boundedLbl=1;', person: 'shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;', triangle: 'triangle;' };
+const SHAPE_PARTS = /(^|;)(rounded|arcSize|absoluteArcSize|shape|perimeter|size|fixedSize|boundedLbl|backgroundOutline|verticalLabelPosition)=[^;]*(?=;|$)|(^|;)(ellipse|rhombus|triangle|hexagon|swimlane)(?=;|$)/g;
+const fontStyle = (style, st) => {
+    let n = styleNum(style, 'fontStyle', 0);
+    [['bold', 1], ['italic', 2], ['underline', 4], ['strike', 8]].forEach(([k, bit]) => { if (st[k] !== undefined) { n = st[k] ? n | bit : n & ~bit; } });
+    return n;
+};
+const textKeys = (cell, st) => {
+    const o = {};
+    if (st.font) { o.fontFamily = st.font.replace(/[;=]/g, ''); }
+    if (st.size) { o.fontSize = Math.round(st.size); }
+    if (['bold', 'italic', 'underline', 'strike'].some((k) => st[k] !== undefined)) { o.fontStyle = fontStyle(cell._style, st); }
+    return o;
+};
+const strokeKeys = (b) => (b.line === 'none' ? { strokeColor: 'none' } : { strokeColor: hash(b.color), strokeWidth: Math.max(1, Math.round(b.pt / 0.75 * 2) / 2), dashed: /dash|dot/.test(b.line) ? 1 : null, dashPattern: b.line === 'dotted' ? '1 3' : null });
+const styleBox = (cell, st, label) => {
+    Css.only(st, BOX, 'A box');
+    const g = cell.mxGeometry || {};
+    const o = textKeys(cell, st);
+    if (st.fill !== undefined) { o.fillColor = hash(st.fill); o.gradientColor = null; }
+    if (st.color !== undefined) { o.fontColor = st.color === 'none' ? null : hash(st.color); }
+    if (st.align) { o.align = st.align === 'justify' ? 'left' : st.align; }
+    if (st.valign) { o.verticalAlign = st.valign === 'center' ? 'middle' : st.valign; }
+    if (st.rotate !== undefined) { o.rotation = Math.round(st.rotate); }
+    if (st.padding) { o.spacing = Math.round(st.padding.top.pt / 0.75); }
+    const b = (st.border && (st.border.all || st.border.top)) || st.stroke;
+    if (b) { Object.assign(o, strokeKeys(b)); }
+    if (st.shape) {
+        const name = SHAPE_NAME[st.shape.toLowerCase()] || st.shape.toLowerCase();
+        const parts = EXTRA_SHAPE[name] || FLOW_STYLE[name];
+        if (!parts) { throw new Error(`"${st.shape}" is not a shape here. Use: ${Object.keys(SHAPE_NAME).join(', ')}, hexagon, parallelogram, trapezoid.`); }
+        cell._style = parts + str(cell._style).replace(SHAPE_PARTS, '$1$3').replace(/;{2,}/g, ';').replace(/^;/, '');
+    }
+    if (st.radius) { Object.assign(o, st.radius.pt || st.radius.pct ? { rounded: 1, absoluteArcSize: st.radius.pct ? null : 1, arcSize: Math.round(st.radius.pct || st.radius.pt / 0.75 * 2) } : { rounded: 0 }); }
+    setKeys(cell, o);
+    const px = (v) => Math.round(v.unit && v.unit !== 'px' ? v.pt / 0.75 : v.n);
+    [['x', '_x'], ['y', '_y'], ['width', '_width'], ['height', '_height']].forEach(([k, a]) => { if (st[k] && !st[k].auto && st[k].pct === undefined) { g[a] = px(st[k]); } });
+    if (!st.height && (st.size || st.bold || st.shape)) { growToFit(cell, label); }
+};
+const LINE_SHAPE = { straight: { edgeStyle: 'none', curved: 0 }, curved: { edgeStyle: 'orthogonalEdgeStyle', curved: 1 }, orthogonal: { edgeStyle: 'orthogonalEdgeStyle', curved: 0 } };
+const styleLine = (cell, st) => {
+    Css.only(st, LINE, 'A line');
+    const o = textKeys(cell, st);
+    if (st.color !== undefined) { o.strokeColor = hash(st.color); }
+    if (st.fill !== undefined) { o.labelBackgroundColor = hash(st.fill); }
+    const b = (st.border && st.border.all) || st.stroke;
+    if (b) { Object.assign(o, strokeKeys(b), st.color !== undefined ? { strokeColor: hash(st.color) } : {}); }
+    if (st.shape) {
+        const x = LINE_SHAPE[st.shape.toLowerCase()];
+        if (!x) { throw new Error(`"${st.shape}" is not a line shape. Use: straight, curved, orthogonal.`); }
+        Object.assign(o, x);
+    }
+    setKeys(cell, o);
+};
+const one = (list, name, what) => {
+    const n = name.trim().toLowerCase();
+    const exact = list.filter((x) => x.label.trim().toLowerCase() === n);
+    const some = exact.length ? exact : list.filter((x) => x.label.toLowerCase().includes(n));
+    if (!some.length) { throw new Error(`There is no ${what} "${name}".`); }
+    if (some.length > 1) { throw new Error(`"${name}" fits ${some.length} boxes. Write the whole label.`); }
+    return some[0];
+};
+const LAYOUT_ERROR = 'This page was drawn by hand, so JezoDrive does not arrange it again. Write the diagram again with text for a new layout.';
+// One edit with style, target or action. Returns the new document.
+const look = (obj, e, notes) => {
+    let out = JSON.parse(JSON.stringify(obj || {}));
+    const st = e.style ? Css.parse(e.style) : null;
+    const a = e.action ? Place.action(e.action, 'diagram') : null;
+    const pl = e.target ? Place.place(e.target, 'diagram') : null;
+    const pages = pagesOf(out);
+    const graphs = pages.map((p) => ({ page: p, g: graphOf(p), cells: new Map(cellsOf(p).map((c) => [str(c.cell._id), { cell: c.wrap ? c.wrap.mxCell : c.cell }])) }));
+    const arrange = (page) => {
+        if (!isOurLayout(page)) { return; }
+        const i = pages.indexOf(page);
+        out = keepStyles(obj, withPages(out, [{ index: i, cells: cellsFromText(pageText(page), '') }]));
+    };
+    // The new box or line, wherever the layout put it
+    const styleNew = (find, st2, how) => { pagesOf(out).some((p) => { const g = graphOf(p); const hit = find(g); if (hit) { how(cellsOf(p).find((c) => str(c.cell._id) === hit.id).cell, st2, hit.label); } return hit; }); };
+    if (a && a.act === 'layout') {
+        graphs.forEach(({ page, g }, i) => {
+            if (!isOurLayout(page)) { throw new Error(LAYOUT_ERROR); }
+            let text;
+            if (a.dir === 'mindmap') {
+                const flat = { vertices: g.vertices, edges: g.edges.map((x) => Object.assign({}, x, { style: 'endArrow=none' })) };
+                text = asOutline(flat);
+                if (!text) { throw new Error('Only a tree without line labels can be a mind map.'); }
+            } else { text = asFlowchart(g).replace(/^flowchart \w+/, `flowchart ${a.dir}`); }
+            out = keepStyles(out, withPages(out, [{ index: i, cells: cellsFromText(text, '') }]));
+        });
+        return out;
+    }
+    if (pl && pl.what === 'line') {
+        const at = graphs.map((x) => { try { return [x, one(x.g.vertices, pl.a, 'box'), one(x.g.vertices, pl.b, 'box')]; } catch (err) { return err; } });
+        const hit = at.find(Array.isArray);
+        if (!hit) { throw at[0]; }
+        const [{ page, g, cells }, A, B] = hit;
+        const line = g.edges.find((x) => x.from === A.id && x.to === B.id) || g.edges.find((x) => x.from === B.id && x.to === A.id);
+        if (a && a.act === 'connect') {
+            const like = g.edges[0] ? g.edges[0].style.replace(/(exit|entry)(X|Y|Dx|Dy)=[^;]*;/g, '') : 'edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#64748b;fontColor=#1e293b;labelBackgroundColor=#ffffff;endArrow=block;endFill=1;strokeWidth=1.5;';
+            const cell = edge(newId('e'), A.id, B.id, like, String(e.new_text || ''));
+            modelOf(page).root.mxCell = arr(modelOf(page).root.mxCell).concat([cell]);
+            arrange(page);
+            if (st) { styleNew((x) => x.edges.filter((l) => (x.vertices.find((v) => v.id === l.from) || {}).label === A.label && (x.vertices.find((v) => v.id === l.to) || {}).label === B.label).pop(), st, styleLine); }
+            return out;
+        }
+        if (!line) { throw new Error(`There is no line between "${A.label}" and "${B.label}".`); }
+        const cell = cells.get(line.id).cell;
+        if (a && /^(disconnect|delete)$/.test(a.act)) { modelOf(page).root.mxCell = arr(modelOf(page).root.mxCell).filter((c) => c !== cell); return out; }
+        if (a) { throw new Error(`Possible for a line: connect, disconnect.`); }
+        if (e.new_text !== undefined) { cell._value = htmlLabel(String(e.new_text)); }
+        if (st) { styleLine(cell, st); }
+        return out;
+    }
+    if (pl) {
+        if (a) { throw new Error('That action needs old_text (a box label) or target "A -> B".'); }
+        if (!st) { throw new Error('Give style (CSS) for this target.'); }
+        if (pl.what === 'page') { Css.only(st, ['fill'], 'The page'); pages.forEach((p) => { modelOf(p)._background = hash(st.fill); }); return out; }
+        const boxes = /^(all|boxes|cards)$/.test(pl.what), lines = /^(all|lines)$/.test(pl.what);
+        if (!boxes && !lines) { throw new Error(`Diagrams have no target "${e.target}". Possible: ${Place.HELP.diagram}.`); }
+        graphs.forEach(({ g, cells }) => {
+            if (boxes) { g.vertices.forEach((v) => styleBox(cells.get(v.id).cell, st, v.label)); }
+            if (lines && pl.what === 'lines') { g.edges.forEach((x) => styleLine(cells.get(x.id).cell, st)); }
+        });
+        return out;
+    }
+    if (!e.old_text) { throw new Error(`Give old_text (a box label) or target (${Place.HELP.diagram}).`); }
+    const label = String(e.old_text).replace(/^\s*(#+|[-*])\s+/, '');
+    const found = graphs.map((x) => { try { return [x, one(x.g.vertices, label, 'box')]; } catch (err) { return err; } });
+    const hit = found.find(Array.isArray);
+    if (!hit) { throw found[0] || new Error('The diagram is empty.'); }
+    const [{ page, g, cells }, box] = hit;
+    const cell = cells.get(box.id).cell;
+    if (a && a.act === 'add') {
+        const text = String(e.new_text || '').replace(/^\s*[-*]\s+/, '').trim();
+        if (!text) { throw new Error('Give new_text: the label of the new box.'); }
+        const kids = g.edges.filter((x) => x.from === box.id).map((x) => g.vertices.find((v) => v.id === x.to)).filter(Boolean);
+        const like = kids[0] || box;
+        const lineLike = g.edges[0] ? g.edges[0].style.replace(/(exit|entry)(X|Y|Dx|Dy)=[^;]*;/g, '') : 'edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#64748b;endArrow=block;endFill=1;strokeWidth=1.5;';
+        const sz = measure(text, styleNum(like.style, 'fontSize', 12), false, 220, 90);
+        const nb = vertex(newId('b'), text, like.style, 0, 0, sz.w, sz.h);
+        // below its brothers, or right of the parent; then down until nothing is there
+        const last = kids[kids.length - 1];
+        let x = last ? last.x : box.x + box.w + 60;
+        let y = last ? last.y + last.h + 20 : box.y;
+        const free = () => !g.vertices.some((v) => x < v.x + v.w + 10 && x + sz.w > v.x - 10 && y < v.y + v.h + 10 && y + sz.h > v.y - 10);
+        for (let i = 0; i < 200 && !free(); i++) { y += 20; }
+        Object.assign(nb.mxGeometry, { _x: Math.round(x), _y: Math.round(y) });
+        const list = arr(modelOf(page).root.mxCell);
+        modelOf(page).root.mxCell = list.concat([nb, edge(newId('l'), box.id, nb._id, lineLike, '')]);
+        arrange(page);
+        if (st) { styleNew((x) => x.vertices.filter((v) => v.label.replace(/\s+/g, ' ') === text.replace(/\s+/g, ' ')).pop(), st, styleBox); }
+        return out;
+    }
+    if (a && a.act === 'delete') {
+        const gone = new Set([box.id]);
+        if (asOutline(g)) { // a branch goes with everything below it
+            for (let more = true; more;) { more = false; g.edges.forEach((x) => { if (gone.has(x.from) && !gone.has(x.to)) { gone.add(x.to); more = true; } }); }
+        }
+        if (gone.size === g.vertices.length) { throw new Error('That would delete the whole diagram.'); }
+        const root = modelOf(page).root;
+        const dead = new Set(arr(root.mxCell).filter((c) => gone.has(str(c._id)) || gone.has(str(c._source)) || gone.has(str(c._target)) || gone.has(str(c._parent))));
+        root.mxCell = arr(root.mxCell).filter((c) => !dead.has(c));
+        ['object', 'UserObject'].forEach((k) => { if (root[k]) { root[k] = arr(root[k]).filter((c) => !gone.has(str(c._id))); } });
+        if (gone.size > 1) { notes.push(`${gone.size} boxes deleted (the branch)`); }
+        arrange(page);
+        return out;
+    }
+    if (a) { throw new Error(`Possible actions: ${Place.ACTIONS.diagram}.`); }
+    if (e.new_text !== undefined) { out = applyEdits(out, [{ old_text: e.old_text, new_text: e.new_text }]); return look(out, { old_text: e.new_text, style: e.style }, notes); }
+    styleBox(cell, st, box.label);
+    return out;
+};
+const describe = (obj) => {
+    const out = [];
+    const show = (style, keys) => keys.map(([k, name]) => { const m = new RegExp(`(^|;)${k}=([^;]+)`).exec(str(style)); return m && m[2] !== 'none' ? `${name}:${m[2]}` : ''; }).filter(Boolean).join('; ');
+    pagesOf(obj).forEach((p, i, all) => {
+        const g = graphOf(p);
+        const byId = new Map(g.vertices.map((v) => [v.id, v]));
+        out.push(`${all.length > 1 ? `page ${i + 1}` : 'page'}: ${isOurLayout(p) ? 'arranged by JezoDrive' : 'drawn by hand'}${modelOf(p) && modelOf(p)._background ? `; background:${modelOf(p)._background}` : ''}`);
+        g.vertices.forEach((v) => out.push(`box "${short(v.label)}": ${show(v.style, [['fillColor', 'background'], ['strokeColor', 'border-color'], ['fontColor', 'color'], ['fontSize', 'font-size'], ['fontFamily', 'font-family']])}; left:${Math.round(v.x)}; top:${Math.round(v.y)}; width:${Math.round(v.w)}; height:${Math.round(v.h)}`));
+        g.edges.forEach((e) => out.push(`line "${short((byId.get(e.from) || {}).label || '')} -> ${short((byId.get(e.to) || {}).label || '')}": ${show(e.style, [['strokeColor', 'color'], ['strokeWidth', 'width'], ['dashed', 'dashed']])}`));
+    });
+    return out.join('\n');
+};
+
 const newDocument = (title, text) => {
     const metadata = { title, defaultTitle: title, type: 'diagram' };
     return withPages({ metadata }, sectionsOf(text || `# ${title}`, title));
@@ -922,4 +1161,4 @@ const newDocument = (title, text) => {
 
 const pageCount = (obj) => pagesOf(obj).length;
 
-module.exports = { toText, fromText, applyEdits, newDocument, checkDiagram, toXml, pageCount, _test: { parseOutline, parseMermaidMindmap, parseFlowchart, kindOf, plain, graphOf, parseXml, pagesFromXml } };
+module.exports = { toText, fromText, applyEdits, look, describe, newDocument, checkDiagram, toXml, pageCount, _test: { parseOutline, parseMermaidMindmap, parseFlowchart, kindOf, plain, graphOf, parseXml, pagesFromXml } };

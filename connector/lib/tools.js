@@ -16,17 +16,21 @@ const Office = require('./office');
 const VERSION = require('../package.json').version || '1.0.0';
 const GUIDE = path.join(ROOT, 'docs', 'slides-format.md');
 const GUIDE_NAME = /^\s*slides?[\s_-]*(format[\s_-]*)?guide\s*$/i;
+const LOOK_GUIDE = path.join(ROOT, 'docs', 'connector-formatting.md');
+const LOOK_GUIDE_NAME = /^\s*(format(ting)?|style|edit)[\s_-]*guide\s*$/i;
 const SEARCH_LIMIT = 40;
 
 const INSTRUCTIONS = `JezoDrive is the owner's document drive. You work in their "Claude" folder and its sub-folders, plus any JezoDrive link the owner gives you.
 - Open or change only documents the owner names or links. Create a document only when the owner asks for one in JezoDrive.
 - Name a document by id, link or title (part of the title is enough when it fits one document). Use list_documents only to browse or search.
-- Read a document before changing it, unless you created or read it earlier in this conversation. Change it with edit_document: edits (old_text/new_text) for changes, text only to replace everything.
+- Read a document before changing it, unless you created or read it earlier in this conversation. Change it with edit_document: edits for changes, text only to replace everything.
+- edit_document changes everything, not only words: colours, fonts, sizes, alignment, borders, page setup, themes, tables, charts, shapes, rows, columns, slides. Each edit is a place (old_text, cell, slide or target) plus new_text, style (normal CSS) and/or action. Make documents look good without being asked for each detail, in the same call: create_document takes edits too. All targets and actions: read_document "format guide".
 - Every type is read and written as plain text in the same format:
   slides, markdown, richtext, word: Markdown (slides: a line with only --- starts a new slide).
   excel: "## Sheet" then a Markdown table (row numbers first, column letters on top; =formulas; =↑ copies the formula above; a row label 5-9 covers rows that read the same). Change cells with cell + new_text.
   powerpoint: "## Slide n", "# Title", "- bullet", "Notes: ...". kanban: "## Board", "- Card", indented card text.
   diagram: a mind map as "# Centre" with indented "- Branch" lines, or a Mermaid flowchart. JezoDrive draws it; never write XML or coordinates.
+- To match or change an existing look, read_document with formatting: true shows colours, fonts, sizes and shape numbers.
 - Saves are instant for everyone who has the document open. The reply confirms the save, so do not read the document again to check it. For slides and diagrams the reply also lists layout problems: fix those.
 - If a save reports that it may have been saved, read the document before trying again; never create the same document twice.
 - Uploaded files (PDF, Office, images) can be read, not changed.
@@ -47,6 +51,22 @@ const run = (fn) => async (args) => {
 const PAGE = 40000; // characters per read_document answer
 
 const docRef = z.string().min(1).describe('Document id, title (or a unique part of it) or link from this server');
+
+// One change: a place, and what happens there
+const EDIT = z.object({
+    old_text: z.string().min(1).optional().describe('Exact words from the document'),
+    cell: z.string().optional().describe('Excel: B3, A1:D1, B:B, 3:3 or Sheet2!A1'),
+    slide: z.number().int().min(1).optional().describe('Slides and PowerPoint: slide number'),
+    target: z.string().optional().describe('A part instead of words, e.g. headings, "table 1 header", page, theme'),
+    new_text: z.string().optional().describe('Replacement text (empty deletes)'),
+    style: z.string().optional().describe('CSS, e.g. "color:#c00; font-weight:bold"'),
+    action: z.string().optional().describe('e.g. merge, "add row", "sort desc by B", "page break"'),
+});
+const checkEdits = (edits) => edits.forEach((e, i) => {
+    if (e.style !== undefined && !e.style.trim()) { delete e.style; }
+    if (!e.old_text && !e.cell && !e.slide && !e.target && !e.action) { throw new Error(`Edit ${i + 1}: say where: old_text, cell (Excel), slide or target.`); }
+    if (e.new_text === undefined && !e.style && !e.action) { throw new Error(`Edit ${i + 1}: say what changes: new_text, style or action.`); }
+});
 
 const header = (d) => {
     const kind = d.type === 'file' ? `uploaded file${d.info ? `, ${d.info}` : ''}` : `${d.type}${d.info ? `, ${d.info}` : ''}`;
@@ -120,16 +140,19 @@ const createServer = (getDrive, renderOpts = {}) => {
 
     server.registerTool('read_document', {
         title: 'Read a document',
-        description: 'Read a document as text: slides, Markdown, rich text, kanban and Word as Markdown, code as code, Excel as one table per sheet (formulas as "=F → value"), PowerPoint as "## Slide n" sections, diagrams as an outline (mind maps) or a Mermaid flowchart. Uploaded PDF and Office files as text (read-only), images as pictures. Long text comes in parts; pass offset to continue. document "slides guide" returns the full slide format guide (themes, layouts, interactive embeds).',
+        description: 'Read a document as text: slides, Markdown, rich text, kanban and Word as Markdown, code as code, Excel as one table per sheet (formulas as "=F → value"), PowerPoint as "## Slide n" sections, diagrams as an outline (mind maps) or a Mermaid flowchart. Uploaded PDF and Office files as text (read-only), images as pictures. Long text comes in parts; pass offset to continue. document "slides guide" returns the full slide format guide (themes, layouts, interactive embeds), "format guide" everything edit_document can style and do.',
         inputSchema: {
             document: docRef,
             offset: z.number().int().min(0).optional().describe('Character offset to continue a long document'),
+            formatting: z.boolean().optional().describe('Also list how it looks: fonts, colours, sizes, column widths, shapes with their numbers and places'),
         },
         annotations: { readOnlyHint: true, openWorldHint: false },
-    }, run(async ({ document, offset = 0 }) => {
+    }, run(async ({ document, offset = 0, formatting }) => {
         const d = GUIDE_NAME.test(document)
             ? { title: 'Slide format guide', type: 'guide', text: fs.readFileSync(GUIDE, 'utf8'), links: {} }
-            : await getDrive().read(document);
+            : LOOK_GUIDE_NAME.test(document)
+                ? { title: 'Format guide', type: 'guide', text: fs.readFileSync(LOOK_GUIDE, 'utf8'), links: {} }
+                : await getDrive().read(document, { looks: Boolean(formatting) && !offset });
         if (d.image) {
             return { content: [{ type: 'text', text: header(d) }, { type: 'image', data: d.image, mimeType: d.mime }] };
         }
@@ -140,7 +163,7 @@ const createServer = (getDrive, renderOpts = {}) => {
         const more = end < text.length
             ? `\n---\n[Characters ${offset}-${end} of ${text.length}. Call read_document with offset ${end} for more.]`
             : '';
-        return `${header(d)}\n---\n${part}${more}`;
+        return `${header(d)}\n---\n${part}${more}${d.looks ? `\n---\nFormatting:\n${d.looks.slice(0, PAGE)}` : ''}`;
     }));
 
     // After a change to slides: the guide check (text only, instant), so
@@ -178,23 +201,24 @@ const createServer = (getDrive, renderOpts = {}) => {
     };
     const afterChange = async (d, text) => {
         try {
-            if (d.app === 'slide') { return slideNote(text !== undefined ? text : (await getDrive().read(d)).text); }
-            if (d.app === 'diagram') { return diagramNote((await getDrive().diagram(d)).check); }
+            if (d.app === 'slide') { return slideNote(text !== undefined ? text : F.toText('slide', d.obj)); }
+            if (d.app === 'diagram') { return diagramNote(Diagram.checkDiagram(d.obj)); }
         } catch (e) { /* the save itself worked */ }
         return '';
     };
 
     server.registerTool('edit_document', {
         title: 'Change a document',
-        description: 'Change a document. edits: replace text; each old_text must appear exactly once in the text read_document returns, edits apply in order, and changes others make at the same time are kept. text instead of edits: replace the whole document (same format read_document returns; title and settings kept, old versions stay in History). Word: old_text inside one paragraph keeps its formatting; whole lines are replaced by new_text as Markdown. Excel: cell plus new_text (a value, =formula, or a table filled from that cell), or old_text from one cell. PowerPoint: old_text from one line, or slide plus new_text (that slide in the read format; empty deletes it; one past the last adds one). Diagram: old_text from one label keeps the layout; text draws it again.',
+        description: `Change a document: words, look and layout. Give edits (applied in order in one save; changes others make at the same time are kept) or text (replaces everything, in the format read_document returns; title and settings stay).
+Each edit says where, then what.
+Where: old_text (exact words from read_document, inside one paragraph, cell or label), cell (Excel: B3, A1:D1, B:B, 3:3, Sheet2!A1), slide (number), or target: headings, "heading 2", title, paragraphs, lists, links, "table 1", "table 1 header", "table 1 row 2", "table 1 column 2", page, header, footer, theme, "shape 3", boxes, lines, "A -> B", cards.
+What:
+- new_text: replacement. old_text must then be unique. Word: whole lines become Markdown. Excel: a value, =formula, or a table filled from that cell. PowerPoint: slide plus new_text writes that slide (empty deletes it, one past the last adds one).
+- style: CSS such as "color:#1F4E79; font-weight:bold; background:#FFF2CC; font-size:14pt; text-align:center; border:1px solid #999; width:6cm; number-format:0.00 €". Without new_text every match gets it. Word page: target "page", "size:A4 landscape; margin:2cm". Deck look: target "theme", "background:#0F1626; color:#fff; accent:#F5B942 #4F9DDE; font-family:Georgia".
+- action: Excel merge, freeze, autofit, "sort desc by B", filter, "insert rows 2", "delete columns", "chart column A1:C5", "rename to X", "add sheet"; tables "add row", "delete column"; Word "page break", contents, "chart pie" (new_text: Markdown table); PowerPoint "add text", "add rounded rectangle", duplicate, "move to 3", delete; kanban "move to Done"; diagram add, connect, delete, "layout right".`,
         inputSchema: {
             document: docRef,
-            edits: z.array(z.object({
-                old_text: z.string().min(1).optional().describe('Exact text to replace, unique in the document'),
-                new_text: z.string().describe('Replacement text (empty deletes)'),
-                cell: z.string().optional().describe('Excel only: cell such as B3 or Sheet2!B3'),
-                slide: z.number().int().min(1).optional().describe('PowerPoint only: slide number to replace'),
-            })).min(1).max(30).optional().describe('Small changes (preferred)'),
+            edits: z.array(EDIT).min(1).max(60).optional().describe('Changes (preferred)'),
             text: z.string().optional().describe('Instead of edits: the complete new text'),
         },
         annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
@@ -204,11 +228,9 @@ const createServer = (getDrive, renderOpts = {}) => {
             const d = await getDrive().write(document, text);
             return `Saved "${d.title || d.id || 'the document'}".${await afterChange(d, text)}`;
         }
-        edits.forEach((e, i) => {
-            if (!e.old_text && !e.cell && !e.slide) { throw new Error(`Edit ${i + 1}: give old_text (or cell for Excel, slide for PowerPoint).`); }
-        });
+        checkEdits(edits);
         const d = await getDrive().edit(document, edits);
-        return `Saved ${edits.length} edit${edits.length > 1 ? 's' : ''} to "${d.title || d.id || 'the document'}".${await afterChange(d)}`;
+        return `Saved ${edits.length} edit${edits.length > 1 ? 's' : ''} to "${d.title || d.id || 'the document'}".${(d.notes || []).map((n) => `\nNote: ${n}.`).join('')}${await afterChange(d)}`;
     }));
 
     server.registerTool('create_document', {
@@ -220,12 +242,14 @@ const createServer = (getDrive, renderOpts = {}) => {
             text: z.string().describe('Content, in the format described for the type'),
             folder: z.string().optional().describe('Sub-folder path such as "Biology/Week 3"; created if missing'),
             language: z.string().optional().describe('For code: CodeMirror mode, e.g. python, javascript, htmlmixed, css, shell'),
+            edits: z.array(EDIT).max(60).optional().describe('Look and layout for the new document, as in edit_document: style, action, target. For example [{"target":"headings","style":"color:#1F4E79"}] or [{"cell":"A1:D1","style":"background:#1F4E79; color:white; font-weight:bold"},{"cell":"A2","action":"freeze"}]'),
         },
         annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     }, run(async (args) => {
+        if (args.edits) { checkEdits(args.edits); }
         const d = await getDrive().create(args);
-        const note = args.type === 'slides' ? slideNote(args.text)
-            : args.type === 'diagram' ? diagramNote(Diagram.checkDiagram(Diagram.newDocument(args.title, args.text))) : '';
+        const note = args.type === 'slides' ? slideNote(d.obj ? F.toText('slide', d.obj) : args.text)
+            : args.type === 'diagram' ? diagramNote(Diagram.checkDiagram(d.obj || Diagram.newDocument(args.title, args.text))) : '';
         return `Created ${header(Object.assign({}, d, { language: args.language }))}${(d.notes || []).map((n) => `\n${n}`).join('')}${note}`;
     }));
 

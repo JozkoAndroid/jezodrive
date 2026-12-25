@@ -53,6 +53,8 @@ A comment inside a slide sets its layout. Put it on its own line, usually first.
   columns. A slide with markers but no layout comment becomes columns too.
   Without markers, `columns` splits the blocks in half.
 - Leave a blank line before and after each comment line.
+- `<!-- style: background-color:#23392F; color:#fff -->` gives one slide its own
+  look: `background-color`, `background`, `color`, `font-family`, `text-align`.
 - Unknown names are ignored. Comments inside code blocks do nothing.
 - Theme > Design sets the layout of the slide with the cursor.
 

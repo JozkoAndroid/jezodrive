@@ -137,6 +137,7 @@ define([
             <!-- theme: paper -->       once, anywhere: the whole presentation
             <!-- layout: columns -->    in a slide: title, columns, image-left, image-right
             <!-- column -->            in a slide: the next column starts here
+            <!-- style: background-color:#123; color:#fff -->   in a slide: its own look
         Comments inside code blocks are escaped by Markdown, so only real
         comments in the rendered HTML count. */
     var THEMES = Slide.THEMES = ['default', 'paper', 'midnight', 'chalk', 'bold'];
@@ -154,6 +155,18 @@ define([
     };
     var DIRECTIVE = /^\s*(theme|layout)\s*:\s*([a-z0-9-]+)\s*$/i;
     var COLUMN = /^\s*column\s*$/i;
+    // Only looks, never addresses: no url(), nothing that leaves the frame
+    var STYLE = /^\s*style\s*:([\s\S]*)$/i;
+    var STYLE_PROPS = ['background', 'background-color', 'color', 'font-family', 'text-align'];
+    var slideStyle = function (text) {
+        return String(text).split(';').map(function (p) {
+            var i = p.indexOf(':');
+            var name = p.slice(0, i).trim().toLowerCase();
+            var value = p.slice(i + 1).trim();
+            if (i < 1 || STYLE_PROPS.indexOf(name) === -1 || !/^[#\w\s.,%()'-]+$/.test(value) || /url|image-set|expression/i.test(value)) { return ''; }
+            return name + ':' + value.replace(/'/g, '') + ' !important';
+        }).filter(Boolean).join(';');
+    };
     var THEME_IN_HTML = /<!--\s*theme\s*:\s*([a-z0-9-]+)\s*-->/i;
     var MEDIA = 'img, media-tag, iframe, svg, video, pre.mermaid';
 
@@ -191,7 +204,8 @@ define([
     // Split the blocks of one slide into its layout. Returns the new HTML and
     // the layout name ('' for a normal slide).
     var layoutSlide = function (html) {
-        if (html.indexOf('<!--') === -1) { return { html: html, layout: '' }; }
+        if (html.indexOf('<!--') === -1) { return { html: html, layout: '', style: '' }; }
+        var style = '';
         // A template parses without loading images or frames
         var tpl = document.createElement('template');
         tpl.innerHTML = html;
@@ -206,8 +220,10 @@ define([
                     var name = Slide.normalizeLayout(m[2]);
                     if (name !== 'default') { layout = name; }
                 }
-                if (m || COLUMN.test(n.data)) {
-                    if (!m) { parts.push([]); }
+                var s = STYLE.exec(n.data);
+                if (s) { style = slideStyle(s[1]); }
+                if (m || s || COLUMN.test(n.data)) {
+                    if (!m && !s) { parts.push([]); }
                     root.removeChild(n);
                     return;
                 }
@@ -248,7 +264,7 @@ define([
         } else if (layout === 'title') {
             root.appendChild(box(doc, 'cp-jd-center', all));
         }
-        return { html: tpl.innerHTML, layout: layout };
+        return { html: tpl.innerHTML, layout: layout, style: style };
     };
 
     var goTo = Slide.goTo = function (i) {
@@ -289,15 +305,16 @@ define([
         }
         var bgColor = '';
         if (options.bgColor && !mediatagBg) {
-            bgColor = 'style="background-color:'+options.bgColor+';"';
+            bgColor = 'background-color:'+options.bgColor+';';
         }
         var rendered = DiffMd.render(c);
         setTheme(rendered);
         var m = rendered.split(separatorReg).map(function (slide) {
             var res = layoutSlide(slide);
-            var cls = slideClass + (res.layout ? ' cp-jd-layout-' + res.layout : '');
+            var cls = slideClass + (res.layout ? ' cp-jd-layout-' + res.layout : '') + (/(^|;)color:/.test(res.style) ? ' cp-jd-own-color' : '') + (/font-family:|text-align:/.test(res.style) ? ' cp-jd-own-text' : '');
+            var css = bgColor + res.style;
             return '<span class="cp-app-slide-container">' + mediatagBg +
-                '<span class="' + cls + '" ' + bgColor + '>' + res.html + '</span></span>';
+                '<span class="' + cls + '"' + (css ? ' style="' + css + '"' : '') + '>' + res.html + '</span></span>';
         }).join('');
 
         try { DiffMd.apply(m, $content, Common); } catch (e) { return console.error(e); }

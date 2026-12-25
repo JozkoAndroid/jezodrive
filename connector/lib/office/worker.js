@@ -19,6 +19,7 @@ const jobs = {
     },
     apply: ({ key, changes }) => docs.get(key).apply(changes),
     read: ({ key }) => docs.get(key).call('read'),
+    looks: ({ key }) => docs.get(key).call('looks'),
     change: ({ key, arg }) => docs.get(key).call('change', arg),
     warm: ({ app }) => { if (!Engine.cached(app)) { Engine.open(app, null, []).call('read'); } },
 };

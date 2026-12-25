@@ -584,9 +584,37 @@ var JD = (function () {
             return part.replace(REF, function (m, dc, letters, dr, num) { return dc + letters + dr + (dr ? num : Number(num) + 1); });
         }).join('"');
     };
+    // Columns too narrow for new content get wider (like a double click on the
+    // column edge), measured on the longest cell; a width somebody set only
+    // grows for numbers, which would show as ####. Zero-based, inclusive.
+    var MAX_WIDTH = 50;
+    var widen = function (ws, r1, c1, r2, c2) {
+        try {
+            var view = Asc.editor.wb.getWorksheet(ws.GetIndex());
+            var m = ws.worksheet;
+            var used = ws.GetUsedRange().range.bbox;
+            r2 = Math.min(r2, used.r2, r1 + 3000);
+            c2 = Math.min(c2, used.c2);
+            for (var c = c1; c <= c2; c++) {
+                var best = -1, len = 0;
+                for (var r = r1; r <= r2; r++) {
+                    var cell = m.getCell3(r, c);
+                    var t = cell.getValueWithFormat();
+                    if (t && t.length > len) { len = t.length; best = r; }
+                }
+                if (best < 0 || len < 7) { continue; }
+                var width = m.getColWidth(c);
+                var number = String(m.getCell3(best, c).getValueWithoutFormat() || '').trim();
+                if (width > 0 && !(number && Number.isFinite(Number(number)))) { continue; }
+                view._cleanCache(new Asc.Range(c, best, c, best));
+                view._autoFitColumnWidth(c, best, best, true, []);
+                if (m.getColWidth(c) > MAX_WIDTH) { m.setColWidth(MAX_WIDTH, c, c); }
+            }
+        } catch (e) { /* the width stays */ }
+    };
     var setCell = function (ws, row, col, value) {
         var range = ws.GetRangeByNumber(row - 1, col - 1);
-        if (value === '' || value === null || value === undefined) { range.Clear(); return; }
+        if (value === '' || value === null || value === undefined) { range.ClearContents(); return; }
         value = String(value);
         if (/^=↑/.test(value)) {
             var above = row > 1 ? String(ws.GetRangeByNumber(row - 2, col - 1).GetFormula() || '').replace(/^=\s+/, '=') : '';
@@ -601,6 +629,8 @@ var JD = (function () {
             e.grid.forEach(function (row, ri) {
                 row.forEach(function (v, ci) { setCell(ws, e.cell.row + ri, e.cell.col + ci, v); });
             });
+            var most = Math.max.apply(null, e.grid.map(function (row) { return row.length; }));
+            widen(ws, e.cell.row - 1, e.cell.col - 1, e.cell.row + e.grid.length - 2, e.cell.col + most - 2);
             return;
         }
         // old_text: a cell value (or part of one) that appears once
@@ -625,6 +655,7 @@ var JD = (function () {
         if (total > 1) { fail('"' + needle.slice(0, 80) + '" is in ' + total + ' places. Use cell (e.g. B3) instead.'); }
         var h = hits[0];
         setCell(h.ws, h.row, h.col, h.src.split(needle).join(e.newRaw));
+        widen(h.ws, h.row - 1, h.col - 1, h.row - 1, h.col - 1);
     };
     var isEmpty = function (ws) {
         var u = ws.GetUsedRange();
@@ -640,9 +671,11 @@ var JD = (function () {
                 all[0].SetName(String(s.name).slice(0, 31));
             }
             var ws = sheetByName(s.name, true);
-            try { ws.GetUsedRange().Clear(); } catch (e) { /* empty sheet */ }
+            // colours and formats stay: only the contents are written again
+            try { ws.GetUsedRange().ClearContents(); } catch (e) { /* empty sheet */ }
             s.cells.slice().sort(function (a, b) { return a.row - b.row || a.col - b.col; })
                 .forEach(function (c) { if (c.value !== '') { setCell(ws, c.row, c.col, c.value); } });
+            widen(ws, 0, 0, 3000, 200);
         });
     };
 
@@ -742,7 +775,8 @@ var JD = (function () {
             if (pp.level) { try { p.Paragraph.Set_PresentationLevel(pp.level); } catch (e) { /* level 0 */ } }
             content.Push(p);
         });
-        if (!paras.length) { content.Push(Api.CreateParagraph()); }
+        // the box always keeps one empty paragraph: drop it, or the text starts one line lower
+        if (paras.length && content.GetElementsCount() > paras.length) { content.RemoveElement(0); }
     };
     var buildSlide = function (s, first) {
         var pres = Api.GetPresentation();
@@ -757,6 +791,8 @@ var JD = (function () {
         });
         var text = s.body.filter(function (b) { return !b.table; });
         if (title) { fillShape(title, s.title ? [{ runs: [{ text: s.title }] }] : []); }
+        // only a table: no empty text box behind it
+        if (body && !text.length && s.body.length) { body.Delete(); shapes = shapes.filter(function (sh) { return sh !== body; }); body = null; }
         if (body) { fillShape(body, text); } else if (text.length) {
             var box = Api.CreateShape('rect', pres.GetWidth() * 0.8, pres.GetHeight() * 0.6, Api.CreateNoFill(), Api.CreateStroke(0, Api.CreateNoFill()));
             box.SetPosition(pres.GetWidth() * 0.1, pres.GetHeight() * 0.25);
@@ -833,32 +869,35 @@ var JD = (function () {
     // ------------------------------------------------------------ entry points
     var kind = function () { return APP; };
     return {
+        // for look.js
+        _: { fail: fail, count: count, paraSegs: paraSegs, rowsOf: rowsOf, docParas: docParas, docEdit: docEdit, colName: colName, sheetByName: sheetByName, sheetEdit: sheetEdit, widen: widen, phType: phType, TITLE: TITLE, shapeParas: shapeParas, slideParas: slideParas, fillShape: fillShape, presEdit: presEdit },
         read: function () {
             var k = kind();
             return k === 'doc' ? docRead() : (k === 'sheet' ? sheetRead() : presRead());
         },
-        // arg: { uid, edits } or { uid, write }
+        // arg: { uid, edits } or { uid, write }; write and edits together: edits last
         change: function (arg) {
             var k = kind();
             begin(arg.uid);
             var failed = function (err, i) {
                 var e = new Error((arg.edits && arg.edits.length > 1 ? 'Edit ' + (i + 1) + ': ' : '') + err.message + (i ? ' Nothing was saved.' : ''));
                 // nothing was touched yet: the open document can be used again
-                try { e.clean = i === 0 && !collect().length; } catch (x) { e.clean = false; }
+                try { window.JD.takeNotes(); e.clean = i === 0 && !arg.write && !collect().length; } catch (x) { e.clean = false; }
                 return e;
             };
             if (arg.write) {
                 if (k === 'doc') { docWrite(arg.write); } else if (k === 'sheet') { sheetWrite(arg.write); } else { presWrite(arg.write); }
-            } else {
+            }
+            if (arg.edits) {
                 arg.edits.forEach(function (e, i) {
                     try {
-                        if (k === 'doc') { docEdit(e); } else if (k === 'sheet') { sheetEdit(e); } else { presEdit(e); }
+                        if (e.look) { window.JD.look(e); } else if (k === 'doc') { docEdit(e); } else if (k === 'sheet') { sheetEdit(e); } else { presEdit(e); }
                     } catch (err) {
                         throw failed(err, i);
                     }
                 });
             }
-            return collect();
+            return { changes: collect(), notes: window.JD.takeNotes() };
         },
     };
 })();

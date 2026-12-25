@@ -150,8 +150,8 @@ const open = (app, bin, changes, ready) => {
         vm.runInContext('(window.editor || Asc.editor).asc_nativeApplyChanges(__changes); delete window.__changes;', ctx);
     };
     apply(changes);
-    ops = ops || new vm.Script(fs.readFileSync(path.join(__dirname, 'ops.js'), 'utf8'), { filename: 'ops.js' });
-    ops.runInContext(ctx);
+    ops = ops || ['ops.js', 'look.js'].map((f) => new vm.Script(fs.readFileSync(path.join(__dirname, f), 'utf8'), { filename: f }));
+    ops.forEach((s) => s.runInContext(ctx));
     return { logs, apply, call: (fn, arg) => { ctx.__arg = arg; return vm.runInContext(`JD.${fn}(__arg)`, ctx); }, eval: (code) => vm.runInContext(code, ctx) };
 };
 

@@ -65,8 +65,18 @@ and out, time; no titles or ids). The gaps between calls are the time Claude
 spent writing, the seconds are the server's.
 
 Rich text and kanban boards reach Claude as Markdown. When Claude rewrites a
-rich text document, formatting that Markdown cannot express (colours,
-alignment) is lost. Small edits inside one run of text keep all formatting.
+rich text document, blocks that read the same as before keep their colours
+and alignment; edits only touch the words that change.
+
+Claude can change how things look, not only the words: colours, fonts, sizes,
+alignment, borders, page setup, themes, tables, charts, shapes, rows, columns,
+slides, box and line styles, card colours. One rule for every type: an edit
+says where (`old_text`, `cell`, `slide` or `target`) and what (`new_text`,
+`style` as normal CSS, `action` such as `merge` or `add row`). The full list
+is [`docs/connector-formatting.md`](../docs/connector-formatting.md), which
+Claude reads as "format guide". The code: `lib/css.js` (styles), `lib/place.js`
+(places and actions), `lib/look.js` (rich text, slides, Markdown, kanban),
+`lib/diagram.js`, `lib/office/look.js` (Word, Excel, PowerPoint).
 
 ## Set up (once)
 
@@ -143,9 +153,9 @@ Claude stays signed in. The sign-in lasts 60 days from the last use.
 | Tool | What it does |
 | --- | --- |
 | `list_documents` | Lists the folder, newest first. Can filter by title and search inside documents. Only needed to browse: every other tool takes a title. |
-| `read_document` | Returns a document or uploaded file as text (or a picture), with its links. Long text comes in parts of 40,000 characters. `slides guide` returns [`docs/slides-format.md`](../docs/slides-format.md). |
-| `edit_document` | `edits`: replaces exact pieces of text (the usual way). `text`: replaces the whole document; title and settings are kept, old versions stay in History. |
-| `create_document` | Creates slides, Markdown, code, rich text, a kanban board, a diagram (mind map or flowchart) or a Word, Excel or PowerPoint document. Can create it in a sub-folder. |
+| `read_document` | Returns a document or uploaded file as text (or a picture), with its links. Long text comes in parts of 40,000 characters. With `formatting` it also lists fonts, colours, sizes and shapes. `slides guide` returns [`docs/slides-format.md`](../docs/slides-format.md), `format guide` [`docs/connector-formatting.md`](../docs/connector-formatting.md). |
+| `edit_document` | `edits`: changes words, look and structure in one place each (the usual way; up to 60 in one save). `text`: replaces the whole document; title and settings are kept, old versions stay in History. |
+| `create_document` | Creates slides, Markdown, code, rich text, a kanban board, a diagram (mind map or flowchart) or a Word, Excel or PowerPoint document. Can create it in a sub-folder and style it in the same call (`edits`). |
 | `check_document` | Optional. Slides: renders the deck in the real slide app (10 to 30 s): which slides shrank or do not fit, which embeds failed; with `pictures`, also pictures of the slides (off on the 1 GB server). Diagrams: a picture of each page (up to 6) drawn by draw.io's own engine, in 1 to 3 seconds (a few more on the 1 GB server, where Chromium starts only with 350 MB free and closes right after), nothing loaded from the internet. |
 
 A document is named by its id, its link or its title (part of the title is

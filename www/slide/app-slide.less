@@ -644,6 +644,12 @@
         min-width:0;
     }
 
+    // JezoDrive: a slide with its own look (<!-- style: ... -->, slide.js):
+    // headings and lists follow it instead of the theme
+    .cp-app-slide-viewer .cp-app-slide-frame {
+        &.cp-jd-own-color :is(h1, h2, h3, h4, h5, h6, li::marker, blockquote) { color: inherit !important; }
+        &.cp-jd-own-text :is(h1, h2, h3, h4, h5, h6, p, .cp-jd-center) { font-family: inherit !important; text-align: inherit !important; }
+    }
     // JezoDrive themes: <!-- theme: name --> puts cp-jd-theme-name on the
     // viewer (slide.js setTheme). They replace the text and background colours.
     @jd-serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;

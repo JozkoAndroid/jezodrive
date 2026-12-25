@@ -248,15 +248,19 @@ define([
         if (framework.isIntegrated()) {
             loadDiagram();
         } else {
-            //wait for metadata to update before checking the theme and loading Drawio UI
+            // JezoDrive: only the person's own settings are needed (the chosen look).
+            // Upstream waited for a "toolbar" setting, which guests and new
+            // accounts do not have: the editor stayed empty for them.
             var metadataMgr = framework._.sfCommon.getMetadataMgr();
+            var started = false;
             var onChange = function() {
-                var privateData = metadataMgr.getPrivateData();
-                if (!privateData.settings.toolbar) { return; }
+                if (started || !(metadataMgr.getPrivateData() || {}).settings) { return; }
+                started = true;
                 loadDiagram();
                 metadataMgr.off('change', onChange);
             };
             metadataMgr.onChange(onChange);
+            onChange();
         }
 
         window.addEventListener("message", (event) => {

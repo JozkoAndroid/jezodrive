@@ -125,6 +125,31 @@ const form = (o) => new URLSearchParams(o).toString();
         assert.match(await call('edit_document', { document: id, text: '<!-- theme: neon -->\n# A\n\n---\n\nno heading here' }), /Slide check, 2 problems/);
         assert.match(await call('check_document', { document: id }), /unknown theme "neon"[\s\S]*Slide 2: has no "# " heading/);
     });
+    await step('MCP: colours, layout and structure in every type', async () => {
+        const looks = async (title) => (await call('read_document', { document: title, formatting: true })).split('Formatting:\n')[1];
+        const T = (t) => `E2E look ${t} ${stamp}`;
+        const make = (type, text, edits) => call('create_document', { type, title: T(type), text, folder: 'E2E', edits });
+        await make('richtext', '# Head\n\nSome words', [{ target: 'headings', style: 'color:#1F4E79' }]);
+        await call('edit_document', { document: T('richtext'), edits: [{ old_text: 'words', style: 'background:yellow' }] });
+        assert.match(await looks(T('richtext')), /h1 "Head": color:#1F4E79\n"words": background-color:#FFFF00/);
+        const deck = await make('slides', '# A\n\n- b', [{ target: 'theme', style: 'background:#0F1626; color:white' }, { slide: 1, style: 'layout:title' }]);
+        assert.match(deck, /Slide check: 1 slide, no problems/);
+        assert.match(await looks(T('slides')), /background:#0F1626/);
+        await make('kanban', '## To do\n- Card', [{ old_text: 'Card', style: 'background:green' }]);
+        assert.match(await looks(T('kanban')), /card "Card": background:green/);
+        await make('diagram', '# M\n- a\n- b', [{ old_text: 'a', style: 'background:#1F4E79; color:white' }]);
+        assert.match(await looks(T('diagram')), /box "a": background:#1f4e79/);
+        await make('excel', '| Item | Cost |\n|---|---|\n| Rent | 800 |\n| Food | 250 |', [{ cell: 'A1:B1', style: 'background:#1F4E79; color:white; bold' }, { cell: 'B2:B3', style: 'number-format:0.00 €' }]);
+        assert.match(await call('edit_document', { document: T('excel'), edits: [{ cell: 'A2', action: 'freeze' }, { cell: 'D2', action: 'chart column A1:B3' }] }), /Saved 2 edits/);
+        assert.match(await looks(T('excel')), /1F4E79/i);
+        await make('word', '# Report\n\nText here', [{ target: 'headings', style: 'color:#7A1F1F' }, { target: 'page', style: 'size:A4 landscape' }]);
+        assert.match(await looks(T('word')), /7A1F1F/i);
+        await make('powerpoint', '## Slide 1\n\n# Hello\n\n- one', [{ target: 'theme', style: 'background:#0F1626' }, { slide: 1, action: 'add rounded rectangle', new_text: 'Box', style: 'background:#F5B942; left:2cm; top:12cm; width:6cm; height:2cm' }]);
+        assert.match(await looks(T('powerpoint')), /Box/);
+        await assert.rejects(call('edit_document', { document: T('word'), edits: [{ old_text: 'Text here' }] }), /say what changes/);
+        await assert.rejects(call('edit_document', { document: T('kanban'), edits: [{ new_text: 'x' }] }), /say where/);
+        assert.match(await call('read_document', { document: 'format guide' }), /JezoDrive format guide/);
+    });
     if (process.env.JD_RENDER !== 'off') {
         await step('MCP: check_document renders, measures and pictures slides', async () => {
             const long = Array.from({ length: 16 }, (_, i) => `- Point ${i + 1} with quite a few words in it`).join('\n');

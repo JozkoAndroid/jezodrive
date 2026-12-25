@@ -616,7 +616,8 @@ define([
             }
             if (back) {
                 backColor = back;
-                $modal.find('.cp-app-slide-frame').css('background-color', back);
+                // JezoDrive: a slide with its own background keeps it
+                $modal.find('.cp-app-slide-frame:not([style*="important"])').css('background-color', back);
                 $('#' + SLIDE_BACKCOLOR_ID).find('svg').css('color', back).css('fill', back);
                 slideOptions.bgColor = back;
             }
