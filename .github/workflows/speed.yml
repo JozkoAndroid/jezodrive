@@ -1,0 +1,18 @@
+# How fast the live site opens, measured from outside with a real browser.
+# Start it by hand (Actions > Speed > Run workflow). Read-only.
+name: Speed
+on:
+  workflow_dispatch:
+  push:
+    paths: ['scripts/qa/speed.js', '.github/workflows/speed.yml']
+permissions:
+  contents: read
+jobs:
+  speed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: scripts/qa }
+      - run: mkdir /tmp/pw && cd /tmp/pw && npm init -y >/dev/null && npm i --no-audit --no-fund playwright-core@1 >/dev/null
+      - run: NODE_PATH=/tmp/pw/node_modules node scripts/qa/speed.js
