@@ -374,6 +374,12 @@
     html &:has(.jd-floatbar) .alertify-logs { bottom: calc(84px + env(safe-area-inset-bottom, 0px)) !important; }
     // Typing (search, rename): the keyboard would push the bar over the results
     html.jd-touch &:has(input:focus, textarea:focus) .cp-toolbar-bottom.jd-floatbar { display: none; }
+    // Tablets: the name gets the room of the "Creation" column
+    @media (min-width: 601px) and (max-width: 1000px) {
+        html & #cp-app-drive-content div.cp-app-drive-content-list li > span.cp-app-drive-element-ctime { display: none; }
+        html & #cp-app-drive-content div.cp-app-drive-content-list li > span.cp-app-drive-element-folders { display: none; }
+        html & #cp-app-drive-content div.cp-app-drive-content-list li > span.cp-app-drive-element-list { width: 110px; }
+    }
     html & #cp-app-drive-content div.cp-app-drive-content-list {
         padding-left: 0;
         li {

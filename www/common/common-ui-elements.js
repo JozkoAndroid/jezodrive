@@ -3015,16 +3015,20 @@ define([
         var createDiv = h('div.cp-creation-create');
         var $create = $(createDiv);
 
+        // JezoDrive: most documents need none of these: behind "More options"
         $(h('div#cp-creation-form', [
-            h('div.cp-creation-checkboxes', [
-                team,
-                owned,
-                expire,
-                password,
-            ]),
-            text,
             templates,
-            createDiv
+            createDiv,
+            h('details.jd-creation-more', [
+                h('summary', Messages.jd_moreOptions),
+                h('div.cp-creation-checkboxes', [
+                    team,
+                    owned,
+                    expire,
+                    password,
+                ]),
+                text
+            ])
         ])).appendTo($creation);
 
         // Display templates
@@ -3109,6 +3113,8 @@ define([
                 });
                 if (i < TEMPLATES_DISPLAYED) { $(left).addClass('hidden'); }
             };
+            // JezoDrive: nothing to choose when there is only "Blank document"
+            $(templates).toggleClass('jd-only-blank', allData.length === 1 && !fromFileData && !fromContent);
             if (fromFileData) {
                 var todo = function (thumbnail) {
                     allData = [{

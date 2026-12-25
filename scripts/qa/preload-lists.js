@@ -42,8 +42,9 @@ const PAGES = String(arg('pages', 'home,login,register,slide,pad,code,kanban,dia
                 const inner = u.origin !== BASE;
                 if (type === 'document') { if (/\/inner\.html$/.test(u.pathname) && u.pathname.startsWith(`/${page}/`)) { sandbox = u.origin; } else { return; } }
                 if (inner && u.origin !== sandbox) { return; }
-                // the editor frames of draw.io and OnlyOffice load their own files
-                if (/^\/(api|blob|block|datastore)\/|^\/components\/drawio|^\/common\/onlyoffice\/dist|^\/customize\/preload/.test(u.pathname)) { return; }
+                // the editor frames of draw.io and OnlyOffice load their own files;
+                // pre-loading.js is what reads these lists
+                if (/^\/(api|blob|block|datastore)\/|^\/components\/drawio|^\/common\/onlyoffice\/dist|^\/customize\/(preload|pre-loading)/.test(u.pathname)) { return; }
                 const own = /^\?ver=\d+\.\d+\.\d+-\w+$/.test(u.search);
                 if (!own && !/^\?ver=[\w.]+$/.test(u.search)) { return; }
                 (inner ? i : o).add(u.pathname + (own ? '' : u.search));

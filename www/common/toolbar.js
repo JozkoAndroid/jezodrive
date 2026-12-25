@@ -1486,9 +1486,9 @@ MessengerUI, Messages, Pages, PadTypes, Icons) {
 
     // JezoDrive: in the one-row bar the app's own buttons (Insert, Tools,
     // Preview...; not the PDF page's Save, its main action) stay in the row
-    // while the name keeps 140 px; otherwise
+    // while the name keeps 140 px; otherwise first without their words, then
     // they go behind a "More" button that shows them as a second line
-    // (studio.less: jd-more-fit, jd-more-open). Nothing is moved in the DOM,
+    // (studio.less: jd-icons-fit, jd-more-fit, jd-more-open). Nothing is moved in the DOM,
     // so every button keeps its handlers.
     var JD_EXTRA = ':not(.cp-toolbar-file):not(.cp-toolar-share-button)' +
         ':not(#cp-toolbar-userlist-drawer-open):not(.jd-more-button):not(.cp-toolbar-collapse)' +
@@ -1509,9 +1509,8 @@ MessengerUI, Messages, Pages, PadTypes, Icons) {
             tb.classList.toggle('jd-more-open', open);
             $more.attr('aria-expanded', String(open)).toggleClass('cp-toolbar-button-active', open);
         };
-        var fit = function () {
+        var measure = function () {
             var title = tb.querySelector('.cp-toolbar-title');
-            tb.classList.remove('jd-more-fit');
             // room the app's buttons take; "More" itself takes 44 px, so it
             // only helps when they take more
             var used = 0;
@@ -1528,7 +1527,22 @@ MessengerUI, Messages, Pages, PadTypes, Icons) {
             var last = tb.querySelector('.cp-toolbar-user');
             var wrapped = first && last &&
                 last.getBoundingClientRect().top > first.getBoundingClientRect().top + 8;
-            var tight = used > 44 && (room < 140 || wrapped);
+            return used > 44 && (room < 140 || wrapped);
+        };
+        var fit = function () {
+            tb.classList.remove('jd-more-fit', 'jd-icons-fit');
+            var tight = measure();
+            // First only the words go (phones show icons anyway), then the
+            // buttons go behind "More"
+            if (tight && $(window).width() > 600) {
+                tb.classList.add('jd-icons-fit');
+                extras().find('button').addBack('button').each(function () {
+                    var words = (this.textContent || '').trim();
+                    if (words && !this.title && !$(this).attr('data-original-title')) { this.title = words; }
+                });
+                tight = measure();
+                if (tight) { tb.classList.remove('jd-icons-fit'); }
+            }
             tb.classList.toggle('jd-more-fit', tight);
             if (!tight && tb.classList.contains('jd-more-open')) { setOpen(false); }
         };

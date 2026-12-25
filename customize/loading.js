@@ -158,7 +158,13 @@ define([
                 !root.querySelector('.cp-loading-progress')) {
             return void clearInterval(jdWatch); // loaded, or another screen
         }
-        if (root.querySelector('input, #cp-loading-password-prompt')) { return; }
+        // Waiting for a person is no hang: a password to type, or the "New
+        // document" screen on top of this one
+        if (root.querySelector('input, #cp-loading-password-prompt') ||
+                document.getElementById('cp-creation-container')) {
+            jdLast = Date.now();
+            return;
+        }
         if (document.hidden || jdState !== 'wait') { return; }
         if (Date.now() - jdLast < jdLimit()) { return; }
         jdState = 'stuck';

@@ -184,6 +184,7 @@ define(['/common/translations/messages.js'], function (Messages) {
     Messages.jd_hist_current = "Current version";
     Messages.jd_hist_by = "by {0}";
     // Kanban, drive columns
+    Messages.jd_moreOptions = "More options";
     Messages.jd_kb_addCard = "Add card";
     Messages.fm_numberOfFolders = "Folders";
     Messages.fm_numberOfFiles = "Files";
