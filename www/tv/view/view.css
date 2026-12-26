@@ -8,11 +8,18 @@
 @font-face { font-family: "Public Sans"; font-weight: 100 900; src: url("/customize/fonts/PublicSans-latin-ext.woff2") format("woff2"); unicode-range: U+0100-02FF; }
 @font-face { font-family: "Public Sans"; font-weight: 100 900; src: url("/customize/fonts/PublicSans-latin.woff2") format("woff2"); unicode-range: U+0000-00FF, U+2000-206F; }
 
-html, body { background: #12100c; }
+html, body { background: #12100c !important; }
+#placeholder { display: none !important; }
 #tv-remote { position: fixed; width: 0; height: 0; border: 0; }
 
 #tv-cover { position: fixed; inset: 0; z-index: 2000000; box-sizing: border-box; padding: 0 240px; display: flex; flex-direction: column; align-items: center; justify-content: center; background: #12100c; color: #edebe5; font-family: "Public Sans", sans-serif; text-align: center; }
-#tv-cover[hidden], #tv-bar[hidden] { display: none; }
+#tv-cover { transition: opacity .2s ease-out, visibility 0s .2s; }
+#tv-cover[hidden] { opacity: 0; visibility: hidden; }
+#tv-cover:not([hidden]) { transition: none; }
+#tv-bar[hidden] { display: none; }
+
+/* Sound has no picture: its name stays on the screen */
+#tv-name { position: fixed; left: 240px; right: 240px; bottom: 60%; z-index: 1000000; font: 700 56px/1.2 "Bricolage Grotesque", sans-serif; letter-spacing: -.02em; color: #edebe5; text-align: center; overflow-wrap: anywhere; pointer-events: none; }
 #tv-title { max-width: 1440px; margin: 0; font: 700 56px/1.2 "Bricolage Grotesque", sans-serif; letter-spacing: -.02em; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
 #tv-bar { position: relative; width: 360px; height: 8px; margin-top: 56px; border-radius: 999px; background: #2a2721; overflow: hidden; }
 #tv-bar::after { content: ""; position: absolute; inset: 0; width: 40%; border-radius: 999px; background: #edebe5; animation: tv-wait 1.4s ease-in-out infinite; }

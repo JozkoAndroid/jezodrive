@@ -123,6 +123,10 @@ define(['/api/config', '/tv/text.js', '/tv/go.js'], function (ApiConfig, T, go) 
             if (/^turn/.test(m.more)) { keys.push(['◀ ▶', T.turn]); }
             if (m.more === 'zoom' || m.more === 'turnZoom') { keys.push(['OK', T.zoom]); }
             if (m.more === 'nextSheet' || m.more === 'play') { keys.push(['OK', T[m.more]]); }
+            if (m.more === 'sound') {
+                keys.push(['OK', T.play]);
+                $('tv-name').textContent = $('tv-title').textContent;
+            }
             keys.push([T.back, T.toList]);
             hint(keys);
         }
@@ -136,7 +140,7 @@ define(['/api/config', '/tv/text.js', '/tv/go.js'], function (ApiConfig, T, go) 
 
     remote = document.createElement('iframe');
     remote.id = 'tv-remote';
-    remote.src = ApiConfig.httpSafeOrigin + '/tv/view/remote.html?ver=2.5#' + type;
+    remote.src = ApiConfig.httpSafeOrigin + '/tv/view/remote.html?ver=3.1#' + type;
     document.body.appendChild(remote);
     require([READER[type] || '/common/sframe-app-outer.js']);
 });

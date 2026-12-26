@@ -10,8 +10,17 @@
 @font-face { font-family: "Public Sans"; font-weight: 100 900; src: url("/customize/fonts/PublicSans-latin.woff2") format("woff2"); unicode-range: U+0000-00FF, U+2000-206F; }
 
 html, body.cp-app-tv { width: 100%; height: 100%; margin: 0; background: #12100c !important; color: #edebe5; font-family: "Public Sans", sans-serif; overflow: hidden; cursor: none; }
-body.cp-app-tv #cp-toolbar { display: none; }
-body.cp-app-tv #cp-loading { background: #12100c !important; color: #edebe5 !important; }
+/* The site itself works behind the list and is never seen */
+#sbox-iframe, #sbox-secure-iframe, #sbox-filePicker-iframe, #placeholder { visibility: hidden !important; }
+[hidden] { display: none !important; }
+
+/* First start, before there is a list */
+#wait { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+#wait .logo { width: 640px; height: 160px; background: #edebe5;
+    -webkit-mask: url("/customize/logo/wordmark.svg") center / contain no-repeat; mask: url("/customize/logo/wordmark.svg") center / contain no-repeat; }
+#wait .bar { position: relative; width: 360px; height: 8px; margin-top: 64px; border-radius: 999px; background: #2a2721; overflow: hidden; }
+#wait .bar::after { content: ""; position: absolute; inset: 0; width: 40%; border-radius: 999px; background: #edebe5; animation: tv-wait 1.4s ease-in-out infinite; }
+@keyframes tv-wait { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
 
 /* The list */
 #tv { position: fixed; inset: 0; overflow: hidden; }
@@ -22,7 +31,7 @@ body.cp-app-tv #cp-loading { background: #12100c !important; color: #edebe5 !imp
     -webkit-mask: url("/customize/logo/wordmark.svg") left center / contain no-repeat; mask: url("/customize/logo/wordmark.svg") left center / contain no-repeat; }
 #page h2 { height: 92px; line-height: 64px; font: 700 42px/64px "Bricolage Grotesque", sans-serif; letter-spacing: -.02em; color: #edebe5; }
 #page .row { display: grid; grid-template-columns: repeat(3, 1fr); column-gap: 36px; height: 196px; }
-.card { position: relative; display: flex; align-items: center; gap: 28px; min-width: 0; box-sizing: border-box; padding: 0 32px; border-radius: 24px; background: #1b1914; color: #edebe5; transition: transform .16s cubic-bezier(.23, 1, .32, 1); }
+.card { position: relative; display: flex; align-items: center; gap: 28px; min-width: 0; box-sizing: border-box; padding: 0 32px; border-radius: 24px; background: #1b1914; color: #edebe5; }
 .card .icon { flex: none; display: grid; place-items: center; width: 88px; height: 88px; border-radius: 20px; background: #0d0c08; color: #a7a59a; }
 .card .icon svg { width: 46px; height: 46px; stroke-width: 1.75; }
 .card .words { flex: 1; min-width: 0; }
@@ -35,7 +44,11 @@ body.cp-app-tv #cp-loading { background: #12100c !important; color: #edebe5 !imp
 .card.on .icon { background: #181404; color: #edd13d; }
 .card.on .meta, .card.on .star { color: #181404; }
 
+/* OK was pressed: the others step back, the chosen one stays */
+#page h2, #page .logo, .card { transition: transform .16s cubic-bezier(.23, 1, .32, 1), opacity .2s; }
+.opening #page h2, .opening #page .logo, .opening .card:not(.on) { opacity: .25; }
+
 #page .empty { top: 440px; font-size: 40px; line-height: 1.5; text-align: center; color: #a7a59a; }
 #note { position: fixed; left: 50%; bottom: 64px; transform: translateX(-50%); padding: 24px 48px; border-radius: 999px; background: #edebe5; color: #13120d; font-size: 32px; font-weight: 600; white-space: nowrap; }
 #note[hidden] { display: none; }
-@media (prefers-reduced-motion: reduce) { #page, .card { transition: none; } }
+@media (prefers-reduced-motion: reduce) { #page, #page h2, #page .logo, .card { transition: none; } }

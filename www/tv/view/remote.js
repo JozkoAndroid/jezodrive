@@ -59,7 +59,7 @@
             '#cp-app-file-download-view, media-tag { display: block !important; position: fixed !important; inset: 0 !important; width: 100% !important; height: 100% !important; max-width: none !important; max-height: none !important; margin: 0 !important; padding: 0 !important; }' +
             'media-tag img { position: absolute !important; left: 0; top: 0; max-width: none !important; max-height: none !important; transform-origin: 0 0; }' +
             'media-tag video { position: absolute; inset: 0; width: 100% !important; height: 100% !important; max-width: none !important; max-height: none !important; object-fit: contain; }' +
-            'media-tag audio { position: absolute; left: 50%; top: 50%; width: 800px; transform: translate(-50%, -50%) scale(1.8); }' +
+            'media-tag audio { position: absolute; left: 50%; top: 50%; width: 800px; color-scheme: dark; transform: translate(-50%, -50%) scale(1.8); }' +
             'media-tag iframe { width: 100vw !important; height: 100vh !important; }'
     };
     // Office: the canvas over the whole screen, so its bars are behind it
@@ -70,10 +70,27 @@
     var editor = function () { return find(function (x) { return x.editor || (x.Asc && x.Asc.editor); }); };
     var pdf = function () { return find(function (x) { return x.PDFViewerApplication && x.PDFViewerApplication.pdfViewer && x.PDFViewerApplication; }); };
 
+    // Glides to a new place in a fifth of a second. A slow TV draws fewer steps,
+    // it does not take longer. Pressed again on the way: on from the goal.
+    var gliding = {};
+    var glide = function (key, from, by, max, set) {
+        var start = window.performance.now(), w = reader();
+        var goal = Math.max(0, Math.min(max, (gliding.key === key ? gliding.goal : from) + by));
+        var me = gliding = { key: key, goal: goal };
+        var step = function () {
+            if (gliding !== me) { return; }
+            var p = Math.min(1, (window.performance.now() - start) / 200);
+            set(from + (goal - from) * (1 - Math.pow(1 - p, 3)));
+            if (p < 1) { w.requestAnimationFrame(step); } else { gliding = {}; }
+        };
+        step();
+        return goal;
+    };
+
     // --- Moving a picture, a diagram or a board: all of it on the screen,
     // OK makes it bigger, the arrows then move it.
-    var camera = function (size, apply) {
-        var zoomed = false, x, y, s;
+    var camera = function (size, apply, still) {
+        var zoomed = false, x, y, s, shown;
         var put = function () {
             var b = size();
             var fit = Math.min(BIG / b.w, HIGH / b.h, 3);
@@ -85,9 +102,22 @@
             };
             x = keep(x === undefined ? b.x + b.w / 2 : x, b.x, b.w, BIG);
             y = keep(y === undefined ? b.y + (zoomed && b.h * s > 3 * HIGH ? 0 : b.h / 2) : y, b.y, b.h, HIGH);
-            apply(s, BIG / 2 - x * s, HIGH / 2 - y * s);
+            var to = [s, BIG / 2 - x * s, HIGH / 2 - y * s], from = shown;
+            shown = to;
+            if (still || !from) { apply(to[0], to[1], to[2]); } else {
+                gliding = {};
+                glide('camera', 0, 1, 1, function (p) {
+                    var at = to.map(function (v, i) { return from[i] + (v - from[i]) * p; });
+                    shown = at;
+                    apply(at[0], at[1], at[2]);
+                });
+            }
             log.push('camera ' + (zoomed ? 'in ' : 'all ') + s.toFixed(2) + ' ' + Math.round(x) + ',' + Math.round(y));
         };
+        // A very long picture (a whole web page) would be a thin strip: start
+        // at its top, in full width
+        var first = size();
+        if (first.h / first.w > 3) { zoomed = true; }
         return {
             put: put,
             zoom: function () { zoomed = !zoomed; x = y = undefined; put(); },
@@ -115,8 +145,10 @@
             });
         });
         if (!best) { log.push('fits'); return; }
-        if (vert) { best.scrollTop += dir * best.clientHeight * STEP; } else { best.scrollLeft += dir * best.clientWidth * STEP; }
-        log.push('scroll ' + Math.round(vert ? best.scrollTop : best.scrollLeft));
+        var by = dir * STEP * (vert ? best.clientHeight : best.clientWidth);
+        var goal = vert ? glide('down', best.scrollTop, by, best.scrollHeight - best.clientHeight, function (v) { best.scrollTop = v; }) :
+            glide('right', best.scrollLeft, by, best.scrollWidth - best.clientWidth, function (v) { best.scrollLeft = v; });
+        log.push('scroll ' + Math.round(goal));
     };
     // OK switches between big and bigger text. By class: the Markdown page is
     // drawn again now and then, a style set on it would be lost.
@@ -152,8 +184,9 @@
             },
             move: function (vert, dir) {
                 var W = editor().WordControl, el = W.m_oEditor.HtmlElement;
-                if (vert) { W.m_oScrollVerApi.scrollByY(dir * el.clientHeight * STEP); } else { W.m_oScrollHorApi.scrollByX(dir * el.clientWidth * STEP); }
-                log.push('doc y ' + Math.round(W.m_dScrollY));
+                if (!vert) { W.m_oScrollHorApi.scrollByX(dir * el.clientWidth * STEP); log.push('doc x'); return true; }
+                var goal = glide('doc', W.m_dScrollY, dir * el.clientHeight * STEP, W.m_dScrollY_max, function (v) { W.m_oScrollVerApi.scrollByY(v - W.m_dScrollY); });
+                log.push('doc y ' + Math.round(goal));
                 return true;
             }
         },
@@ -321,7 +354,7 @@
                     box.scrollTop = box.scrollLeft = 0;
                     g.view.scaleAndTranslate(s, x / s, y / s);
                     box.scrollTop = box.scrollLeft = 0;
-                });
+                }, true); // draws everything again: one step is smoother than many
                 cam.put();
                 this.ok = cam.zoom;
                 return 'zoom';
@@ -343,17 +376,26 @@
                 var p = pdf(), img = $('media-tag img'), media = this.media();
                 if (p) {
                     each(reader(), function (x) { if (x.PDFViewerApplication) { css(x, 'tv-pdf', PDF); } });
-                    var v = p.pdfViewer, big = false;
+                    var v = p.pdfViewer, big = false, wide = v.getPageView(0).width > v.getPageView(0).height;
                     var set = function () {
                         v.currentScaleValue = 'page-width';
-                        var page = v.getPageView(0), wide = page.width > page.height;
                         if (wide) { v.currentScaleValue = big ? 'page-width' : 'page-fit'; if (big) { v.currentScale *= 1.6; } }
                         else if (!big) { v.currentScale *= 0.76; }
                         log.push('zoom ' + v.currentScale.toFixed(2));
                     };
                     this.ok = function () { big = !big; set(); };
                     set();
-                    return 'zoom';
+                    if (!wide) { return 'zoom'; }
+                    // Slides saved as PDF: one press, one page
+                    this.turn = function (dir) {
+                        if (big) { return false; }
+                        var n = Math.max(1, Math.min(v.pagesCount, v.currentPageNumber + dir));
+                        v.currentPageNumber = n;
+                        tell('say', n + ' / ' + v.pagesCount);
+                        log.push('page ' + n);
+                        return true;
+                    };
+                    return v.pagesCount > 1 ? 'turnZoom' : 'zoom';
                 }
                 if (img) {
                     cam = camera(function () { return { x: 0, y: 0, w: img.naturalWidth, h: img.naturalHeight }; }, function (s, x, y) {
@@ -367,7 +409,7 @@
                     media.controls = true;
                     var play = media.play();
                     if (play) { play.catch(function () { log.push('play waits for OK'); }); }
-                    return 'play';
+                    return media.tagName === 'AUDIO' ? 'sound' : 'play';
                 }
                 return '';
             },
@@ -380,7 +422,7 @@
             },
             move: function (vert, dir) {
                 var m = this.media();
-                if (!m) { return false; }
+                if (!m) { return Boolean(this.turn && this.turn(dir)); }
                 if (!vert) { m.currentTime = Math.max(0, Math.min(m.duration || 0, m.currentTime + dir * 10)); }
                 log.push('time ' + Math.round(m.currentTime));
                 return true;
