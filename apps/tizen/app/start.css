@@ -1,0 +1,10 @@
+/* SPDX-FileCopyrightText: 2026 JezoDrive contributors
+ *
+ * SPDX-License-Identifier: AGPL-3.0-or-later */
+html, body { height: 100%; margin: 0; }
+body { display: flex; flex-direction: column; align-items: center; justify-content: center; background: #12100c; color: #edebe5; font: 36px sans-serif; text-align: center; }
+img { width: 640px; }
+#offline { margin-top: 60px; }
+#offline[hidden] { display: none; }
+button { margin-top: 24px; padding: 20px 56px; border: 0; border-radius: 999px; background: #edebe5; color: #13120d; font: inherit; font-weight: 600; }
+button:focus { outline: 6px solid #edd13d; outline-offset: 6px; }
