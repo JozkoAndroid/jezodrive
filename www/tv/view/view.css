@@ -1,0 +1,29 @@
+/* SPDX-FileCopyrightText: 2026 JezoDrive contributors
+ *
+ * SPDX-License-Identifier: AGPL-3.0-or-later */
+
+/* The cover over the reader (loading, messages) and the line with the keys */
+@font-face { font-family: "Bricolage Grotesque"; font-weight: 200 800; src: url("/customize/fonts/BricolageGrotesque-latin-ext.woff2") format("woff2"); unicode-range: U+0100-02FF; }
+@font-face { font-family: "Bricolage Grotesque"; font-weight: 200 800; src: url("/customize/fonts/BricolageGrotesque-latin.woff2") format("woff2"); unicode-range: U+0000-00FF, U+2000-206F; }
+@font-face { font-family: "Public Sans"; font-weight: 100 900; src: url("/customize/fonts/PublicSans-latin-ext.woff2") format("woff2"); unicode-range: U+0100-02FF; }
+@font-face { font-family: "Public Sans"; font-weight: 100 900; src: url("/customize/fonts/PublicSans-latin.woff2") format("woff2"); unicode-range: U+0000-00FF, U+2000-206F; }
+
+html, body { background: #12100c; }
+#tv-remote { position: fixed; width: 0; height: 0; border: 0; }
+
+#tv-cover { position: fixed; inset: 0; z-index: 2000000; box-sizing: border-box; padding: 0 240px; display: flex; flex-direction: column; align-items: center; justify-content: center; background: #12100c; color: #edebe5; font-family: "Public Sans", sans-serif; text-align: center; }
+#tv-cover[hidden], #tv-bar[hidden] { display: none; }
+#tv-title { max-width: 1440px; margin: 0; font: 700 56px/1.2 "Bricolage Grotesque", sans-serif; letter-spacing: -.02em; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+#tv-bar { position: relative; width: 360px; height: 8px; margin-top: 56px; border-radius: 999px; background: #2a2721; overflow: hidden; }
+#tv-bar::after { content: ""; position: absolute; inset: 0; width: 40%; border-radius: 999px; background: #edebe5; animation: tv-wait 1.4s ease-in-out infinite; }
+@keyframes tv-wait { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+#tv-text { margin: 40px 0 0; max-width: 1200px; font-size: 36px; line-height: 1.45; color: #a7a59a; }
+#tv-text:empty { display: none; }
+#tv-buttons { display: flex; gap: 32px; margin-top: 56px; }
+#tv-buttons:empty { display: none; }
+#tv-buttons span { padding: 24px 56px; border-radius: 999px; background: #1b1914; color: #edebe5; font-size: 34px; font-weight: 600; }
+#tv-buttons span.on { background: #edd13d; color: #181404; transform: scale(1.05); }
+
+#tv-hint { position: fixed; left: 50%; bottom: 56px; z-index: 1000000; display: flex; gap: 48px; padding: 18px 40px; border-radius: 999px; background: #12100c; color: #edebe5; box-shadow: 0 0 0 2px rgba(255, 255, 255, .14), 0 8px 32px rgba(18, 16, 12, .4); font: 500 28px/40px "Public Sans", sans-serif; white-space: nowrap; opacity: 0; transform: translateX(-50%); transition: opacity .25s; pointer-events: none; }
+#tv-hint.on { opacity: 1; }
+#tv-hint b { margin-right: 14px; font-weight: 600; color: #a7a59a; }

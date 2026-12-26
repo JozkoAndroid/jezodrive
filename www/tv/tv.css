@@ -1,0 +1,41 @@
+/* SPDX-FileCopyrightText: 2026 JezoDrive contributors
+ *
+ * SPDX-License-Identifier: AGPL-3.0-or-later */
+
+/* The TV pages: always dark (DESIGN.md, dark colours), made for 1920x1080 seen
+   from the sofa. Nothing under 26 px, one yellow thing at a time. */
+@font-face { font-family: "Bricolage Grotesque"; font-weight: 200 800; src: url("/customize/fonts/BricolageGrotesque-latin-ext.woff2") format("woff2"); unicode-range: U+0100-02FF; }
+@font-face { font-family: "Bricolage Grotesque"; font-weight: 200 800; src: url("/customize/fonts/BricolageGrotesque-latin.woff2") format("woff2"); unicode-range: U+0000-00FF, U+2000-206F; }
+@font-face { font-family: "Public Sans"; font-weight: 100 900; src: url("/customize/fonts/PublicSans-latin-ext.woff2") format("woff2"); unicode-range: U+0100-02FF; }
+@font-face { font-family: "Public Sans"; font-weight: 100 900; src: url("/customize/fonts/PublicSans-latin.woff2") format("woff2"); unicode-range: U+0000-00FF, U+2000-206F; }
+
+html, body.cp-app-tv { width: 100%; height: 100%; margin: 0; background: #12100c !important; color: #edebe5; font-family: "Public Sans", sans-serif; overflow: hidden; cursor: none; }
+body.cp-app-tv #cp-toolbar { display: none; }
+body.cp-app-tv #cp-loading { background: #12100c !important; color: #edebe5 !important; }
+
+/* The list */
+#tv { position: fixed; inset: 0; overflow: hidden; }
+#page { position: absolute; inset: 0; transition: transform .16s cubic-bezier(.23, 1, .32, 1); will-change: transform; }
+#page.still, #page.still .card { transition: none; }
+#page > * { position: absolute; left: 80px; right: 80px; margin: 0; }
+#page .logo { height: 88px; margin-top: 64px; background: #edebe5;
+    -webkit-mask: url("/customize/logo/wordmark.svg") left center / contain no-repeat; mask: url("/customize/logo/wordmark.svg") left center / contain no-repeat; }
+#page h2 { height: 92px; line-height: 64px; font: 700 42px/64px "Bricolage Grotesque", sans-serif; letter-spacing: -.02em; color: #edebe5; }
+#page .row { display: grid; grid-template-columns: repeat(3, 1fr); column-gap: 36px; height: 196px; }
+.card { position: relative; display: flex; align-items: center; gap: 28px; min-width: 0; box-sizing: border-box; padding: 0 32px; border-radius: 24px; background: #1b1914; color: #edebe5; transition: transform .16s cubic-bezier(.23, 1, .32, 1); }
+.card .icon { flex: none; display: grid; place-items: center; width: 88px; height: 88px; border-radius: 20px; background: #0d0c08; color: #a7a59a; }
+.card .icon svg { width: 46px; height: 46px; stroke-width: 1.75; }
+.card .words { flex: 1; min-width: 0; }
+.card .title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 34px; font-weight: 600; line-height: 42px; overflow-wrap: anywhere; }
+.card .meta { display: block; margin-top: 8px; overflow: hidden; font-size: 26px; line-height: 34px; color: #a7a59a; white-space: nowrap; text-overflow: ellipsis; }
+.card .star { position: absolute; top: 18px; right: 20px; color: #a7a59a; }
+.card .star svg { width: 28px; height: 28px; fill: currentColor; }
+/* You are here */
+.card.on { background: #edd13d; color: #181404; transform: scale(1.05); z-index: 1; }
+.card.on .icon { background: #181404; color: #edd13d; }
+.card.on .meta, .card.on .star { color: #181404; }
+
+#page .empty { top: 440px; font-size: 40px; line-height: 1.5; text-align: center; color: #a7a59a; }
+#note { position: fixed; left: 50%; bottom: 64px; transform: translateX(-50%); padding: 24px 48px; border-radius: 999px; background: #edebe5; color: #13120d; font-size: 32px; font-weight: 600; white-space: nowrap; }
+#note[hidden] { display: none; }
+@media (prefers-reduced-motion: reduce) { #page, .card { transition: none; } }
