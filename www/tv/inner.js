@@ -33,8 +33,10 @@ define([
         chan = common.getSframeChannel();
         chan.onReady(waitFor());
     }).nThen(function () {
-        // Not signed in: the site's own login page, which then returns to /tv/
-        if (!common.isLoggedIn()) { return void common.setLoginRedirect('login'); }
+        // Not signed in: our own sign-in page, which then returns to /tv/
+        if (!common.isLoggedIn()) {
+            return void common.logout(function () { chan.event('EV_TV_LOGIN'); });
+        }
         chan.query('Q_TV_LIST', null, function (err, res) {
             items = (res && res.data) || [];
             items.forEach(function (it) { $('<div>').text(it.type + ' | ' + it.title).appendTo('#tv'); });

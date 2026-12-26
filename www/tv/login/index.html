@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<!--
+SPDX-FileCopyrightText: 2026 JezoDrive contributors
+
+SPDX-License-Identifier: AGPL-3.0-or-later
+-->
+<html>
+<head>
+    <title>JezoDrive</title>
+    <meta content="text/html; charset=utf-8" http-equiv="content-type"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="referrer" content="no-referrer" />
+    <script src="/customize/pre-loading.js?ver=1.2"></script>
+    <link href="/customize/src/pre-loading.css?ver=1.0" rel="stylesheet" type="text/css">
+    <link href="/tv/login/login.css?ver=1.0" rel="stylesheet" type="text/css">
+    <script async data-bootload="/tv/login/main.js" data-main="/common/boot.js?ver=1.0" src="/components/requirejs/require.js?ver=2.3.7"></script>
+</head>
+<body class="tv-login">
+    <main>
+        <div id="logo" role="img" aria-label="JezoDrive"></div>
+        <h1 id="title"></h1>
+        <label id="name-label" for="name"></label>
+        <input id="name" type="text" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false">
+        <label id="password-label" for="password"></label>
+        <input id="password" type="password" autocomplete="current-password">
+        <button id="go" type="button"></button>
+    </main>
+</body>
+</html>

@@ -27,7 +27,7 @@ define(['/api/config'], function (ApiConfig) {
     var addRemote = function () {
         var r = document.createElement('iframe');
         r.style.cssText = 'position:fixed;width:0;height:0;border:0';
-        r.src = ApiConfig.httpSafeOrigin + '/tv/view/remote.html?ver=1.0#' + type;
+        r.src = ApiConfig.httpSafeOrigin + '/tv/view/remote.html?ver=1.1#' + type;
         document.body.appendChild(r);
         window.addEventListener('message', function (e) {
             if (e.source !== r.contentWindow || !e.data) { return; }

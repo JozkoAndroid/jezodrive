@@ -1,0 +1,32 @@
+/* SPDX-FileCopyrightText: 2026 JezoDrive contributors
+ *
+ * SPDX-License-Identifier: AGPL-3.0-or-later */
+
+/* Sign-in for the TV. With the TV keyboard open only about 570 px are left:
+   everything has to fit in that height. */
+@font-face { font-family: "Bricolage Grotesque"; font-weight: 200 800; src: url("/customize/fonts/BricolageGrotesque-latin-ext.woff2") format("woff2"); unicode-range: U+0100-02FF; }
+@font-face { font-family: "Bricolage Grotesque"; font-weight: 200 800; src: url("/customize/fonts/BricolageGrotesque-latin.woff2") format("woff2"); unicode-range: U+0000-00FF, U+2000-206F; }
+@font-face { font-family: "Public Sans"; font-weight: 100 900; src: url("/customize/fonts/PublicSans-latin-ext.woff2") format("woff2"); unicode-range: U+0100-02FF; }
+@font-face { font-family: "Public Sans"; font-weight: 100 900; src: url("/customize/fonts/PublicSans-latin.woff2") format("woff2"); unicode-range: U+0000-00FF, U+2000-206F; }
+
+html, body.tv-login { height: 100%; margin: 0; background: #12100c; color: #edebe5; font-family: "Public Sans", sans-serif; }
+body.tv-login { display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.tv-login main { display: grid; grid-template-columns: 420px 760px; column-gap: 100px; align-items: center; }
+.tv-login main > * { grid-column: 2; box-sizing: border-box; }
+.tv-login #logo { grid-column: 1; grid-row: 1 / span 6; height: 100px; background: #edebe5;
+    -webkit-mask: url("/customize/logo/wordmark.svg") center / contain no-repeat; mask: url("/customize/logo/wordmark.svg") center / contain no-repeat; }
+.tv-login h1 { margin: 0 0 16px; font: 700 52px/1.1 "Bricolage Grotesque", sans-serif; letter-spacing: -0.02em; }
+.tv-login label { margin: 12px 0 8px; font-size: 26px; color: #a7a59a; }
+html .tv-login main input[id] { width: 100%; height: 84px; padding: 0 28px; border: 2px solid rgba(255, 255, 255, .1) !important; border-radius: 16px !important; background: #1b1914 !important; color: #edebe5 !important; font: 500 36px "Public Sans", sans-serif !important; outline: 0; }
+html .tv-login main input[id]:focus { border-color: #edd13d !important; box-shadow: 0 0 0 4px #edd13d; }
+.tv-login button#go { height: 84px; margin-top: 28px; padding: 0 64px; justify-self: start; border: 0; border-radius: 999px; background: #edebe5; color: #13120d; font: 600 34px "Public Sans", sans-serif; outline: 0; }
+.tv-login button#go:focus { background: #edd13d; color: #181404; box-shadow: 0 0 0 8px rgba(237, 209, 61, .3); }
+
+/* !important above: the site's own field styles use it too */
+
+/* The site's own messages, readable from the sofa */
+body.tv-login .alertify { position: fixed; inset: 0; z-index: 100001; display: flex; align-items: center; justify-content: center; background: rgba(13, 12, 8, .85); }
+body.tv-login .alertify .dialog, body.tv-login .alertify .dialog > div { max-width: 1000px; background: #1b1914; color: #edebe5; border-radius: 24px; box-shadow: none; }
+body.tv-login .alertify .dialog > div { padding: 48px; }
+body.tv-login .alertify .msg { margin: 0 0 32px; font-size: 34px; line-height: 1.4; }
+body.tv-login .alertify button.ok { height: 80px; padding: 0 64px; border: 0; border-radius: 999px; background: #edd13d; color: #181404; font: 600 32px "Public Sans", sans-serif; }

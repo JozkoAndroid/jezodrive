@@ -8,15 +8,12 @@ define([
     '/api/config',
     '/common/dom-ready.js',
     '/common/sframe-common-outer.js',
-    '/common/common-constants.js'
-], function (nThen, ApiConfig, DomReady, SFCommonO, Constants) {
+    '/common/common-constants.js',
+    '/tv/leave.js'
+], function (nThen, ApiConfig, DomReady, SFCommonO, Constants, leave) {
     // Unknown page names are refused ("This application has been disabled").
     // Allowed here in memory only, no existing file changes.
     if (Constants.criticalApps.indexOf('tv') === -1) { Constants.criticalApps.push('tv'); }
-    // The TV app says where its start page is in the history (?start=1: first entry).
-    // Kept in window.name: signing in clears sessionStorage.
-    var start = /[?&]start=(\d+)/.exec(window.location.search);
-    if (start) { window.name = 'tv-start-' + start[1]; }
     nThen(function (waitFor) {
         DomReady.onReady(waitFor());
     }).nThen(function (waitFor) {
@@ -54,13 +51,8 @@ define([
                     // replace: the start page of the TV app stays one step back
                     if (it) { window.location.replace('/tv/view/#' + it.url.replace(/^[^#]*#/, '')); }
                 });
-                sframeChan.on('EV_TV_EXIT', function () {
-                    // On the TV: tizen when the page has it, else back to the app's
-                    // own start page, which closes the app.
-                    try { return void window.tizen.application.getCurrentApplication().exit(); } catch (e) { /* no tizen here */ }
-                    var start = Number((/^tv-start-(\d+)$/.exec(window.name) || [])[1]);
-                    if (start) { window.history.go(start - window.history.length); }
-                });
+                sframeChan.on('EV_TV_EXIT', leave);
+                sframeChan.on('EV_TV_LOGIN', function () { window.location.replace('/tv/login/'); });
             }
         });
     });

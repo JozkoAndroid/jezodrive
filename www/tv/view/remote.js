@@ -85,7 +85,15 @@
 
     var loaded = function (w) {
         var L = w.document.querySelector('#cp-loading');
-        return w.document.querySelector('.cp-toolbar') && (!L || L.classList.contains('cp-loading-hidden'));
+        if (!w.document.querySelector('.cp-toolbar') || (L && !L.classList.contains('cp-loading-hidden'))) { return false; }
+        if (['doc', 'sheet', 'presentation'].indexOf(type) === -1) { return true; }
+        // Office shows its own loading message after the site's
+        var done = false;
+        each(w, function (x) {
+            var ed = x.editor || (x.Asc && x.Asc.editor);
+            if (ed && ed.isDocumentLoadComplete) { done = true; }
+        });
+        return done;
     };
     var show = false;
     setInterval(function () {

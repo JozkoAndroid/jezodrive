@@ -274,3 +274,14 @@ error here the day it happens: what broke, why, the fix, how to avoid it.
 | Button test reported many false failures | Two windows changed the same test document at the same time, and it clicked elements that had been replaced | Press real screen positions, find the button again first, one window per document | Check a failed button alone before calling it a bug |
 | "New document" screen reloaded itself after 20 seconds; a typed password was lost | The repair for stuck loading saw no progress and took the wait for a person as a hang | `customize/loading.js`: the clock stands still while `#cp-creation-container` or a password field is on screen | A watchdog must know every place where the app waits for a person; leave each screen open for a minute in tests |
 | File > Help did nothing in any app | Only its first version was hidden; the menu entry stayed and led to CryptPad's manual | `studio.less` hides the entry too | After removing a feature press every menu entry once |
+
+
+## TV pages (Samsung, Tizen)
+
+| Error | Cause | Fix | Avoid |
+| --- | --- | --- | --- |
+| **(owner)** Could not sign in on the TV: OK on the name field already tried to sign in | OK on the remote is Enter, and Enter in the site's login form sends it, even without a password | Own sign-in page `www/tv/login/`: OK and "Done" go to the next empty field, only a filled password signs in; no other buttons | Test every page with the real remote and the TV keyboard, not only with Tab and a PC keyboard |
+| The page got 568 px high on the TV | The TV keyboard shrinks the page | Sign-in fits in 568 px | Check TV pages with text fields at 1920x568 too |
+| Back on the list did not close the app after signing in | Signing in clears `sessionStorage`, where the start page's place in the history was kept | Kept in `window.name` (`www/tv/leave.js`) | Nothing that must survive a sign-in goes into `sessionStorage` |
+| `window.tizen` is missing on the TV pages | The TV gives it only to pages inside the app package | Closing goes back to the app's start page, which has it | Anything that needs `tizen` belongs in `apps/tizen/` |
+| Office documents counted as "loaded" while still loading on the TV | The site's loading screen ends before OnlyOffice's own | Wait for `isDocumentLoadComplete` too (`www/tv/view/remote.js`) | Look at the TV screenshot, not only at the ready signal |
