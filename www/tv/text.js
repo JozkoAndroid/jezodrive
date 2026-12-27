@@ -6,7 +6,7 @@
 define(['/customize/messages.js'], function (Messages) {
     var TEXT = {
         en: {
-            starred: 'Starred', recent: 'Recent', older: 'Older documents',
+            starred: 'Starred', folders: 'Folders', emptyFolder: 'This folder is empty.', recent: 'Recent', older: 'Older documents',
             today: 'Today', yesterday: 'Yesterday',
             image: 'Picture', video: 'Video', audio: 'Sound', pdf: 'PDF', file: 'File',
             empty: 'No documents yet. Create one on your computer or phone and it shows up here.',
@@ -19,7 +19,7 @@ define(['/customize/messages.js'], function (Messages) {
             back: 'Back', toList: 'List', zoom: 'Zoom', nextSheet: 'Next sheet', play: 'Play or pause', turn: 'Turn the page'
         },
         de: {
-            starred: 'Mit Stern', recent: 'Zuletzt verwendet', older: 'Ältere Dokumente',
+            starred: 'Mit Stern', folders: 'Ordner', emptyFolder: 'Dieser Ordner ist leer.', recent: 'Zuletzt verwendet', older: 'Ältere Dokumente',
             today: 'Heute', yesterday: 'Gestern',
             image: 'Bild', video: 'Video', audio: 'Ton', pdf: 'PDF', file: 'Datei',
             empty: 'Noch keine Dokumente. Erstelle eins am Computer oder Handy, dann erscheint es hier.',
@@ -32,7 +32,7 @@ define(['/customize/messages.js'], function (Messages) {
             back: 'Zurück', toList: 'Liste', zoom: 'Zoom', nextSheet: 'Nächstes Blatt', play: 'Start oder Pause', turn: 'Blättern'
         },
         sk: {
-            starred: 'S hviezdičkou', recent: 'Nedávne', older: 'Staršie dokumenty',
+            starred: 'S hviezdičkou', folders: 'Priečinky', emptyFolder: 'Tento priečinok je prázdny.', recent: 'Nedávne', older: 'Staršie dokumenty',
             today: 'Dnes', yesterday: 'Včera',
             image: 'Obrázok', video: 'Video', audio: 'Zvuk', pdf: 'PDF', file: 'Súbor',
             empty: 'Zatiaľ žiadne dokumenty. Vytvorte ho v počítači alebo mobile a zobrazí sa tu.',
@@ -48,5 +48,11 @@ define(['/customize/messages.js'], function (Messages) {
     var lang = (Messages._languageUsed || 'en').slice(0, 2);
     var words = TEXT[lang] || TEXT.en;
     words.lang = TEXT[lang] ? lang : 'en';
+    // "5 documents", in Slovak with three forms
+    words.count = function (n) {
+        var w = { en: ['Empty', 'document', 'documents'], de: ['Leer', 'Dokument', 'Dokumente'], sk: ['Prázdny', 'dokument', 'dokumentov'] }[words.lang];
+        if (!n) { return w[0]; }
+        return n + ' ' + (n === 1 ? w[1] : (words.lang === 'sk' && n < 5) ? 'dokumenty' : w[2]);
+    };
     return words;
 });

@@ -161,6 +161,7 @@
     // returns what OK does, for the hint), ok, move (true = done)
     var WAIT = {}; // things to be done once
     var once = function (key, fn) { if (!WAIT[key]) { WAIT[key] = true; fn(); } };
+    var since = function (key) { WAIT[key] = WAIT[key] || Date.now(); return Date.now() - WAIT[key]; };
     var officeReady = function () { var ed = editor(); return Boolean(ed && ed.isDocumentLoadComplete); };
     var fullOffice = function (ed) {
         each(reader(), function (x) { if (x.document.getElementById('editor_sdk')) { css(x, 'tv-office', OFFICE); } });
@@ -169,6 +170,8 @@
         try { if (ed.asc_Resize) { ed.asc_Resize(); } else { ed.Resize(); } } catch (e) { log.push('resize ' + e.message); }
     };
 
+    // The uploaded file. Only there: the profile picture is a media-tag too
+    var FILE = '#cp-app-file-download-view media-tag';
     var TYPES = {
         doc: {
             ready: officeReady,
@@ -262,8 +265,7 @@
             // Markdown is drawn a moment after the text is there
             ready: function () {
                 var page = $('#cp-app-code-preview-content');
-                this.wait = (this.wait || 0) + 1;
-                return this.wait > 8 || Boolean(page && page.textContent.trim());
+                return since('text') > 2000 || Boolean(page && page.textContent.trim());
             },
             start: function () {
                 var preview = $('#cp-app-code-preview'), page = $('#cp-app-code-preview-content');
@@ -322,26 +324,42 @@
             graph: function () {
                 var x = find(function (x) { return x.mxGraph && x.document.querySelector('.geDiagramContainer') && x; });
                 if (!x) { return; }
-                // draw.io keeps its graph to itself: note it when it draws
-                once('graph', function () {
-                    var V = x.mxGraphView.prototype, validate = V.validate;
-                    V.validate = function () {
-                        if (this.graph.container && this.graph.container.classList.contains('geDiagramContainer')) { x.tvGraph = this.graph; }
-                        return validate.apply(this, arguments);
+                // draw.io keeps its graph to itself: note it when it draws or
+                // when the mouse moves over it (it may have finished drawing before
+                // we look). Per window: it can load twice.
+                if (!x.tvNoted) {
+                    x.tvNoted = true;
+                    var note = function (P, name) {
+                        var was = P[name];
+                        P[name] = function () {
+                            var g = this.graph || this;
+                            if (g.container && g.container.classList && g.container.classList.contains('geDiagramContainer')) { x.tvGraph = g; }
+                            return was.apply(this, arguments);
+                        };
                     };
-                });
-                if (!x.tvGraph) { x.dispatchEvent(new x.Event('resize')); }
+                    note(x.mxGraphView.prototype, 'validate');
+                    note(x.mxGraphView.prototype, 'scaleAndTranslate');
+                    note((x.Graph || x.mxGraph).prototype, 'isEventIgnored');
+                }
+                if (!x.tvGraph) {
+                    x.dispatchEvent(new x.Event('resize'));
+                    var box = x.document.querySelector('.geDiagramContainer');
+                    ['pointermove', 'mousemove'].forEach(function (n) {
+                        (box.querySelector('svg') || box).dispatchEvent(new x[n === 'mousemove' ? 'MouseEvent' : 'PointerEvent'](n, { bubbles: true, clientX: 9, clientY: 9 }));
+                    });
+                }
                 return x.tvGraph;
             },
             // the drawing itself comes a moment after draw.io (an empty one never)
             ready: function () {
                 var g = this.graph();
                 if (!g) { return false; }
-                this.wait = (this.wait || 0) + 1;
-                return this.wait > 16 || g.getGraphBounds().width > 1;
+                return since('drawing') > 4000 || g.getGraphBounds().width > 1;
             },
+            // draw.io loaded itself again after the start: take the new one
+            changed: function () { return this.graph() !== this.used && this.ready(); },
             start: function () {
-                var g = this.graph(), box = g.container;
+                var g = this.used = this.graph(), box = g.container;
                 g.isEnabled = function () { return false; };
                 cam = camera(function () {
                     var b = g.getGraphBounds(), v = g.view;
@@ -362,18 +380,20 @@
         },
         file: {
             ready: function () {
-                var tag = $('media-tag');
+                var tag = $(FILE);
                 var load = tag && tag.querySelector('.mediatag-download-btn');
                 if (load) { once('load', function () { load.click(); }); return false; } // big files wait for a click
                 if (tag && tag.querySelector('button.btn:not(.mediatag-download-btn)')) { tell('problem', 'unknown'); return false; }
                 var p = pdf();
                 if (p) { return p.pdfViewer.pagesCount > 0; }
-                var img = tag && tag.querySelector('img');
+                if (tag && tag.querySelector('img[src$="/images/broken.png"]')) { once('broken', function () { tell('problem', 'gone'); }); return false; }
+                var img = this.picture();
                 if (img) { return img.complete && img.naturalWidth > 0; }
                 return Boolean(tag && tag.querySelector('video, audio, pre'));
             },
+            picture: function () { return $(FILE + ' img'); },
             start: function () {
-                var p = pdf(), img = $('media-tag img'), media = this.media();
+                var p = pdf(), img = this.picture(), media = this.media();
                 if (p) {
                     each(reader(), function (x) { if (x.PDFViewerApplication) { css(x, 'tv-pdf', PDF); } });
                     var v = p.pdfViewer, big = false, wide = v.getPageView(0).width > v.getPageView(0).height;
@@ -413,7 +433,7 @@
                 }
                 return '';
             },
-            media: function () { return $('media-tag video, media-tag audio'); },
+            media: function () { return $(FILE + ' video, ' + FILE + ' audio'); },
             ok: function () {
                 var m = this.media();
                 if (!m) { return; }
@@ -475,6 +495,14 @@
                 e.stopImmediatePropagation();
                 onKey(e.keyCode, e.repeat);
             }, true);
+            // A text field with the focus opens the keyboard of the TV. The
+            // editors ask for it again and again: they never get it.
+            var writes = function (e) { return e.isContentEditable || /^(INPUT|TEXTAREA)$/.test(e.tagName); };
+            css(x, 'tv-read', '[contenteditable] { -webkit-user-modify: read-only !important; }');
+            var focus = x.HTMLElement.prototype.focus;
+            x.HTMLElement.prototype.focus = function () { if (!writes(this)) { focus.apply(this, arguments); } };
+            x.addEventListener('focusin', function (e) { if (writes(e.target)) { e.target.blur(); } }, true);
+            if (writes(x.document.activeElement || x.document.body)) { x.document.activeElement.blur(); }
             // slides also listen to the release of a key
             ['keyup', 'keypress'].forEach(function (n) {
                 x.addEventListener(n, function (e) { if (e.isTrusted) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
@@ -486,18 +514,25 @@
             return;
         }
         window.TVPROBLEM = undefined;
-        if (started) { return; }
+        if (started) {
+            try { if (T.changed && T.changed()) { T.start(); } } catch (e) { log.push('again ' + e.message); }
+            return;
+        }
         // The site repairs a stuck loading by loading the page again, which
         // would open its normal page. Here the viewer decides (Try again).
         w.jdLoadingStuck = function (cb) { cb(false); };
         try {
-            if (!opened(w) || (T.ready && !T.ready())) { return; }
+            if (!opened(w)) { return; }
+            // Never wait for ever: better plain than not at all. Office and
+            // uploaded files may really need longer.
+            var late = !/^(doc|sheet|presentation|file)$/.test(type) && since('open') > 15000;
+            if (T.ready && !late && !T.ready()) { return; }
             started = true;
             var can = T.start ? T.start() : '';
-            setTimeout(function () { window.TVREADY = true; tell('loaded', can); }, 300);
+            setTimeout(function () { window.TVREADY = true; tell('loaded', can); }, 150);
         } catch (e) {
             log.push('start ' + e.message);
             if (started) { window.TVREADY = true; tell('loaded', ''); } // better plain than not at all
         }
-    }, 250);
+    }, 100);
 }());

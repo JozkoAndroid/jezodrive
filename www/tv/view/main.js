@@ -138,9 +138,26 @@ define(['/api/config', '/tv/text.js', '/tv/go.js'], function (ApiConfig, T, go) 
         remote.contentWindow.postMessage({ tvKey: e.keyCode, repeat: e.repeat }, ApiConfig.httpSafeOrigin);
     }, true);
 
+    // The reader must never get the focus: a text field in it would open the
+    // keyboard of the TV. Nothing inside an inert frame can take it, all keys
+    // stay on this page.
+    var quiet = function (e) {
+        if (e.tagName !== 'IFRAME') { return; }
+        e.setAttribute('inert', '');
+        e.allow = (e.allow ? e.allow + '; ' : '') + 'autoplay';
+    };
+    new MutationObserver(function (list) {
+        list.forEach(function (m) { [].forEach.call(m.addedNodes, quiet); });
+    }).observe(document.documentElement, { childList: true, subtree: true });
+    // The site loads its window for sharing and choosing files in advance, in
+    // the middle of opening the document. Nobody can use it on a TV.
+    define('/secureiframe/main.js', [], function () {
+        return { create: function () { return { refresh: function () {}, setTitle: function () {} }; } };
+    });
+
     remote = document.createElement('iframe');
     remote.id = 'tv-remote';
-    remote.src = ApiConfig.httpSafeOrigin + '/tv/view/remote.html?ver=3.1#' + type;
+    remote.src = ApiConfig.httpSafeOrigin + '/tv/view/remote.html?ver=3.3#' + type;
     document.body.appendChild(remote);
     require([READER[type] || '/common/sframe-app-outer.js']);
 });

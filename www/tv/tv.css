@@ -30,6 +30,12 @@ html, body.cp-app-tv { width: 100%; height: 100%; margin: 0; background: #12100c
 #page .logo { height: 88px; margin-top: 64px; background: #edebe5;
     -webkit-mask: url("/customize/logo/wordmark.svg") left center / contain no-repeat; mask: url("/customize/logo/wordmark.svg") left center / contain no-repeat; }
 #page h2 { height: 92px; line-height: 64px; font: 700 42px/64px "Bricolage Grotesque", sans-serif; letter-spacing: -.02em; color: #edebe5; }
+/* Inside a folder: where am I */
+#page .where { padding-top: 56px; }
+#page .above { display: block; overflow: hidden; font-size: 28px; line-height: 40px; color: #a7a59a; white-space: nowrap; text-overflow: ellipsis; }
+#page h1 { margin: 0; overflow: hidden; font: 700 56px/76px "Bricolage Grotesque", sans-serif; letter-spacing: -.02em; color: #edebe5; white-space: nowrap; text-overflow: ellipsis; }
+#page.enter { animation: tv-enter .16s cubic-bezier(.23, 1, .32, 1); }
+@keyframes tv-enter { from { opacity: 0; } }
 #page .row { display: grid; grid-template-columns: repeat(3, 1fr); column-gap: 36px; height: 196px; }
 .card { position: relative; display: flex; align-items: center; gap: 28px; min-width: 0; box-sizing: border-box; padding: 0 32px; border-radius: 24px; background: #1b1914; color: #edebe5; }
 .card .icon { flex: none; display: grid; place-items: center; width: 88px; height: 88px; border-radius: 20px; background: #0d0c08; color: #a7a59a; }
@@ -45,10 +51,10 @@ html, body.cp-app-tv { width: 100%; height: 100%; margin: 0; background: #12100c
 .card.on .meta, .card.on .star { color: #181404; }
 
 /* OK was pressed: the others step back, the chosen one stays */
-#page h2, #page .logo, .card { transition: transform .16s cubic-bezier(.23, 1, .32, 1), opacity .2s; }
-.opening #page h2, .opening #page .logo, .opening .card:not(.on) { opacity: .25; }
+#page h2, #page .logo, #page .where, .card { transition: transform .16s cubic-bezier(.23, 1, .32, 1), opacity .2s; }
+.opening #page h2, .opening #page .logo, .opening #page .where, .opening .card:not(.on) { opacity: .25; }
 
 #page .empty { top: 440px; font-size: 40px; line-height: 1.5; text-align: center; color: #a7a59a; }
 #note { position: fixed; left: 50%; bottom: 64px; transform: translateX(-50%); padding: 24px 48px; border-radius: 999px; background: #edebe5; color: #13120d; font-size: 32px; font-weight: 600; white-space: nowrap; }
 #note[hidden] { display: none; }
-@media (prefers-reduced-motion: reduce) { #page, #page h2, #page .logo, .card { transition: none; } }
+@media (prefers-reduced-motion: reduce) { #page, #page h2, #page .logo, #page .where, .card { transition: none; animation: none; } }

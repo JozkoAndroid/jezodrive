@@ -10,7 +10,7 @@ define([
     '/customize/messages.js',
     '/tv/text.js'
 ], function (Icons, h, Messages, T) {
-    var COLS = 3, RECENT = 6;
+    var COLS = 3;
     var TOP = 220, HEAD = 92, ROW = 196, GAP = 36, END = 80; // px, as in tv.css
     Icons.add({ image: 'image', video: 'film', audio: 'music', star: 'star' });
 
@@ -35,6 +35,14 @@ define([
         return d.toLocaleDateString(T.lang === 'en' ? 'en-GB' : T.lang, o);
     };
     var card = function (it) {
+        if (it.folder) {
+            var f = h('div.card.folder', { role: 'option' }, [
+                h('span.icon', Icons.get(it.shared ? 'drive-shared-folder' : 'folder')),
+                h('span.words', [h('span.title', it.title), h('span.meta', T.count(it.count))])
+            ]);
+            if (it.color) { f.querySelector('.icon').style.color = it.color; }
+            return f;
+        }
         var k = kind(it);
         var icon = { image: 'image', video: 'video', audio: 'audio', pdf: 'file-pad', file: 'file' }[k] ||
             (it.type === 'code' ? 'code-pad' : it.type);
@@ -54,16 +62,17 @@ define([
         var rows = [];   // only the rows
         var row = 0, col = 0;
 
-        var layout = function (items) {
-            var starred = items.filter(function (x) { return x.star; });
-            var rest = items.filter(function (x) { return !x.star; });
+        // view: { title, above, sections: [[heading, cards], ...], empty }
+        var layout = function (view) {
             var y = TOP;
-            lines = [{ y: 0, height: TOP, logo: true }];
+            lines = [{ y: 0, height: TOP, top: view }];
             rows = [];
-            [[T.starred, starred], [T.recent, rest.slice(0, RECENT)], [T.older, rest.slice(RECENT)]].forEach(function (s) {
+            view.sections.forEach(function (s) {
                 if (!s[1].length) { return; }
-                lines.push({ y: y, height: HEAD, head: s[0] });
-                y += HEAD;
+                if (s[0]) {
+                    lines.push({ y: y, height: HEAD, head: s[0] });
+                    y += HEAD;
+                }
                 for (var i = 0; i < s[1].length; i += COLS) {
                     var r = { y: y, height: ROW, cards: s[1].slice(i, i + COLS) };
                     lines.push(r);
@@ -75,7 +84,9 @@ define([
             lines.end = y - GAP + END;
         };
         var make = function (l) {
-            var e = l.logo ? h('div.logo', { role: 'img', 'aria-label': 'JezoDrive' }) :
+            var e = l.top ? (l.top.title ?
+                h('div.where', [h('span.above', l.top.above), h('h1', l.top.title)]) :
+                h('div.logo', { role: 'img', 'aria-label': 'JezoDrive' })) :
                 l.head ? h('h2', l.head) : h('div.row', l.cards.map(card));
             e.style.top = l.y + 'px';
             return e;
@@ -102,11 +113,11 @@ define([
         var current = function () { return rows[row] && rows[row].cards[col]; };
         return {
             current: current,
-            // id: the document to stand on (else the first one)
-            show: function (items, id) {
+            // id: the card to stand on (else the first one)
+            show: function (view, id) {
                 page.classList.add('still'); // no movement while it appears
                 page.textContent = '';
-                layout(items);
+                layout(view);
                 row = col = 0;
                 rows.forEach(function (r, y) {
                     r.cards.forEach(function (c, x) { if (c.id === id) { row = y; col = x; } });
@@ -114,7 +125,7 @@ define([
                 if (rows.length) { draw(); } else {
                     page.style.transform = '';
                     page.appendChild(make(lines[0]));
-                    page.appendChild(h('p.empty', T.empty));
+                    page.appendChild(h('p.empty', view.empty));
                 }
                 setTimeout(function () { page.classList.remove('still'); }, 60);
             },

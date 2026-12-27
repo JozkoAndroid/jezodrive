@@ -113,6 +113,14 @@ comments or mentions; old `/profile/` links open the drive. Old links to
 Removed: feedback, safe links (always off), the old language dropdown. Only
 English, German and Slovak are offered (`AppConfig.availableLanguages`).
 
+## Samsung TV (view only)
+
+- List with starred, recent, folders (same names, colours and shared folders as the drive) and older documents
+- Opens documents, sheets, presentations, rich text, code, Markdown slides, kanban, forms, whiteboards, diagrams, PDFs, pictures, video and sound
+- Up and down scroll, left and right turn pages or slides, OK zooms (sheets: next sheet, video and sound: play or pause)
+- Back goes to the list, on the same card, then one folder up, then closes the app
+- Never opens the TV keyboard, except for signing in
+
 ## Checks that must stay true
 
 - Layout on every page, phone (390 px), tablet (820 px) and desktop
